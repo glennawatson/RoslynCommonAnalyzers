@@ -6,7 +6,7 @@
   </PropertyGroup>
 
   <PropertyGroup Label="Shared Version Variables">
-    <SharpAnalyzersVersion>5.1.4</SharpAnalyzersVersion>
+    <SharpAnalyzersVersion>5.2.0</SharpAnalyzersVersion>
   </PropertyGroup>
 
   <ItemGroup Label="Roslyn">
@@ -36,7 +36,7 @@
     <PackageVersion Include="Microsoft.CodeAnalysis.CSharp.CodeRefactoring.Testing" Version="1.1.4" />
     <PackageVersion Include="Microsoft.Testing.Extensions.CodeCoverage" Version="18.12.0" />
     <PackageVersion Include="NSubstitute" Version="6.2.0" />
-    <PackageVersion Include="TUnit" Version="1.88.0" />
+    <PackageVersion Include="TUnit" Version="1.88.1" />
   </ItemGroup>
 
   <!-- The test verifiers pull an older NuGet.Packaging whose PKCS dependency has security advisories. -->

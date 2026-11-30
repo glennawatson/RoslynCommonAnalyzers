@@ -1,14 +1,10 @@
 <Project>
 
   <PropertyGroup>
-    <CopyrightStartYear>2023</CopyrightStartYear>
-    <CopyrightCurrentYear>$([System.DateTime]::UtcNow.ToString("yyyy"))</CopyrightCurrentYear>
-    <CopyrightYearRange Condition="'$(CopyrightCurrentYear)' == '$(CopyrightStartYear)'">$(CopyrightStartYear)</CopyrightYearRange>
-    <CopyrightYearRange Condition="'$(CopyrightCurrentYear)' != '$(CopyrightStartYear)'">$(CopyrightStartYear)-$(CopyrightCurrentYear)</CopyrightYearRange>
-    <Copyright>Copyright (c) $(CopyrightYearRange) Glenn Watson and Contributors</Copyright>
+    <Copyright>Copyright (c) Glenn Watson and Contributors</Copyright>
     <Authors>Glenn Watson and Contributors</Authors>
     <Owners>glennawatson</Owners>
-    <Company>Glenn Watson</Company>
+    <Company>Glenn Watson and Contributors</Company>
 
     <PackageLicenseExpression>MIT</PackageLicenseExpression>
     <PackageProjectUrl>https://github.com/glennawatson/RoslynCommonAnalyzers</PackageProjectUrl>
@@ -185,4 +181,8 @@
                         or '%(Filename)' == 'Microsoft.CodeAnalysis.CSharp.Analyzers'" />
     </ItemGroup>
   </Target>
+  <!-- Ship the third-party notices inside every package. -->
+  <ItemGroup>
+    <None Include="$(MSBuildThisFileDirectory)..\LICENSE_THIRDPARTY" Pack="true" PackagePath="\" Visible="false" />
+  </ItemGroup>
 </Project>

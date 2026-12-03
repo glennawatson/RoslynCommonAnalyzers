@@ -182,11 +182,46 @@ public sealed class Sst1440PrivateMemberUsageAnalyzer : DiagnosticAnalyzer
         var variables = field.Declaration.Variables;
         for (var i = 0; i < variables.Count; i++)
         {
-            if (model.GetDeclaredSymbol(variables[i], cancellationToken) is IFieldSymbol symbol)
+            if (model.GetDeclaredSymbol(variables[i], cancellationToken) is IFieldSymbol symbol && !IsInlineArrayElement(symbol))
             {
                 usage.AddMemberCandidate(new(symbol, field, variables[i].Identifier, isFieldLike: true));
             }
         }
+    }
+
+    /// <summary>Returns whether the field supplies the compiler-required storage for an inline array.</summary>
+    /// <param name="field">The field to check.</param>
+    /// <returns>True when the field is an instance field of an inline array.</returns>
+    private static bool IsInlineArrayElement(IFieldSymbol field)
+    {
+        if (field.IsStatic || field.ContainingType is not { TypeKind: TypeKind.Struct } type)
+        {
+            return false;
+        }
+
+        foreach (var attribute in type.GetAttributes())
+        {
+            if (attribute.AttributeClass is
+                {
+                    Name: "InlineArrayAttribute",
+                    Arity: 0,
+                    ContainingType: null,
+                    ContainingNamespace:
+                    {
+                        Name: "CompilerServices",
+                        ContainingNamespace:
+                        {
+                            Name: "Runtime",
+                            ContainingNamespace: { Name: nameof(System), ContainingNamespace.IsGlobalNamespace: true },
+                        },
+                    },
+                })
+            {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /// <summary>Adds a private property candidate when it has no attributes.</summary>

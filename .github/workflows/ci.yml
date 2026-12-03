@@ -15,29 +15,39 @@ concurrency:
 
 jobs:
   build:
-    name: Build and test (${{ matrix.os }})
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [ windows-latest, ubuntu-latest ]
-    runs-on: ${{ matrix.os }}
-    env:
-      DOTNET_CLI_WORKLOAD_UPDATE_NOTIFY_DISABLE: 1
+    name: Build and test
+    permissions:
+      contents: read
+      actions: write
+      pull-requests: write
+    uses: glennawatson/actions-common/.github/workflows/workflow-common-setup-and-build.yml@fa2734ed6e2a7861ad8fdd23506b22ae6ac4e0bd # main
+    secrets:
+      SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
+      SNYK_TOKEN: ${{ secrets.SNYK_TOKEN }}
+      SNYK_ORG_ID: ${{ secrets.SNYK_ORG_ID }}
+    with:
+      solutionFile: RoslynCommonAnalyzers.slnx
+      minverTagPrefix: ''
+      minverMinimumMajorMinor: '1.0'
+      minverAutoIncrement: patch
+      uploadCodecov: false
+      dotnetVersions: |
+        10.0.x
+        11.0.x
+      sonarExclusions: '**/tests/**,**/benchmarks/**'
+      sonarCoverageExclusions: '**/tests/**,**/benchmarks/**'
+      sonarCpdExclusions: '**/tests/**,**/benchmarks/**'
+      sonarTestExclusions: '**/tests/**,**/benchmarks/**'
+
+  # The branch ruleset requires only this check. It waits for every other job and fails when any of them failed or
+  # was cancelled, so skipped jobs count as passing and a new job needs no ruleset change.
+  ci-result:
+    name: ci-result
+    if: always()
+    needs: [build]
+    runs-on: ubuntu-latest
+    permissions: {}
     steps:
-      - name: Checkout
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          fetch-depth: 0
-
-      - name: Setup .NET Environment
-        uses: ./.github/actions/dotnet-environment
-
-      - name: Build
-        uses: glennawatson/actions-common/.github/actions/dotnet-build@804f9721db60cf942baca54589e93202bcf2ab1c # main
-        with:
-          solution-file: RoslynCommonAnalyzers.slnx
-
-      - name: Test
-        uses: glennawatson/actions-common/.github/actions/dotnet-test@804f9721db60cf942baca54589e93202bcf2ab1c # main
-        with:
-          solution-file: RoslynCommonAnalyzers.slnx
+      - name: Fail when a job failed or was cancelled
+        if: contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled')
+        run: exit 1

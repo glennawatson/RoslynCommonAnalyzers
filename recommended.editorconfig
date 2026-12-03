@@ -594,6 +594,10 @@ dotnet_diagnostic.SST2286.severity = warning # Remove a ToString call on a value
 dotnet_diagnostic.SST2287.severity = warning # Use a for loop when a while loop owns its counter
 dotnet_diagnostic.SST2288.severity = warning # Express a conditional with a literal branch as a logical operator
 dotnet_diagnostic.SST2289.severity = warning # This unsafe block no longer needs an unsafe context
+dotnet_diagnostic.SST2290.severity = suggestion # Test a nullable value with a null pattern
+dotnet_diagnostic.SST2291.severity = suggestion # Match a character span against a string pattern
+dotnet_diagnostic.SST2292.severity = suggestion # Use TimeSpan.Zero for a zero duration
+dotnet_diagnostic.SST2293.severity = suggestion # Use the direct operating-system check
 
 # Design
 dotnet_diagnostic.SST2300.severity = warning # Implement the disposal pattern correctly
@@ -762,3 +766,10 @@ dotnet_diagnostic.SST2710.severity = warning # Marshal a timer callback's render
 dotnet_diagnostic.SST2711.severity = warning # A synchronous component lifecycle override must not be async void
 dotnet_diagnostic.SST2712.severity = warning # An injected or cascading component property must have a setter
 dotnet_diagnostic.SST2713.severity = warning # A DotNetObjectReference must be stored so it can be disposed
+
+# Correctness (SST28xx)
+dotnet_diagnostic.SST2800.severity = warning # Keep exceptions from escaping cleanup
+dotnet_diagnostic.SST2801.severity = warning # Await the disposable result before using it
+dotnet_diagnostic.SST2802.severity = warning # Observe both tasks from an asynchronous StartNew call
+dotnet_diagnostic.SST2803.severity = warning # Do not compare a new array by reference
+dotnet_diagnostic.SST2804.severity = suggestion # Pass the available TimeProvider to Task.Delay

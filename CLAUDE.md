@@ -455,6 +455,7 @@ Both packages use four-digit ids grouped by the hundreds digit; each group maps
 | `SST22xx` | Modern syntax |
 | `SST23xx` | Design — the shape of a type's public surface: interface contracts (`IDisposable`, `IEquatable<T>`), operator and event conventions, what a member exposes |
 | `SST24xx` | Correctness — code that compiles and runs but does not do what it says: mismatched argument order, a guard that runs too late, a reference to a member that is not there |
+| `SST28xx` | Correctness — continuing the `SST24xx` range with checks for cleanup, async operations, and comparisons |
 
 ### PerformanceSharp (`PSH####`)
 

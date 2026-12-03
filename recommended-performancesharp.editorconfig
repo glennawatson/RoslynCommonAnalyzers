@@ -106,6 +106,7 @@ dotnet_diagnostic.PSH1224.severity = warning # Convert bytes to hex in one call
 dotnet_diagnostic.PSH1225.severity = warning # Decode bytes to a string in one call
 dotnet_diagnostic.PSH1226.severity = warning # Iterate a string without copying it to a char array
 dotnet_diagnostic.PSH1227.severity = suggestion # Use the purpose-built call
+dotnet_diagnostic.PSH1228.severity = suggestion # Format invariant interpolation with string.Create
 
 # Concurrency
 dotnet_diagnostic.PSH1300.severity = warning # Use System.Threading.Lock for a dedicated lock object

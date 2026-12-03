@@ -72,52 +72,11 @@ public sealed class Sst1149PreferIsNullPatternAnalyzer : DiagnosticAnalyzer
             return;
         }
 
-        if (IsInExpressionTree(binary, context.SemanticModel, context.CancellationToken))
+        if (NullPatternContext.IsInExpressionTree(binary, context.SemanticModel, context.CancellationToken))
         {
             return;
         }
 
         context.ReportDiagnostic(Diagnostic.Create(ReadabilityRules.PreferIsNullPattern, binary.GetLocation(), PatternText(binary.Kind())));
-    }
-
-    /// <summary>Returns whether the comparison appears inside a lambda converted to an expression tree.</summary>
-    /// <param name="node">A node inside the candidate null comparison.</param>
-    /// <param name="model">The semantic model.</param>
-    /// <param name="cancellationToken">A token that cancels the operation.</param>
-    /// <returns><see langword="true"/> when the containing lambda is an expression tree.</returns>
-    private static bool IsInExpressionTree(SyntaxNode node, SemanticModel model, CancellationToken cancellationToken)
-    {
-        for (var current = node.Parent; current is not null; current = current.Parent)
-        {
-            if (current is AnonymousFunctionExpressionSyntax anonymous)
-            {
-                var expressionType = model.Compilation.GetTypeByMetadataName("System.Linq.Expressions.Expression`1");
-                if (expressionType is null)
-                {
-                    return false;
-                }
-
-                if (model.GetTypeInfo(anonymous, cancellationToken).ConvertedType is INamedTypeSymbol converted
-                    && SymbolEqualityComparer.Default.Equals(converted.OriginalDefinition, expressionType))
-                {
-                    return true;
-                }
-
-                continue;
-            }
-
-            // An `== null` can only sit inside an expression tree when a lambda lexically
-            // encloses it within the same expression. Crossing a statement or member
-            // boundary leaves every enclosing expression, so no ancestor lambda above this
-            // point can be the expression-tree boundary — stop before walking to the root.
-            // (Expression-bodied lambdas are expressions, not statements, so the `x => x == null`
-            // case is unaffected, and statement-bodied lambdas are never expression trees.)
-            if (current is StatementSyntax or MemberDeclarationSyntax)
-            {
-                break;
-            }
-        }
-
-        return false;
     }
 }

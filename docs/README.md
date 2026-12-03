@@ -111,6 +111,7 @@ async, `PSH14xx` API selection.
 | [PSH1225](rules/PSH1225.md) | Bytes are decoded through a throwaway `char[]`. Code fix rewrites the pair to `Encoding.GetString`. |
 | [PSH1226](rules/PSH1226.md) | A string's `ToCharArray()` result is only iterated, allocating a throwaway `char[]`; iterate the string directly. Code fix drops the copy. |
 | [PSH1227](rules/PSH1227.md) | A cheaper equivalent exists — `string.CompareOrdinal` over `Compare(…, Ordinal)`, `Debug.Fail` over `Debug.Assert(false, …)`. Info. Code fix rewrites the call. |
+| [PSH1228](rules/PSH1228.md) | Use the provider-aware `string.Create` handler for direct invariant interpolation. |
 
 ## Concurrency (PerformanceSharp)
 
@@ -552,6 +553,10 @@ PSH1102, and PSH1100.
 | [SST2286](rules/SST2286.md) | `ToString()` is called on a value the compiler already types as `string`. Code fix removes the call. |
 | [SST2287](rules/SST2287.md) | A `while` loop's counter is declared above it and stepped by its last statement. Code fix gathers them into a `for` header. |
 | [SST2288](rules/SST2288.md) | A conditional has a boolean literal in one branch, so it is really `&&` or `\|\|`. Code fix rewrites it. |
+| [SST2290](rules/SST2290.md) | Test a nullable value's presence with a null pattern instead of `HasValue`. |
+| [SST2291](rules/SST2291.md) | Match a character span against a string literal using a constant pattern. |
+| [SST2292](rules/SST2292.md) | Use `TimeSpan.Zero` instead of passing zero to a duration factory. |
+| [SST2293](rules/SST2293.md) | Use a named `OperatingSystem` method for a known platform check. |
 
 ## Design
 
@@ -693,6 +698,11 @@ Code that compiles and runs but does not do what it says.
 | [SST2494](rules/SST2494.md) | A `??` whose left operand is a constant null, so the right is always taken. Code fix folds it. |
 | [SST2495](rules/SST2495.md) | A `[Flags]` combination includes an operand whose bits another already covers. Code fix removes it. |
 | [SST2496](rules/SST2496.md) | An explicit `Dispose`/`Close` on a resource an enclosing `using` already disposes. Code fix removes it. Info. |
+| [SST2800](rules/SST2800.md) | A throw escaping a `finally` block can replace the original exception. |
+| [SST2801](rules/SST2801.md) | Await the disposable result of a task before giving it to `using`. |
+| [SST2802](rules/SST2802.md) | A single standalone await of `TaskFactory.StartNew` can discard its inner task. |
+| [SST2803](rules/SST2803.md) | Comparing a freshly created array with `==` or `!=` compares identity, not contents. |
+| [SST2804](rules/SST2804.md) | Pass the available `TimeProvider` to `Task.Delay` so it does not fall back to real time. |
 
 ## Testing
 

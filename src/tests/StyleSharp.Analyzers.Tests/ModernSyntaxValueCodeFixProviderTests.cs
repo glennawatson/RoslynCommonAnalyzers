@@ -124,7 +124,7 @@ public class ModernSyntaxValueCodeFixProviderTests
     /// <summary>Verifies missing or empty type metadata does not create invalid casts.</summary>
     /// <param name="id">The cast diagnostic.</param>
     /// <param name="body">The selected cast or loop.</param>
-    /// <param name="key">The diagnostic property key.</param>
+    /// <param name="propertyName">The diagnostic property name.</param>
     /// <param name="value">The diagnostic property value.</param>
     /// <returns>A task representing the asynchronous test.</returns>
     [Test]
@@ -141,7 +141,7 @@ public class ModernSyntaxValueCodeFixProviderTests
     [Arguments("SST2227", "int a, b; [|if (true) throw new System.Exception();|]", "FoldKind", "Throw")]
     [Arguments("SST2227", "int a; [|if (true) throw new System.Exception();|]", "FoldKind", "Throw")]
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    public Task IncompletePropertiesHaveNoFixAsync(string id, string body, string? key, string? value) => VerifyNoFixAsync(id, body, key, value);
+    public Task IncompletePropertiesHaveNoFixAsync(string id, string body, string? propertyName, string? value) => VerifyNoFixAsync(id, body, propertyName, value);
 
     /// <summary>Verifies alternate value syntax produces the expected individual and batch edit.</summary>
     /// <param name="id">The diagnostic selecting the rewrite.</param>
@@ -184,15 +184,15 @@ public class ModernSyntaxValueCodeFixProviderTests
     /// <summary>Checks that a stale diagnostic cannot register or apply an edit.</summary>
     /// <param name="id">The diagnostic ID.</param>
     /// <param name="body">The selected method body.</param>
-    /// <param name="key">An optional property key.</param>
+    /// <param name="propertyName">An optional diagnostic property name.</param>
     /// <param name="value">The optional property value.</param>
     /// <returns>A task representing the asynchronous test.</returns>
-    private static async Task VerifyNoFixAsync(string id, string body, string? key = null, string? value = null)
+    private static async Task VerifyNoFixAsync(string id, string body, string? propertyName = null, string? value = null)
     {
         using var workspace = new AdhocWorkspace();
         using var container = new ContainerConfiguration().WithPart<ModernSyntaxValueCodeFixProvider>().CreateContainer();
         var provider = container.GetExport<CodeFixProvider>();
-        var (document, diagnostic) = CreateDocument(workspace, id, body, key, value);
+        var (document, diagnostic) = CreateDocument(workspace, id, body, propertyName, value);
         var root = (await document.GetSyntaxRootAsync())!;
         var model = await document.GetSemanticModelAsync();
         var actions = new List<CodeAction>();
@@ -209,15 +209,15 @@ public class ModernSyntaxValueCodeFixProviderTests
     /// <param name="id">The diagnostic ID.</param>
     /// <param name="body">The selected method body.</param>
     /// <param name="expectedBody">The rewritten body.</param>
-    /// <param name="key">An optional property key.</param>
+    /// <param name="propertyName">An optional diagnostic property name.</param>
     /// <param name="value">The optional property value.</param>
     /// <returns>A task representing the asynchronous test.</returns>
-    private static async Task VerifyEditAsync(string id, string body, string expectedBody, string? key = null, string? value = null)
+    private static async Task VerifyEditAsync(string id, string body, string expectedBody, string? propertyName = null, string? value = null)
     {
         using var workspace = new AdhocWorkspace();
         using var container = new ContainerConfiguration().WithPart<ModernSyntaxValueCodeFixProvider>().CreateContainer();
         var provider = container.GetExport<CodeFixProvider>();
-        var (document, diagnostic) = CreateDocument(workspace, id, body, key, value);
+        var (document, diagnostic) = CreateDocument(workspace, id, body, propertyName, value);
         var root = (await document.GetSyntaxRootAsync())!;
         var model = await document.GetSemanticModelAsync();
         var changed = ModernSyntaxValueCodeFixProvider.Apply(document, root, model, diagnostic);
@@ -239,10 +239,10 @@ public class ModernSyntaxValueCodeFixProviderTests
     /// <param name="workspace">The owning workspace.</param>
     /// <param name="id">The diagnostic ID.</param>
     /// <param name="body">The marked method body.</param>
-    /// <param name="key">An optional property key.</param>
+    /// <param name="propertyName">An optional diagnostic property name.</param>
     /// <param name="value">The optional property value.</param>
     /// <returns>The document and its selected diagnostic.</returns>
-    private static (Document Document, Diagnostic Diagnostic) CreateDocument(AdhocWorkspace workspace, string id, string body, string? key, string? value)
+    private static (Document Document, Diagnostic Diagnostic) CreateDocument(AdhocWorkspace workspace, string id, string body, string? propertyName, string? value)
     {
         const string OpenMarker = "[|";
         const string CloseMarker = "|]";
@@ -253,7 +253,7 @@ public class ModernSyntaxValueCodeFixProviderTests
         var document = project.AddDocument("Test.cs", SourceText.From($"{SourcePrefix}{unmarked}{SourceSuffix}"));
         var span = new TextSpan(SourcePrefix.Length + start, end - start - OpenMarker.Length);
         var descriptor = new DiagnosticDescriptor(id, id, id, "Tests", DiagnosticSeverity.Warning, isEnabledByDefault: true);
-        var properties = key is null ? ImmutableDictionary<string, string?>.Empty : ImmutableDictionary<string, string?>.Empty.Add(key, value);
+        var properties = propertyName is null ? ImmutableDictionary<string, string?>.Empty : ImmutableDictionary<string, string?>.Empty.Add(propertyName, value);
         return (document, Diagnostic.Create(descriptor, Location.Create("Test.cs", span, default), properties));
     }
 

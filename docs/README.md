@@ -150,6 +150,7 @@ async, `PSH14xx` API selection.
 | [PSH1316](rules/PSH1316.md) | A `ValueTask` is consumed more than once - awaited across loop iterations, or through a copy - so a later consume reads a recycled pooled token. Code fix hoists the producer into the loop. |
 | [PSH1317](rules/PSH1317.md) | A cancellation token is in scope and the call drops it - its own token parameter was left at its default, or an overload takes one. An explicit `CancellationToken.None` is respected. Code fix passes the token. |
 | [PSH1318](rules/PSH1318.md) | Options validation blocks on a task even though the referenced options package supports asynchronous validation. |
+| [PSH1319](rules/PSH1319.md) | A cancellable call omits the token exposed by an instance member. Opt-in. |
 
 ## ApiSelection
 

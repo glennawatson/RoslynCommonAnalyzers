@@ -36,13 +36,7 @@ internal static class CancellationTokenOverload
         CancellationToken cancellationToken)
     {
         if (CancellationTokenScope.TryFindInScope(invocation) is not { } parameter
-            || model.GetSymbolInfo(invocation, cancellationToken).Symbol is not IMethodSymbol called)
-        {
-            return null;
-        }
-
-        var targets = Resolve(called, tokenType, cache);
-        if (TrySelectTarget(model, invocation, called, targets, cancellationToken) is not { } target)
+            || TryFindTarget(model, invocation, tokenType, cache, cancellationToken) is not { } target)
         {
             return null;
         }
@@ -51,6 +45,59 @@ internal static class CancellationTokenOverload
             ? new ForwardableToken(target.Method, target.TokenIndex, name)
             : null;
     }
+
+    /// <summary>Finds a usable token parameter independently of where the token comes from.</summary>
+    /// <param name="model">The semantic model.</param>
+    /// <param name="invocation">The call being inspected.</param>
+    /// <param name="tokenType">The compilation's cancellation token type.</param>
+    /// <param name="cache">The optional per-compilation overload cache.</param>
+    /// <param name="cancellationToken">A token that cancels analysis.</param>
+    /// <returns>A target that does not already receive a token, or null.</returns>
+    internal static TokenTarget? TryFindTarget(
+        SemanticModel model,
+        InvocationExpressionSyntax invocation,
+        INamedTypeSymbol tokenType,
+        ConcurrentDictionary<ISymbol, ImmutableArray<TokenTarget>>? cache,
+        CancellationToken cancellationToken) =>
+        model.GetSymbolInfo(invocation, cancellationToken).Symbol is IMethodSymbol called
+            ? TrySelectTarget(model, invocation, called, Resolve(called, tokenType, cache), cancellationToken)
+            : null;
+
+    /// <summary>Checks whether a token can be inserted without moving named arguments or filling skipped slots.</summary>
+    /// <param name="arguments">The existing arguments.</param>
+    /// <param name="index">The token slot.</param>
+    /// <returns>Whether to insert positionally rather than by name.</returns>
+    internal static bool CanPassPositionally(in SeparatedSyntaxList<ArgumentSyntax> arguments, int index)
+    {
+        if (index > arguments.Count)
+        {
+            return false;
+        }
+
+        foreach (var argument in arguments)
+        {
+            if (argument.NameColon is not null)
+            {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    /// <summary>Checks that the call with a token chooses the intended method.</summary>
+    /// <param name="model">The call's semantic model.</param>
+    /// <param name="invocation">The original call and binding position.</param>
+    /// <param name="arguments">The arguments including the token.</param>
+    /// <param name="target">The intended method.</param>
+    /// <returns>Whether the call resolves to the intended method.</returns>
+    internal static bool BindsToTarget(SemanticModel model, InvocationExpressionSyntax invocation, ArgumentListSyntax arguments, IMethodSymbol target) =>
+        model.GetSpeculativeSymbolInfo(
+                    invocation.SpanStart,
+                    invocation.Update(invocation.Expression.WithoutLeadingTrivia(), arguments.WithoutTrailingTrivia()),
+                    SpeculativeBindingOption.BindAsExpression).Symbol
+                is IMethodSymbol bound
+            && SymbolEqualityComparer.Default.Equals(bound.OriginalDefinition, target.OriginalDefinition);
 
     /// <summary>Selects an accessible token target that does not introduce recursive forwarding.</summary>
     /// <param name="model">The semantic model.</param>
@@ -259,14 +306,10 @@ internal static class CancellationTokenOverload
     /// <returns><see langword="true"/> when the slot is filled, so nothing is dropped.</returns>
     private static bool IsSupplied(SeparatedSyntaxList<ArgumentSyntax> arguments, string name, int index)
     {
-        if (arguments.Count > index)
-        {
-            return true;
-        }
-
         for (var i = 0; i < arguments.Count; i++)
         {
-            if (arguments[i].NameColon?.Name.Identifier.ValueText == name)
+            var named = arguments[i].NameColon;
+            if (named is null ? i == index : named.Name.Identifier.ValueText == name)
             {
                 return true;
             }

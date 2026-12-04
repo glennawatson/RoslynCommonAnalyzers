@@ -14,9 +14,9 @@ namespace StyleSharp.Analyzers.Tests;
 public sealed class TreeOptionsCacheUnitTest
 {
     /// <summary>The key the example settings read.</summary>
-    private const string Key = "stylesharp.example";
+    private const string OptionName = "stylesharp.example";
 
-    /// <summary>The value configured under <see cref="Key"/>.</summary>
+    /// <summary>The value configured under <see cref="OptionName"/>.</summary>
     private const string ConfiguredValue = "configured";
 
     /// <summary>One read, for the tree seen first.</summary>
@@ -60,14 +60,14 @@ public sealed class TreeOptionsCacheUnitTest
     }
 
     /// <summary>Example settings that capture the configured value.</summary>
-    /// <param name="Value">The value under <see cref="Key"/>, or <see langword="null"/> when unset.</param>
+    /// <param name="Value">The value under <see cref="OptionName"/>, or <see langword="null"/> when unset.</param>
     private readonly record struct ExampleOptions(string? Value)
     {
         /// <summary>Reads the example settings from one tree's options.</summary>
         /// <param name="options">The tree's options.</param>
         /// <returns>The settings.</returns>
         internal static ExampleOptions Read(AnalyzerConfigOptions options) =>
-            new(options.TryGetValue(Key, out var value) ? value : null);
+            new(options.TryGetValue(OptionName, out var value) ? value : null);
     }
 
     /// <summary>Options that hold one configured key.</summary>
@@ -76,8 +76,8 @@ public sealed class TreeOptionsCacheUnitTest
         /// <inheritdoc/>
         public override bool TryGetValue(string key, out string value)
         {
-            value = key == Key ? ConfiguredValue : null!;
-            return key == Key;
+            value = key == OptionName ? ConfiguredValue : null!;
+            return key == OptionName;
         }
     }
 

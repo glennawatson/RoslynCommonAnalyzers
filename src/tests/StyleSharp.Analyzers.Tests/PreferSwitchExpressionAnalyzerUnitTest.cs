@@ -136,4 +136,34 @@ public class PreferSwitchExpressionAnalyzerUnitTest
                 }
             }
             """);
+
+    /// <summary>Verifies switch expressions are not suggested when an arm returns a reference.</summary>
+    /// <param name="returnType">The method's ref return type.</param>
+    /// <param name="cancellationToken">A token that cancels the test.</param>
+    /// <returns>A task representing the asynchronous test.</returns>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    [Test]
+    [Arguments("ref int")]
+    [Arguments("ref readonly int")]
+    public Task RefReturningSwitchIsCleanAsync(string returnType, CancellationToken cancellationToken) =>
+        new CSharpAnalyzerVerifier<Sst2201PreferSwitchExpressionAnalyzer>.Test
+        {
+            TestCode = $$"""
+                       using System;
+
+                       public static class C
+                       {
+                           public static {{returnType}} M(int[] array, int index)
+                           {
+                               switch (index)
+                               {
+                                   case 0:
+                                       return ref array[0];
+                                   default:
+                                       throw new ArgumentOutOfRangeException(nameof(index));
+                               }
+                           }
+                       }
+                       """,
+        }.RunAsync(cancellationToken);
 }

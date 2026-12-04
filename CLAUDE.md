@@ -20,7 +20,7 @@ dotnet build RoslynCommonAnalyzers.slnx -c Release
 dotnet test  --project tests/StyleSharp.Analyzers.Tests/StyleSharp.Analyzers.Tests.csproj -c Release
 dotnet test  --project tests/PerformanceSharp.Analyzers.Tests/PerformanceSharp.Analyzers.Tests.csproj -c Release
 
-# The gate is the whole solution: a per-project loop skips the nine Roslyn-slot assemblies
+# The gate is the whole solution: a per-project loop skips the Roslyn-slot test assemblies
 dotnet test --solution RoslynCommonAnalyzers.slnx -c Release
 
 # Coverage, one package at a time into its own results directory. A --solution run points every
@@ -373,11 +373,11 @@ name — the slot is chosen by `CompilerApiVersion`, and the two diverge badly
 | `roslyn4.8` | 4.8.0 (floor) | .NET 8 SDK (4.11) / VS 17.8, C# 12 |
 | `roslyn4.14` | 4.14.0 | .NET 9 SDK (4.14), C# 13 |
 | `roslyn5.3` | 5.3.0 | .NET 10 SDK through 10.0.3xx (5.6), C# 14 |
-| `roslyn5.9` | 5.9.0 | .NET 10 SDK 10.0.4xx (5.9) and .NET 11 (5.11), C# 15 |
+| `roslyn5.9` | 5.9.0 | .NET 10 SDK 10.0.4xx (5.9) and .NET 11 prereleases before 5.12 |
+| `roslyn5.12` | 5.12.0 | .NET 11 SDK 11.0.100 (5.12), C# 15 |
 
-No shipping SDK reports exactly 5.3; that slot serves the 5.3–5.8 range. 5.9 is
-the highest `Microsoft.CodeAnalysis` on NuGet — the .NET 11 compiler is 5.11 but
-no matching package is published, so 5.9 is the ceiling we can build against.
+No shipping SDK reports exactly 5.3; that slot serves the 5.3–5.8 range. NuGet
+does not carry a 5.11 package, so the 5.9 slot serves 5.9–5.11.
 
 Slot wiring lives in `src/Directory.Build.props` (`RoslynVersion` → package version +
 `ROSLYN_*_OR_GREATER` constants + segregated `bin`/`obj`). Keep these assemblies

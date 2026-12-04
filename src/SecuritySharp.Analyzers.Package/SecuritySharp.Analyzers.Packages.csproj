@@ -26,7 +26,9 @@
     <ProjectReference Include="..\SecuritySharp.Analyzers.Roslyn53\SecuritySharp.Analyzers.Roslyn53.csproj" PrivateAssets="all" ReferenceOutputAssembly="false" />
     <ProjectReference Include="..\SecuritySharp.Analyzers.CodeFixes.Roslyn53\SecuritySharp.Analyzers.CodeFixes.Roslyn53.csproj" PrivateAssets="all" ReferenceOutputAssembly="false" />
     <ProjectReference Include="..\SecuritySharp.Analyzers.Roslyn59\SecuritySharp.Analyzers.Roslyn59.csproj" PrivateAssets="all" ReferenceOutputAssembly="false" />
+    <ProjectReference Include="..\SecuritySharp.Analyzers.Roslyn512\SecuritySharp.Analyzers.Roslyn512.csproj" PrivateAssets="all" ReferenceOutputAssembly="false" />
     <ProjectReference Include="..\SecuritySharp.Analyzers.CodeFixes.Roslyn59\SecuritySharp.Analyzers.CodeFixes.Roslyn59.csproj" PrivateAssets="all" ReferenceOutputAssembly="false" />
+    <ProjectReference Include="..\SecuritySharp.Analyzers.CodeFixes.Roslyn512\SecuritySharp.Analyzers.CodeFixes.Roslyn512.csproj" PrivateAssets="all" ReferenceOutputAssembly="false" />
   </ItemGroup>
 
   <!-- Plain files: the per-TFM hook would offer this framework-agnostic path repeatedly. -->
@@ -39,7 +41,9 @@
     <None Include="..\SecuritySharp.Analyzers.Roslyn53\bin\$(Configuration)\netstandard2.0\SecuritySharp.Analyzers.dll" Pack="true" PackagePath="analyzers/dotnet/roslyn5.3/cs" Visible="false" />
     <None Include="..\SecuritySharp.Analyzers.CodeFixes.Roslyn53\bin\$(Configuration)\netstandard2.0\SecuritySharp.Analyzers.CodeFixes.dll" Pack="true" PackagePath="analyzers/dotnet/roslyn5.3/cs" Visible="false" />
     <None Include="..\SecuritySharp.Analyzers.Roslyn59\bin\$(Configuration)\netstandard2.0\SecuritySharp.Analyzers.dll" Pack="true" PackagePath="analyzers/dotnet/roslyn5.9/cs" Visible="false" />
+    <None Include="..\SecuritySharp.Analyzers.Roslyn512\bin\$(Configuration)\netstandard2.0\SecuritySharp.Analyzers.dll" Pack="true" PackagePath="analyzers/dotnet/roslyn5.12/cs" Visible="false" />
     <None Include="..\SecuritySharp.Analyzers.CodeFixes.Roslyn59\bin\$(Configuration)\netstandard2.0\SecuritySharp.Analyzers.CodeFixes.dll" Pack="true" PackagePath="analyzers/dotnet/roslyn5.9/cs" Visible="false" />
+    <None Include="..\SecuritySharp.Analyzers.CodeFixes.Roslyn512\bin\$(Configuration)\netstandard2.0\SecuritySharp.Analyzers.CodeFixes.dll" Pack="true" PackagePath="analyzers/dotnet/roslyn5.12/cs" Visible="false" />
     <None Include="build\SecuritySharp.Analyzers.targets" Pack="true" PackagePath="build\SecuritySharp.Analyzers.targets;buildTransitive\SecuritySharp.Analyzers.targets" Visible="false" />
   </ItemGroup>
 

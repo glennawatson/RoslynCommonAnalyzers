@@ -24,6 +24,7 @@ public class Sst2201PreferSwitchExpressionCodeFixProviderTests
     [Arguments("return 0;", "return", 0)]
     [Arguments("switch (value) { default: return 0; }", "switch", 1)]
     [Arguments("switch (value) { case 0: break; default: return 0; }", "switch", 1)]
+    [Arguments("switch (value) { case 0: return ref value; default: throw new System.Exception(); }", "switch", 1)]
     public async Task StaleSwitchDoesNotChangeDocumentAsync(string body, string target, int actionCount)
     {
         using var workspace = new AdhocWorkspace();

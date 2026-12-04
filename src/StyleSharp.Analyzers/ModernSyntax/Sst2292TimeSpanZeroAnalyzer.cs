@@ -10,16 +10,8 @@ namespace StyleSharp.Analyzers;
 [DiagnosticAnalyzer(LanguageNames.CSharp)]
 public sealed class Sst2292TimeSpanZeroAnalyzer : DiagnosticAnalyzer
 {
-    /// <summary>The diagnostic for this rule.</summary>
-    private static readonly DiagnosticDescriptor Rule = DescriptorFactory.CreateInfo(
-        "SST2292",
-        "Use TimeSpan.Zero for a zero duration",
-        "Use TimeSpan.Zero for a zero duration",
-        "ModernSyntax",
-        "A TimeSpan factory with a single zero argument produces the same duration regardless of the unit.");
-
     /// <summary>The descriptors the analyzer can report.</summary>
-    private static readonly ImmutableArray<DiagnosticDescriptor> SupportedDiagnosticsValue = ImmutableArrays.Of(Rule);
+    private static readonly ImmutableArray<DiagnosticDescriptor> SupportedDiagnosticsValue = ImmutableArrays.Of(ModernSyntaxRules.UseTimeSpanZero);
 
     /// <inheritdoc/>
     public override ImmutableArray<DiagnosticDescriptor> SupportedDiagnostics => SupportedDiagnosticsValue;
@@ -58,7 +50,7 @@ public sealed class Sst2292TimeSpanZeroAnalyzer : DiagnosticAnalyzer
             return;
         }
 
-        context.ReportDiagnostic(Diagnostic.Create(Rule, invocation.GetLocation()));
+        context.ReportDiagnostic(Diagnostic.Create(ModernSyntaxRules.UseTimeSpanZero, invocation.GetLocation()));
     }
 
     /// <summary>Matches the written names of TimeSpan factories that take a duration in a single unit.</summary>

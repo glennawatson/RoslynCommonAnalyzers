@@ -8,16 +8,8 @@ namespace StyleSharp.Analyzers;
 [DiagnosticAnalyzer(LanguageNames.CSharp)]
 public sealed class Sst2291CharSpanConstantPatternAnalyzer : DiagnosticAnalyzer
 {
-    /// <summary>The diagnostic for this rule.</summary>
-    private static readonly DiagnosticDescriptor Rule = DescriptorFactory.CreateInfo(
-        "SST2291",
-        "Match a character span against a string pattern",
-        "Match this character span with a constant string pattern",
-        "ModernSyntax",
-        "C# 11 can match a Span<char> or ReadOnlySpan<char> directly against a string literal.");
-
     /// <summary>The descriptors the analyzer can report.</summary>
-    private static readonly ImmutableArray<DiagnosticDescriptor> SupportedDiagnosticsValue = ImmutableArrays.Of(Rule);
+    private static readonly ImmutableArray<DiagnosticDescriptor> SupportedDiagnosticsValue = ImmutableArrays.Of(ModernSyntaxRules.UseCharSpanConstantPattern);
 
     /// <inheritdoc/>
     public override ImmutableArray<DiagnosticDescriptor> SupportedDiagnostics => SupportedDiagnosticsValue;
@@ -57,6 +49,6 @@ public sealed class Sst2291CharSpanConstantPatternAnalyzer : DiagnosticAnalyzer
             return;
         }
 
-        context.ReportDiagnostic(Diagnostic.Create(Rule, invocation.GetLocation()));
+        context.ReportDiagnostic(Diagnostic.Create(ModernSyntaxRules.UseCharSpanConstantPattern, invocation.GetLocation()));
     }
 }

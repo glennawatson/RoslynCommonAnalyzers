@@ -129,7 +129,9 @@ public sealed class Sst2414DuplicateBranchImplementationCodeFixProvider : CodeFi
     /// <returns>The partner's position, or <c>-1</c> when the duplicate is first, guarded, or has no partner.</returns>
     private static int FindArmPartner(SeparatedSyntaxList<SwitchExpressionArmSyntax> arms, int duplicateIndex)
     {
-        if (duplicateIndex <= 0 || arms[duplicateIndex].WhenClause is not null)
+        if (duplicateIndex <= 0
+            || arms[duplicateIndex].WhenClause is not null
+            || !LanguageVersions.IsAtLeast(arms[duplicateIndex], LanguageVersion.CSharp9))
         {
             return -1;
         }

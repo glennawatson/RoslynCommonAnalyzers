@@ -58,6 +58,8 @@ public class ModernSyntaxReadabilityAnalyzerUnitTest
     /// <returns>A task representing the asynchronous test.</returns>
     [Test]
     [Arguments(LanguageVersion.CSharp6, "bool M(object value) => value is int _;")]
+    [Arguments(LanguageVersion.CSharp7, "int M(object value) { switch (value) { case int _: return 1; default: return 0; } }")]
+    [Arguments(LanguageVersion.CSharp8, "int M(object value) => value switch { int _ => 1, _ => 0 };")]
     [Arguments(LanguageVersion.CSharp6, "void M() { var left = 1; var right = 2; var temp = left; left = right; right = temp; }")]
     [Arguments(LanguageVersion.CSharp10, "byte[] M() => System.Text.Encoding.UTF8.GetBytes(\"x\");")]
     public Task ReadabilityRequiresTheIntroducingLanguageVersionAsync(LanguageVersion version, string member)
@@ -65,6 +67,22 @@ public class ModernSyntaxReadabilityAnalyzerUnitTest
         var test = new VerifyModernSyntaxReadability.Test { ReferenceAssemblies = AnalyzerFrameworks.Net80, CompilerDiagnostics = CompilerDiagnostics.None, TestCode = $"class C {{ {member} }}" };
         test.SolutionTransforms.Add((solution, projectId) => solution.WithProjectParseOptions(projectId, new CSharpParseOptions(version)));
         return test.RunAsync(CancellationToken.None);
+    }
+
+    /// <summary>Verifies the UTF-8 literal needs span support even when its result is an array.</summary>
+    /// <param name="cancellationToken">The test cancellation token.</param>
+    /// <returns>A task representing the asynchronous test.</returns>
+    [Test]
+    public async Task Utf8ArrayReplacementRequiresASpanReferenceAsync(CancellationToken cancellationToken)
+    {
+        var test = new VerifyModernSyntaxReadability.Test
+        {
+            ReferenceAssemblies = AnalyzerFrameworks.NetStandard20,
+            TestCode = """class C { byte[] Encode() => System.Text.Encoding.UTF8.GetBytes("GET"); }""",
+        };
+        test.SolutionTransforms.Add(static (solution, projectId) =>
+            solution.WithProjectParseOptions(projectId, new CSharpParseOptions(LanguageVersion.CSharp11)));
+        await test.RunAsync(cancellationToken);
     }
 
     /// <summary>Checks a return statement inside GetHashCode is rewritten like an expression body.</summary>

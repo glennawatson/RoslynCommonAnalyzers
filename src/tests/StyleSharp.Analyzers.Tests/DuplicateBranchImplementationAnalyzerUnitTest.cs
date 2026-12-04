@@ -5,6 +5,7 @@
 using System.Composition.Hosting;
 using System.Runtime.CompilerServices;
 using Microsoft.CodeAnalysis;
+using Microsoft.CodeAnalysis.CSharp;
 using Microsoft.CodeAnalysis.CSharp.Syntax;
 using Microsoft.CodeAnalysis.CodeActions;
 using Microsoft.CodeAnalysis.CodeFixes;
@@ -71,6 +72,19 @@ public class DuplicateBranchImplementationAnalyzerUnitTest
             private static int B() => 2;
         }
         """;
+
+    /// <summary>Verifies duplicate switch-expression arms are reported in C# 8 without the C# 9 fix.</summary>
+    /// <param name="cancellationToken">The test cancellation token.</param>
+    /// <returns>A task representing the asynchronous test.</returns>
+    [Test]
+    public async Task CombineSwitchExpressionArmsFixRequiresCSharp9Async(CancellationToken cancellationToken)
+    {
+        const string Source = "class C { int M(int value) => value switch { 1 => 3, {|SST2414:2|} => 3, _ => 0 }; }";
+        var test = new VerifyFix.Test { TestCode = Source, FixedCode = Source };
+        test.SolutionTransforms.Add(static (solution, projectId) =>
+            solution.WithProjectParseOptions(projectId, new CSharpParseOptions(LanguageVersion.CSharp8)));
+        await test.RunAsync(cancellationToken);
+    }
 
     /// <summary>Verifies stale section diagnostics are rejected by single and batch fixes.</summary>
     /// <param name="sections">The switch sections after the diagnostic became stale.</param>

@@ -2,6 +2,8 @@
 // Glenn Watson and Contributors licenses this file to you under the MIT license.
 // See the LICENSE file in the project root for full license information.
 
+using System.Runtime.CompilerServices;
+
 namespace StyleSharp.Analyzers;
 
 /// <summary>
@@ -39,7 +41,7 @@ public sealed class Sst2493NullComparisonOnUnconstrainedGenericAnalyzer : Diagno
     private static void Analyze(SyntaxNodeAnalysisContext context)
     {
         var binary = (BinaryExpressionSyntax)context.Node;
-        if (ExpressionShapes.OperandComparedToNull(binary) is not { } operand)
+        if (ExpressionShapes.OperandComparedToNull(binary) is not { } operand || !SupportsNullPattern(binary))
         {
             return;
         }
@@ -62,6 +64,15 @@ public sealed class Sst2493NullComparisonOnUnconstrainedGenericAnalyzer : Diagno
             written,
             suggested));
     }
+
+    /// <summary>Checks the language version for a null pattern on an open type.</summary>
+    /// <param name="comparison">The comparison that would be rewritten.</param>
+    /// <returns>Whether the replacement pattern is valid in the source.</returns>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    internal static bool SupportsNullPattern(BinaryExpressionSyntax comparison) =>
+        LanguageVersions.IsAtLeast(
+            comparison,
+            comparison.IsKind(SyntaxKind.NotEqualsExpression) ? LanguageVersion.CSharp9 : LanguageVersion.CSharp8);
 
     /// <summary>Returns whether a type parameter could be substituted with a value type.</summary>
     /// <param name="typeParameter">The type parameter to inspect.</param>

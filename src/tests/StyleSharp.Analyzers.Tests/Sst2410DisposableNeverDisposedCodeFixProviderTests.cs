@@ -18,6 +18,33 @@ namespace StyleSharp.Analyzers.Tests;
 /// <summary>Tests disposal fixes for stale declarations and nested asynchronous scopes.</summary>
 public class Sst2410DisposableNeverDisposedCodeFixProviderTests
 {
+    /// <summary>The document used for the direct code-fix tests.</summary>
+    private const string DocumentName = "Test.cs";
+
+    /// <summary>Verifies a C# 7.3 project cannot receive a using-declaration code fix.</summary>
+    /// <param name="cancellationToken">The test cancellation token.</param>
+    /// <returns>A task representing the asynchronous test.</returns>
+    [Test]
+    public async Task UsingDeclarationFixRequiresCSharp8Async(CancellationToken cancellationToken)
+    {
+        const string Source = "class C { void M() { var value = new System.IO.MemoryStream(); } }";
+        using var workspace = new AdhocWorkspace();
+        var document = workspace.AddProject("DisposableLanguage", LanguageNames.CSharp)
+            .WithMetadataReferences(RuntimeMetadataReferences.Platform)
+            .WithParseOptions(new CSharpParseOptions(LanguageVersion.CSharp7_3))
+            .AddDocument(DocumentName, Source);
+        var root = (await document.GetSyntaxRootAsync(cancellationToken))!;
+        var diagnostic = LanguageStyleCodeFixProviderTests.CreateDiagnostic(root, CorrectnessRules.DisposableNeverDisposed.Id, "value = new System.IO.MemoryStream()");
+        using var container = new ContainerConfiguration().WithPart<Sst2410DisposableNeverDisposedCodeFixProvider>().CreateContainer();
+        var provider = container.GetExport<CodeFixProvider>();
+        var actions = new List<CodeAction>();
+        await provider.RegisterCodeFixesAsync(new(document, diagnostic, (action, _) => actions.Add(action), cancellationToken));
+        await Assert.That(actions).IsEmpty();
+        var editor = await DocumentEditor.CreateAsync(document, cancellationToken);
+        BatchEditRegistration.Register<Sst2410DisposableNeverDisposedCodeFixProvider>(editor, diagnostic);
+        await Assert.That(editor.GetChangedRoot().ToFullString()).IsEqualTo(Source);
+    }
+
     /// <summary>Checks declaration shape and interface availability control both code-fix entry points.</summary>
     /// <param name="source">The current document.</param>
     /// <param name="target">The stale diagnostic text.</param>
@@ -45,9 +72,9 @@ public class Sst2410DisposableNeverDisposedCodeFixProviderTests
             project = project.WithMetadataReferences(RuntimeMetadataReferences.Platform);
         }
 
-        var document = project.AddDocument("Test.cs", source);
+        var document = project.AddDocument(DocumentName, source);
         var root = (await document.GetSyntaxRootAsync())!;
-        var diagnostic = LanguageStyleCodeFixProviderTests.CreateDiagnostic(root, "SST2410", target);
+        var diagnostic = LanguageStyleCodeFixProviderTests.CreateDiagnostic(root, CorrectnessRules.DisposableNeverDisposed.Id, target);
         using var container = new ContainerConfiguration().WithPart<Sst2410DisposableNeverDisposedCodeFixProvider>().CreateContainer();
         var provider = container.GetExport<CodeFixProvider>();
         var actions = new List<CodeAction>();
@@ -82,9 +109,9 @@ public class Sst2410DisposableNeverDisposedCodeFixProviderTests
     {
         using var workspace = new AdhocWorkspace();
         var source = $"class Resource : System.IAsyncDisposable {{ public System.Threading.Tasks.ValueTask DisposeAsync() => default; }} class C {{ {body} }}";
-        var document = workspace.AddProject("DisposableScope", LanguageNames.CSharp).WithMetadataReferences(RuntimeMetadataReferences.Platform).AddDocument("Test.cs", source);
+        var document = workspace.AddProject("DisposableScope", LanguageNames.CSharp).WithMetadataReferences(RuntimeMetadataReferences.Platform).AddDocument(DocumentName, source);
         var root = (await document.GetSyntaxRootAsync())!;
-        var diagnostic = LanguageStyleCodeFixProviderTests.CreateDiagnostic(root, "SST2410", "value = new Resource()");
+        var diagnostic = LanguageStyleCodeFixProviderTests.CreateDiagnostic(root, CorrectnessRules.DisposableNeverDisposed.Id, "value = new Resource()");
         using var container = new ContainerConfiguration().WithPart<Sst2410DisposableNeverDisposedCodeFixProvider>().CreateContainer();
         var provider = container.GetExport<CodeFixProvider>();
         var actions = new List<CodeAction>();

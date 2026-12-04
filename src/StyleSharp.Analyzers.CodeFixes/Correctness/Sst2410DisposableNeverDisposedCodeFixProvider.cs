@@ -63,6 +63,7 @@ public sealed class Sst2410DisposableNeverDisposedCodeFixProvider : CodeFixProvi
         // so only a single-variable, unmodified declaration is rewritten.
         return root.FindNode(diagnostic.Location.SourceSpan) is VariableDeclaratorSyntax declarator
             && declarator.Parent?.Parent is LocalDeclarationStatementSyntax statement
+            && LanguageVersions.IsAtLeast(statement, LanguageVersion.CSharp8)
             && statement.UsingKeyword.IsKind(SyntaxKind.None)
             && statement.Modifiers.Count == 0
             && statement.Declaration.Variables.Count == 1

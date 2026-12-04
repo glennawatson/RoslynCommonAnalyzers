@@ -3,6 +3,7 @@
 // See the LICENSE file in the project root for full license information.
 
 using System.Runtime.CompilerServices;
+using Microsoft.CodeAnalysis.CSharp;
 using Microsoft.CodeAnalysis.Testing;
 
 using VerifyIteratorGuard = StyleSharp.Analyzers.Tests.CSharpCodeFixVerifier<
@@ -14,6 +15,38 @@ namespace StyleSharp.Analyzers.Tests;
 /// <summary>Unit tests for SST2404 (an iterator whose argument guards do not run until it is enumerated) and its fix.</summary>
 public class IteratorValidatesTooLateAnalyzerUnitTest
 {
+    /// <summary>Verifies the iterator is reported in C# 6 but not rewritten as a local function.</summary>
+    /// <param name="cancellationToken">The test cancellation token.</param>
+    /// <returns>A task representing the asynchronous test.</returns>
+    [Test]
+    public async Task LocalFunctionFixRequiresCSharp7Async(CancellationToken cancellationToken)
+    {
+        const string Source = """
+            using System;
+            using System.Collections.Generic;
+
+            class C
+            {
+                public IEnumerable<int> {|SST2404:Read|}(int[] values)
+                {
+                    if (values == null)
+                    {
+                        throw new ArgumentNullException(nameof(values));
+                    }
+
+                    foreach (var value in values)
+                    {
+                        yield return value;
+                    }
+                }
+            }
+            """;
+        var test = new VerifyIteratorGuard.Test { TestCode = Source, FixedCode = Source };
+        test.SolutionTransforms.Add(static (solution, projectId) =>
+            solution.WithProjectParseOptions(projectId, new CSharpParseOptions(LanguageVersion.CSharp6)));
+        await test.RunAsync(cancellationToken);
+    }
+
     /// <summary>Verifies a method body carrying a region is reported but not split.</summary>
     /// <returns>A task that represents the asynchronous test operation.</returns>
     /// <remarks>

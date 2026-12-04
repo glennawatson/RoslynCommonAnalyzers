@@ -17,6 +17,9 @@ public sealed class ModernSyntaxReadabilityAnalyzer : DiagnosticAnalyzer
     /// <summary>The numeric C# 7.1 language-version value, the first with inferred tuple element names.</summary>
     private const LanguageVersion CSharp71 = LanguageVersion.CSharp7_1;
 
+    /// <summary>The first C# version that permits a type-only pattern outside a direct type test.</summary>
+    private const LanguageVersion CSharp9 = LanguageVersion.CSharp9;
+
     /// <summary>The numeric C# 11 language-version value.</summary>
     private const LanguageVersion CSharp11 = LanguageVersion.CSharp11;
 
@@ -50,7 +53,11 @@ public sealed class ModernSyntaxReadabilityAnalyzer : DiagnosticAnalyzer
         context.EnableConcurrentExecution();
         context.ConfigureGeneratedCodeAnalysis(GeneratedCodeAnalysisFlags.None);
 
-        context.RegisterSyntaxNodeAction(AnalyzeInvocation, SyntaxKind.InvocationExpression);
+        CompilationStateRegistration.RegisterSyntaxNodeAction(
+            context,
+            static compilation => new LazyCompilationValue<Utf8LiteralSupport>(compilation, Utf8LiteralSupport.Resolve),
+            AnalyzeInvocation,
+            SyntaxKind.InvocationExpression);
         context.RegisterSyntaxNodeAction(AnalyzeDeclarationPattern, SyntaxKind.DeclarationPattern);
         context.RegisterSyntaxNodeAction(AnalyzeLocalDeclaration, SyntaxKind.LocalDeclarationStatement);
         context.RegisterSyntaxNodeAction(AnalyzeTupleArgument, SyntaxKind.Argument);
@@ -59,7 +66,8 @@ public sealed class ModernSyntaxReadabilityAnalyzer : DiagnosticAnalyzer
 
     /// <summary>Reports UTF-8 encoding calls over string literals.</summary>
     /// <param name="context">The syntax node context.</param>
-    private static void AnalyzeInvocation(SyntaxNodeAnalysisContext context)
+    /// <param name="support">Whether the target project can compile a UTF-8 literal.</param>
+    private static void AnalyzeInvocation(in SyntaxNodeAnalysisContext context, LazyCompilationValue<Utf8LiteralSupport> support)
     {
         var invocation = (InvocationExpressionSyntax)context.Node;
         if (!LanguageVersions.IsAtLeast(invocation, CSharp11)
@@ -67,12 +75,53 @@ public sealed class ModernSyntaxReadabilityAnalyzer : DiagnosticAnalyzer
             || invocation.ArgumentList.Arguments[0].Expression is not LiteralExpressionSyntax literal
             || !literal.IsKind(SyntaxKind.StringLiteralExpression)
             || !ModernSyntaxReadabilityAnalysis.IsEncodingUtf8GetBytes(invocation, context.SemanticModel, context.CancellationToken)
-            || !ModernSyntaxReadabilityAnalysis.TryGetUtf8Target(invocation, context.SemanticModel, context.CancellationToken, out var target))
+            || !ModernSyntaxReadabilityAnalysis.TryGetUtf8Target(invocation, context.SemanticModel, context.CancellationToken, out var target)
+            || !support.Get().CanUse(target))
         {
             return;
         }
 
         ReportUtf8(context, invocation, target);
+    }
+
+    /// <summary>Records the span APIs used by UTF-8 literal replacements.</summary>
+    /// <param name="HasSpan">Whether the target can represent the literal.</param>
+    /// <param name="HasToArray">Whether the target can turn the resulting span into an array.</param>
+    private readonly record struct Utf8LiteralSupport(bool HasSpan, bool HasToArray)
+    {
+        /// <summary>Resolves UTF-8 support from the target project's references.</summary>
+        /// <param name="compilation">The target compilation.</param>
+        /// <returns>The available UTF-8 literal features.</returns>
+        internal static Utf8LiteralSupport Resolve(Compilation compilation)
+        {
+            if (compilation.GetTypeByMetadataName("System.ReadOnlySpan`1") is not { } span)
+            {
+                return default;
+            }
+
+            var members = span.GetMembers("ToArray");
+            for (var i = 0; i < members.Length; i++)
+            {
+                if (members[i] is IMethodSymbol
+                    {
+                        IsStatic: false,
+                        Arity: 0,
+                        Parameters.Length: 0,
+                        ReturnType: IArrayTypeSymbol { ElementType: ITypeParameterSymbol },
+                    } method && compilation.IsSymbolAccessibleWithin(method, compilation.Assembly))
+                {
+                    return new(true, true);
+                }
+            }
+
+            return new(true, false);
+        }
+
+        /// <summary>Checks whether the literal and any required copy are supported.</summary>
+        /// <param name="target">The replacement result, a span or array.</param>
+        /// <returns>Whether the project has the required APIs.</returns>
+        internal bool CanUse(string target) =>
+            HasSpan && (target != ModernSyntaxReadabilityAnalysis.Utf8ArrayTarget || HasToArray);
     }
 
     /// <summary>Reports discard designations in declaration patterns where the type pattern is enough.</summary>
@@ -81,6 +130,7 @@ public sealed class ModernSyntaxReadabilityAnalyzer : DiagnosticAnalyzer
     {
         var pattern = (DeclarationPatternSyntax)context.Node;
         if (!LanguageVersions.IsAtLeast(pattern, CSharp7)
+            || (pattern.Parent is not IsPatternExpressionSyntax && !LanguageVersions.IsAtLeast(pattern, CSharp9))
             || IsVarPatternType(pattern.Type)
             || !IsDiscardDesignation(pattern.Designation)
             || TypeNameIsShadowed(context, pattern.Type))

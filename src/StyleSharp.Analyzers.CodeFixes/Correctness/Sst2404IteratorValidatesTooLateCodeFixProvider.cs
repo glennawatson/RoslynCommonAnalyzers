@@ -93,6 +93,7 @@ public sealed class Sst2404IteratorValidatesTooLateCodeFixProvider : CodeFixProv
         body = method?.Body;
         if (method is null
             || body is null
+            || !LanguageVersions.IsAtLeast(method, LanguageVersion.CSharp7)
             || ModifierListHelper.Contains(method.Modifiers, SyntaxKind.AsyncKeyword)
             || DirectiveBoundaries.Cross(method, body.FullSpan))
         {

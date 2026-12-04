@@ -1558,7 +1558,7 @@ dotnet_diagnostic.SST2800.severity = error # Keep exceptions from escaping clean
 dotnet_diagnostic.SST2801.severity = error # Await the disposable result before using it
 dotnet_diagnostic.SST2802.severity = error # Observe both tasks from an asynchronous StartNew call
 dotnet_diagnostic.SST2803.severity = error # Do not compare a new array by reference
-dotnet_diagnostic.SST2804.severity = suggestion # Pass the available TimeProvider to Task.Delay
+dotnet_diagnostic.SST2804.severity = error # Pass the available TimeProvider to Task.Delay
 
 ###################
 # PerformanceSharp Analyzers (PSH)
@@ -1647,7 +1647,7 @@ dotnet_diagnostic.PSH1224.severity = error # Convert bytes to hex in one call, n
 dotnet_diagnostic.PSH1225.severity = error # Decode bytes to a string in one call, without a throwaway char[]
 dotnet_diagnostic.PSH1226.severity = error # A string's ToCharArray() result is only iterated
 dotnet_diagnostic.PSH1227.severity = error # A cheaper equivalent exists, such as string.CompareOrdinal or Debug.Fail
-dotnet_diagnostic.PSH1228.severity = suggestion # Format invariant interpolation with string.Create
+dotnet_diagnostic.PSH1228.severity = error # Format invariant interpolation with string.Create
 dotnet_diagnostic.PSH1300.severity = error # Use System.Threading.Lock for a dedicated lock object
 dotnet_diagnostic.PSH1301.severity = error # Do not wrap a single task in WhenAll or WaitAll
 dotnet_diagnostic.PSH1302.severity = error # TaskCompletionSource should run continuations asynchronously

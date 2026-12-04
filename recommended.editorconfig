@@ -772,4 +772,4 @@ dotnet_diagnostic.SST2800.severity = warning # Keep exceptions from escaping cle
 dotnet_diagnostic.SST2801.severity = warning # Await the disposable result before using it
 dotnet_diagnostic.SST2802.severity = warning # Observe both tasks from an asynchronous StartNew call
 dotnet_diagnostic.SST2803.severity = warning # Do not compare a new array by reference
-dotnet_diagnostic.SST2804.severity = suggestion # Pass the available TimeProvider to Task.Delay
+dotnet_diagnostic.SST2804.severity = warning # Pass the available TimeProvider to Task.Delay

@@ -30,6 +30,9 @@ public sealed class Psh1023PreferTupleOverAnonymousTypeAnalyzer : DiagnosticAnal
     /// <summary>The number of members below which a tuple is not worth suggesting.</summary>
     private const int MinimumMembers = 2;
 
+    /// <summary>The metadata name of the smallest value tuple the analyzer suggests.</summary>
+    private const string ValueTupleMetadataName = "System.ValueTuple`2";
+
     /// <summary>The descriptors this analyzer reports, built once rather than on every access.</summary>
     private static readonly ImmutableArray<DiagnosticDescriptor> SupportedDiagnosticsValue = ImmutableArrays.Of(AllocationRules.PreferTupleOverAnonymousType);
 
@@ -42,12 +45,17 @@ public sealed class Psh1023PreferTupleOverAnonymousTypeAnalyzer : DiagnosticAnal
         context.EnableConcurrentExecution();
         context.ConfigureGeneratedCodeAnalysis(GeneratedCodeAnalysisFlags.None);
 
-        context.RegisterSyntaxNodeAction(Analyze, SyntaxKind.AnonymousObjectCreationExpression);
+        CompilationStateRegistration.RegisterSyntaxNodeAction(
+            context,
+            static compilation => new LazyMetadataType(compilation, ValueTupleMetadataName),
+            Analyze,
+            SyntaxKind.AnonymousObjectCreationExpression);
     }
 
     /// <summary>Reports an anonymous type that only ever has its members read inside one method.</summary>
     /// <param name="context">The syntax node analysis context.</param>
-    private static void Analyze(SyntaxNodeAnalysisContext context)
+    /// <param name="valueTuple">The compilation's tuple implementation.</param>
+    private static void Analyze(in SyntaxNodeAnalysisContext context, LazyMetadataType valueTuple)
     {
         var creation = (AnonymousObjectCreationExpressionSyntax)context.Node;
         if (!IsLanguageSupported(creation)
@@ -64,7 +72,8 @@ public sealed class Psh1023PreferTupleOverAnonymousTypeAnalyzer : DiagnosticAnal
             return;
         }
 
-        if (EscapesTheBlock(block, declarator.Identifier.ValueText))
+        if (valueTuple.Get() is not { TypeKind: TypeKind.Struct }
+            || EscapesTheBlock(block, declarator.Identifier.ValueText))
         {
             return;
         }

@@ -217,20 +217,41 @@ public class EmptyStringComparisonAnalyzerUnitTest
             }
             """);
 
-    /// <summary>Verifies the diagnostic is still reported for files parsed as C# 8, where the fix's <c>not</c> pattern does not exist.</summary>
+    /// <summary>Verifies the default style stays silent where the suggested pattern is unavailable.</summary>
+    /// <param name="version">The language version without the required pattern.</param>
+    /// <param name="operation">The comparison operator.</param>
     /// <returns>A task that represents the asynchronous test operation.</returns>
     [Test]
-    public async Task ReportedWithoutFixBeforeCSharp9Async()
+    [Arguments(LanguageVersion.CSharp7, "==")]
+    [Arguments(LanguageVersion.CSharp8, "!=")]
+    public async Task UnsupportedPatternStyleIsCleanAsync(LanguageVersion version, string operation)
     {
-        const string Source = """
-                              public class C
-                              {
-                                  public bool M(string s)
-                                      => s {|PSH1204:==|} "";
-                              }
-                              """;
+        var source = $$"""
+                       public class C
+                       {
+                           public bool M(string s)
+                               => s {{operation}} "";
+                       }
+                       """;
 
-        var test = new AnalyzerVerifyEmptyComparison.Test { ReferenceAssemblies = ReferenceAssemblies.Net.Net90, TestCode = Source };
+        var test = new AnalyzerVerifyEmptyComparison.Test { ReferenceAssemblies = ReferenceAssemblies.Net.Net90, TestCode = source };
+        test.SolutionTransforms.Add((solution, projectId) =>
+        {
+            var parseOptions = (CSharpParseOptions)solution.GetProject(projectId)!.ParseOptions!;
+            return solution.WithProjectParseOptions(projectId, parseOptions.WithLanguageVersion(version));
+        });
+
+        await test.RunAsync(CancellationToken.None);
+    }
+
+    /// <summary>Verifies equality uses the property pattern when C# 8 is available.</summary>
+    /// <returns>A task representing the asynchronous operation.</returns>
+    [Test]
+    public async Task EqualityPatternWorksInCSharp8Async()
+    {
+        const string Source = """class C { bool M(string s) => s {|PSH1204:==|} ""; }""";
+        const string FixedSource = "class C { bool M(string s) => s is { Length: 0 }; }";
+        var test = new VerifyEmptyComparison.Test { ReferenceAssemblies = ReferenceAssemblies.Net.Net90, TestCode = Source, FixedCode = FixedSource };
         test.SolutionTransforms.Add(static (solution, projectId) =>
         {
             var parseOptions = (CSharpParseOptions)solution.GetProject(projectId)!.ParseOptions!;

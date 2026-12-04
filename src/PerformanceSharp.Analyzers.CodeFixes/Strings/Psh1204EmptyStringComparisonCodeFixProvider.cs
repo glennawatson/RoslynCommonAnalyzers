@@ -22,9 +22,8 @@ namespace PerformanceSharp.Analyzers;
 /// style at all falls back to the pattern, the one form that is an exact equivalent for every input.
 /// </para>
 /// <para>
-/// Only the pattern needs C# 9. The length test and <c>string.IsNullOrEmpty</c> compile on every
-/// supported language version, so a file below C# 9 that configures either of them still gets a fix
-/// where the operand is known not to be null — and no fix at all otherwise.
+/// Property patterns require C# 8, and the negated pattern needs C# 9. The length test and
+/// <c>string.IsNullOrEmpty</c> are available on earlier language versions.
 /// </para>
 /// </remarks>
 [ExportCodeFixProvider(LanguageNames.CSharp, Name = nameof(Psh1204EmptyStringComparisonCodeFixProvider))]
@@ -74,21 +73,11 @@ public sealed class Psh1204EmptyStringComparisonCodeFixProvider : CodeFixProvide
     private static NodeReplacement? TryRewrite(SyntaxNode root, Diagnostic diagnostic)
     {
         var style = EmptyStringStyleOptions.ReadStyle(diagnostic.Properties);
-        return SupportsStyle(root.SyntaxTree, style)
-            && root.FindNode(diagnostic.Location.SourceSpan, getInnermostNodeForTie: true) is BinaryExpressionSyntax binary
+        return root.FindNode(diagnostic.Location.SourceSpan, getInnermostNodeForTie: true) is BinaryExpressionSyntax binary
             && TryGetReplacement(binary, style, out var replacement)
             ? new NodeReplacement(binary, replacement!)
             : null;
     }
-
-    /// <summary>Returns whether the file's language version supports the syntax one style emits.</summary>
-    /// <param name="tree">The syntax tree being fixed.</param>
-    /// <param name="style">The style the fix would emit.</param>
-    /// <returns><see langword="true"/> when the replacement compiles in this file.</returns>
-    /// <remarks>Only the pattern form is gated: it needs the <c>not</c> pattern, which is C# 9.</remarks>
-    private static bool SupportsStyle(SyntaxTree tree, EmptyStringStyle style) =>
-        style != EmptyStringStyle.Pattern
-            || ((CSharpParseOptions)tree.Options).LanguageVersion >= LanguageVersion.CSharp9;
 
     /// <summary>Gets the code action title naming the replacement.</summary>
     /// <param name="style">The style the fix will emit.</param>
@@ -107,7 +96,8 @@ public sealed class Psh1204EmptyStringComparisonCodeFixProvider : CodeFixProvide
     /// <returns><see langword="true"/> when a replacement was built.</returns>
     private static bool TryGetReplacement(BinaryExpressionSyntax binary, EmptyStringStyle style, out ExpressionSyntax? replacement)
     {
-        if (!Psh1204EmptyStringComparisonAnalyzer.TryGetOperands(binary, out _, out var value, out _))
+        if (!Psh1204EmptyStringComparisonAnalyzer.SupportsStyle(binary, style)
+            || !Psh1204EmptyStringComparisonAnalyzer.TryGetOperands(binary, out _, out var value, out _))
         {
             replacement = null;
             return false;
@@ -238,7 +228,7 @@ public sealed class Psh1204EmptyStringComparisonCodeFixProvider : CodeFixProvide
     /// <param name="diagnostic">The diagnostic to resolve.</param>
     /// <returns>Whether the comparison can be rewritten in the permitted style.</returns>
     private static bool CanRewrite(SyntaxNode root, Diagnostic diagnostic) =>
-        SupportsStyle(root.SyntaxTree, EmptyStringStyleOptions.ReadStyle(diagnostic.Properties))
-            && root.FindNode(diagnostic.Location.SourceSpan, getInnermostNodeForTie: true) is BinaryExpressionSyntax binary
+        root.FindNode(diagnostic.Location.SourceSpan, getInnermostNodeForTie: true) is BinaryExpressionSyntax binary
+            && Psh1204EmptyStringComparisonAnalyzer.SupportsStyle(binary, EmptyStringStyleOptions.ReadStyle(diagnostic.Properties))
             && Psh1204EmptyStringComparisonAnalyzer.TryGetOperands(binary, out _, out _, out _);
 }

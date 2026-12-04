@@ -29,6 +29,9 @@ public sealed class Psh1500PreferTypedResultsAnalyzer : DiagnosticAnalyzer
     /// <summary>The untyped and typed result factory metadata names, in slot order.</summary>
     private static readonly string[] ResultFactoryMetadataNames = [ResultsMetadataName, TypedResultsMetadataName];
 
+    /// <summary>The fully qualified factory receiver used to check the proposed call.</summary>
+    private static readonly NameSyntax TypedResultsReceiver = SyntaxFactory.ParseName($"global::{TypedResultsMetadataName}");
+
     /// <summary>The descriptors this analyzer reports, built once rather than on every access.</summary>
     private static readonly ImmutableArray<DiagnosticDescriptor> SupportedDiagnosticsValue = ImmutableArrays.Of(AspNetCoreRules.PreferTypedResults);
 
@@ -64,6 +67,17 @@ public sealed class Psh1500PreferTypedResultsAnalyzer : DiagnosticAnalyzer
             || context.SemanticModel.GetSymbolInfo(invocation, context.CancellationToken).Symbol is not IMethodSymbol { IsStatic: true } method
             || !SymbolEqualityComparer.Default.Equals(method.ContainingType, resultsType)
             || !SymbolFacts.HasStaticMethod(typedResultsType, method.Name))
+        {
+            return;
+        }
+
+        var replacement = invocation.WithExpression(memberAccess.WithExpression(TypedResultsReceiver));
+        var replacementSymbol = context.SemanticModel.GetSpeculativeSymbolInfo(
+            invocation.SpanStart,
+            replacement,
+            SpeculativeBindingOption.BindAsExpression).Symbol;
+        if (replacementSymbol is not IMethodSymbol { IsStatic: true } typedMethod
+            || !SymbolEqualityComparer.Default.Equals(typedMethod.ContainingType, typedResultsType))
         {
             return;
         }

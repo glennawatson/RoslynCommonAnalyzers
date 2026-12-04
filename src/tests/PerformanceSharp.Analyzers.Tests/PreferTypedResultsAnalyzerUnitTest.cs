@@ -33,6 +33,8 @@ public class PreferTypedResultsAnalyzerUnitTest
                 public static IResult NoContent() => throw new System.NotImplementedException();
 
                 public static IResult LegacyOnly() => throw new System.NotImplementedException();
+
+                public static IResult Json(object value) => throw new System.NotImplementedException();
             }
 
             public static class TypedResults
@@ -44,6 +46,8 @@ public class PreferTypedResultsAnalyzerUnitTest
                 public static IResult Created(string uri, object value) => throw new System.NotImplementedException();
 
                 public static IResult NoContent() => throw new System.NotImplementedException();
+
+                public static IResult Json<T>(T value) => throw new System.NotImplementedException();
             }
         }
         """;
@@ -140,6 +144,36 @@ public class PreferTypedResultsAnalyzerUnitTest
             public class Handlers
             {
                 public IResult Get() => Results.LegacyOnly();
+            }
+            """ + AspNetStubs);
+
+    /// <summary>Verifies that a typed factory needing an uninferable type argument is not suggested.</summary>
+    /// <returns>A task representing the asynchronous operation.</returns>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    [Test]
+    public Task TypedFactoryWithUninferableArgumentIsCleanAsync() =>
+        VerifyAsync(
+            """
+            using Microsoft.AspNetCore.Http;
+
+            public class Handlers
+            {
+                public IResult Get() => Results.Json(null);
+            }
+            """ + AspNetStubs);
+
+    /// <summary>Verifies generic type inference can make a typed factory available.</summary>
+    /// <returns>A task representing the asynchronous operation.</returns>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    [Test]
+    public Task TypedFactoryWithInferableArgumentIsReportedAsync() =>
+        VerifyAsync(
+            """
+            using Microsoft.AspNetCore.Http;
+
+            public class Handlers
+            {
+                public IResult Get() => {|PSH1500:Results.Json("ready")|};
             }
             """ + AspNetStubs);
 

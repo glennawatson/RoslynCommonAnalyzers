@@ -157,15 +157,14 @@ default in the table above.
 `s == ""` into. The three replacements are **not** interchangeable on null, which is why this
 is a setting and not a preference:
 
-- `pattern` (default) — `s is { Length: 0 }`. The only form that answers exactly what `s == ""`
-  answers for every input, null included. Needs C# 9.
-- `length` — `s.Length == 0`. **Throws** on a null string.
-- `is_null_or_empty` — `string.IsNullOrEmpty(s)`. Answers `true` for a null string.
+- `pattern` (default): `s is { Length: 0 }`. Keeps the result for null. The
+  equality form requires C# 8. The inequality form uses `is not` and needs C# 9.
+- `length`: `s.Length == 0`. Throws on a null string.
+- `is_null_or_empty`: `string.IsNullOrEmpty(s)`. Returns `true` for a null string.
 
-The last two are only ever offered where the compiler's own flow analysis has already proven the
-operand is not null. Everywhere else — including every file with nullable analysis switched off —
-the fix silently emits the pattern instead. Turning this option on can never change what a fixed
-file does when a string is null. See the rule's page for the full truth table.
+The last two are offered only when the compiler knows the operand is not null.
+Otherwise, including when nullable analysis is off, the rule falls back to the
+pattern. If the current C# version cannot use that pattern, it reports nothing.
 
 ```ini
 [*.cs]

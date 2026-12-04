@@ -9,7 +9,7 @@ namespace StyleSharp.Analyzers;
 public sealed class Sst2804ForwardTimeProviderToDelayAnalyzer : DiagnosticAnalyzer
 {
     /// <summary>The diagnostic for this rule.</summary>
-    private static readonly DiagnosticDescriptor Rule = DescriptorFactory.CreateInfo(
+    private static readonly DiagnosticDescriptor Rule = DescriptorFactory.Create(
         "SST2804",
         "Pass the available TimeProvider to Task.Delay",
         "Pass the method's TimeProvider to Task.Delay",

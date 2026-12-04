@@ -110,6 +110,14 @@ public sealed class Psh1204EmptyStringComparisonAnalyzer : DiagnosticAnalyzer
         return false;
     }
 
+    /// <summary>Checks the language version needed by the proposed replacement.</summary>
+    /// <param name="comparison">The comparison to replace.</param>
+    /// <param name="style">The replacement style.</param>
+    /// <returns>Whether this file can use the replacement.</returns>
+    internal static bool SupportsStyle(BinaryExpressionSyntax comparison, EmptyStringStyle style) =>
+        style != EmptyStringStyle.Pattern
+            || LanguageVersions.IsAtLeast(comparison, comparison.IsKind(SyntaxKind.NotEqualsExpression) ? LanguageVersion.CSharp9 : LanguageVersion.CSharp8);
+
     /// <summary>Reports PSH1204 for a comparison of a string against the empty string.</summary>
     /// <param name="context">The syntax node analysis context.</param>
     /// <param name="expressionOfTType">The deferred expression-tree type lookup.</param>
@@ -137,11 +145,17 @@ public sealed class Psh1204EmptyStringComparisonAnalyzer : DiagnosticAnalyzer
             return;
         }
 
+        var style = ResolveStyle(context, binary, valueType);
+        if (!SupportsStyle(binary, style))
+        {
+            return;
+        }
+
         context.ReportDiagnostic(DiagnosticHelper.Create(
             StringRules.EmptyStringComparison,
             binary.SyntaxTree,
             binary.OperatorToken.Span,
-            EmptyStringStyleOptions.GetProperties(ResolveStyle(context, binary, valueType))));
+            EmptyStringStyleOptions.GetProperties(style)));
     }
 
     /// <summary>Resolves the configured replacement style against what is known about the operand's nullness.</summary>

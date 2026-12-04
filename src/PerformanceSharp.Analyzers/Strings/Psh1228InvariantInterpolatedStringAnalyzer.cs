@@ -9,7 +9,7 @@ namespace PerformanceSharp.Analyzers;
 public sealed class Psh1228InvariantInterpolatedStringAnalyzer : DiagnosticAnalyzer
 {
     /// <summary>The diagnostic for this rule.</summary>
-    private static readonly DiagnosticDescriptor Rule = DescriptorFactory.CreateInfo(
+    private static readonly DiagnosticDescriptor Rule = DescriptorFactory.Create(
         "PSH1228",
         "Format invariant interpolation with string.Create",
         "Use string.Create with CultureInfo.InvariantCulture for this interpolation",

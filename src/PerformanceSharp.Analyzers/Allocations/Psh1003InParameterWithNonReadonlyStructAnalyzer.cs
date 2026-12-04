@@ -5,12 +5,8 @@
 namespace PerformanceSharp.Analyzers;
 
 /// <summary>
-/// Reports <c>in</c> (and C# 12 <c>ref readonly</c>) parameters whose type is a struct
-/// that is not declared <c>readonly</c> (PSH1003). The compiler cannot prove that member
-/// accesses on such a parameter leave it unmodified, so it emits a hidden defensive copy
-/// of the whole struct before each one — quietly costing more than passing by value.
-/// The check is syntax-first: a parameter without an <c>in</c> modifier or the
-/// <c>ref readonly</c> pair is rejected before any semantic work.
+/// Reports <c>in</c> and <c>ref readonly</c> parameters of structs that are not readonly (PSH1003).
+/// The rule checks the declaration, not whether a member call in the body makes a defensive copy.
 /// </summary>
 [DiagnosticAnalyzer(LanguageNames.CSharp)]
 public sealed class Psh1003InParameterWithNonReadonlyStructAnalyzer : DiagnosticAnalyzer

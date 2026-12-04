@@ -7,6 +7,7 @@ using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
 using Microsoft.CodeAnalysis.CSharp.Syntax;
 using Microsoft.CodeAnalysis.Diagnostics;
+using RoslynCommon.Analyzers.Tests;
 
 using VerifyLockTarget = StyleSharp.Analyzers.Tests.CSharpAnalyzerVerifier<
     StyleSharp.Analyzers.LockTargetAnalyzer>;
@@ -278,6 +279,125 @@ public class LockTargetAnalyzerUnitTest
             {
             }
             """);
+
+    /// <summary>Verifies Volatile.Read does not invalidate a lock published only by LazyInitializer.</summary>
+    /// <param name="readModifier">The argument modifier for the read.</param>
+    /// <param name="cancellationToken">The test cancellation token.</param>
+    /// <returns>A task representing the asynchronous test.</returns>
+    [Test]
+    [Arguments("ref")]
+    [Arguments("in")]
+    public async Task PublishOncePrivateLockIsCleanAsync(string readModifier, CancellationToken cancellationToken)
+    {
+        var test = new VerifyLockTarget.Test
+        {
+            ReferenceAssemblies = AnalyzerFrameworks.Net110,
+            TestCode = $$"""
+                #nullable enable
+                using System.Threading;
+
+                public sealed class Counter
+                {
+                    private Lock? _gate;
+                    private int _value;
+
+                    public void Increment()
+                    {
+                        lock (LazyInitializer.EnsureInitialized(ref _gate))
+                        {
+                            _value++;
+                        }
+                    }
+
+                    public int Read()
+                    {
+                        if (Volatile.Read({{readModifier}} _gate) is null)
+                        {
+                            return 0;
+                        }
+
+                        lock (_gate!)
+                        {
+                            return _value;
+                        }
+                    }
+                }
+                """,
+        };
+
+        await test.RunAsync(cancellationToken);
+    }
+
+    /// <summary>Verifies every partial declaration is checked for writes and writable references.</summary>
+    /// <param name="otherUse">A use of the field in another file.</param>
+    /// <param name="target">The lock target, marked if it should be reported.</param>
+    /// <param name="cancellationToken">The test cancellation token.</param>
+    /// <returns>A task representing the asynchronous test.</returns>
+    [Test]
+    [Arguments("_ = this._gate;", "_gate")]
+    [Arguments("_ = Volatile.Read(ref this._gate);", "_gate")]
+    [Arguments("(this._gate) = new();", "{|SST1904:_gate|}")]
+    [Arguments("(_gate, _) = (new object(), 1);", "{|SST1904:_gate|}")]
+    [Arguments("Volatile.Write(ref _gate, null);", "{|SST1904:_gate|}")]
+    [Arguments("ref object alias = ref _gate; alias = new();", "{|SST1904:_gate|}")]
+    [Arguments("Reset(out _gate); static void Reset(out object gate) => gate = new();", "{|SST1904:_gate|}")]
+    [Arguments("Fake.EnsureInitialized(ref _gate);", "{|SST1904:_gate|}")]
+    [Arguments("object _gate = new(); Volatile.Write(ref _gate, null);", "_gate")]
+    public async Task PublishOnceLockChecksOtherPartialDeclarationsAsync(string otherUse, string target, CancellationToken cancellationToken)
+    {
+        var test = new VerifyLockTarget.Test
+        {
+            TestCode = $$"""
+                using System.Threading;
+
+                partial class C
+                {
+                    private object _gate;
+                    void Initialize() => LazyInitializer.EnsureInitialized(ref _gate);
+                    void Use() { lock ({{target}}) { } }
+                }
+                """,
+        };
+        test.TestState.Sources.Add(("Other.cs", $$"""
+            using System.Threading;
+
+            partial class C
+            {
+                void Other() { {{otherUse}} }
+
+                static class Fake
+                {
+                    public static T EnsureInitialized<T>(ref T gate) where T : class, new() => gate = new T();
+                }
+            }
+            """));
+
+        await test.RunAsync(cancellationToken);
+    }
+
+    /// <summary>Verifies replacing a whole struct can replace its lock even without naming the field.</summary>
+    /// <param name="cancellationToken">The test cancellation token.</param>
+    /// <returns>A task representing the asynchronous test.</returns>
+    [Test]
+    public async Task ResettingWholeStructCanReplaceLockAsync(CancellationToken cancellationToken)
+    {
+        var test = new VerifyLockTarget.Test
+        {
+            TestCode = """
+                using System.Threading;
+
+                struct Counter
+                {
+                    private object _gate;
+                    void Initialize() => LazyInitializer.EnsureInitialized(ref _gate);
+                    void Reset() => this = default;
+                    void Read() { lock ({|SST1904:_gate|}) { } }
+                }
+                """,
+        };
+
+        await test.RunAsync(cancellationToken);
+    }
 
     /// <summary>Verifies a readonly private object field is clean under every lock-target rule.</summary>
     /// <returns>A task that represents the asynchronous test operation.</returns>

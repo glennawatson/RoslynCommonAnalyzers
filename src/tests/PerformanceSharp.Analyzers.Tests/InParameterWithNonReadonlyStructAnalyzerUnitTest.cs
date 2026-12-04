@@ -31,6 +31,40 @@ public class InParameterWithNonReadonlyStructAnalyzerUnitTest
             }
             """);
 
+    /// <summary>Verifies the diagnostic describes a possible copy even when a readonly getter cannot cause one.</summary>
+    /// <param name="modifier">The getter modifier, if any.</param>
+    /// <param name="cancellationToken">The test cancellation token.</param>
+    /// <returns>A task representing the asynchronous test.</returns>
+    [Test]
+    [Arguments("readonly ")]
+    [Arguments("")]
+    public async Task MutableStructGetterReportsPossibleCopyAsync(string modifier, CancellationToken cancellationToken)
+    {
+        var test = new VerifyInParameter.Test
+        {
+            ReferenceAssemblies = ReferenceAssemblies.Net.Net90,
+            TestCode = $$"""
+                public ref struct Buffer
+                {
+                    private int _count;
+
+                    public int Count { {{modifier}}get => _count; private set => _count = value; }
+
+                    public void Reset() => Count = 0;
+                }
+
+                public static class Reader
+                {
+                    public static int Read(scoped in Buffer {|#0:buffer|}) => buffer.Count;
+                }
+                """,
+        };
+        test.ExpectedDiagnostics.Add(VerifyInParameter.Diagnostic().WithLocation(0).WithMessage(
+            "'buffer' is passed by readonly reference, but 'Buffer' is not a readonly struct; calling a non-readonly member can copy it"));
+
+        await test.RunAsync(cancellationToken);
+    }
+
     /// <summary>Verifies an <c>in</c> parameter of a readonly struct is not reported.</summary>
     /// <returns>A task that represents the asynchronous test operation.</returns>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]

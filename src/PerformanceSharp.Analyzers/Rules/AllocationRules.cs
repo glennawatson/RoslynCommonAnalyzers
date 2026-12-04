@@ -34,12 +34,13 @@ internal static class AllocationRules
         "Remove this empty finalizer; it only burdens the garbage collector",
         "An empty finalizer does no cleanup yet forces the runtime to track the object on the finalization queue, so it should be removed.");
 
-    /// <summary>PSH1003 — an <c>in</c> parameter of a non-readonly struct type forces defensive copies.</summary>
+    /// <summary>PSH1003 reports a readonly reference to a struct that is not readonly.</summary>
     public static readonly DiagnosticDescriptor InParameterWithNonReadonlyStruct = Create(
         "PSH1003",
         "'in' parameters should use readonly structs",
-        "'{0}' is passed by 'in' reference but '{1}' is not a readonly struct, so member accesses copy it",
-        "Passing a non-readonly struct by 'in' reference makes the compiler defensively copy it on member accesses, costing more than passing by value; make the struct readonly or drop 'in'.");
+        "'{0}' is passed by readonly reference, but '{1}' is not a readonly struct; calling a non-readonly member can copy it",
+        "Calling a non-readonly member of a struct passed by 'in' or 'ref readonly' can make a defensive copy. "
+        + "Reading fields or calling readonly members does not require this copy. Make the struct readonly or pass it by value.");
 
     /// <summary>PSH1004 — a constant inline array argument is reallocated on every call.</summary>
     public static readonly DiagnosticDescriptor HoistConstantArrayArguments = Create(

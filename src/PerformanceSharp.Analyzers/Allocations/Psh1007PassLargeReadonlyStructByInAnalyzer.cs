@@ -17,10 +17,9 @@ namespace PerformanceSharp.Analyzers;
 /// <para>
 /// The rule is deliberately hard to trigger, because most "pass this by <c>in</c>" advice is wrong. A
 /// struct of 16 bytes or less rides in registers, so an <c>in</c> makes the caller spill it to the stack
-/// and pass a pointer instead — strictly worse. A struct that is not <c>readonly</c> is worse still: the
-/// compiler cannot prove a member access leaves it alone, so it copies the whole thing defensively before
-/// each one, which is what PSH1003 reports. And the SIMD types are excluded outright: the entire BCL
-/// vector surface, up to the 64-byte <c>Matrix4x4</c>, passes them by value.
+/// and pass a pointer instead — strictly worse. Calling a non-readonly member on a struct passed by
+/// readonly reference can make a defensive copy (PSH1003). The SIMD types are excluded outright:
+/// the entire BCL vector surface, up to the 64-byte <c>Matrix4x4</c>, passes them by value.
 /// </para>
 /// <para>
 /// The signature must also be one the author can actually change to <c>in</c> without breaking the build.
@@ -238,9 +237,8 @@ public sealed class Psh1007PassLargeReadonlyStructByInAnalyzer : DiagnosticAnaly
     /// <returns><see langword="true"/> when the type is a candidate on its shape alone.</returns>
     /// <remarks>
     /// A ref struct is stack-only and is itself already a reference to somewhere else; wrapping it in
-    /// another reference costs an indirection and can break a caller's ref-safety. A struct that is not
-    /// <c>readonly</c> would take a defensive copy at every member access, which is PSH1003's complaint,
-    /// not an improvement.
+    /// another reference costs an indirection and can break a caller's ref-safety. Non-readonly member
+    /// calls can make defensive copies (PSH1003), so the rule only suggests <c>in</c> for readonly structs.
     /// </remarks>
     private static bool IsLargeReadonlyStruct(INamedTypeSymbol type) =>
         type is { TypeKind: TypeKind.Struct, SpecialType: SpecialType.None, IsReadOnly: true, IsRefLikeType: false };

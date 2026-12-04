@@ -4,6 +4,7 @@
 
 using System.Runtime.CompilerServices;
 using Microsoft.CodeAnalysis.Testing;
+using RoslynCommon.Analyzers.Tests;
 using Verify = StyleSharp.Analyzers.Tests.CSharpAnalyzerVerifier<StyleSharp.Analyzers.Sst1440PrivateMemberUsageAnalyzer>;
 
 namespace StyleSharp.Analyzers.Tests;
@@ -11,6 +12,73 @@ namespace StyleSharp.Analyzers.Tests;
 /// <summary>Tests private-member candidate selection and read/write classification.</summary>
 public class Sst1440PrivateMemberUsageAnalyzerTests
 {
+    /// <summary>Verifies the element field supplies storage even when the source never names it.</summary>
+    /// <param name="cancellationToken">A token that cancels the test.</param>
+    /// <returns>A task representing the asynchronous test.</returns>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    [Test]
+    public Task InlineArrayElementFieldIsCleanAsync(CancellationToken cancellationToken) =>
+        new Verify.Test
+        {
+            ReferenceAssemblies = AnalyzerFrameworks.Net80,
+            TestCode = """
+                       using System.Runtime.CompilerServices;
+
+                       [InlineArray(32)]
+                       public struct InlineArray32<T>
+                       {
+                           private T _element;
+                       }
+                       """,
+        }.RunAsync(cancellationToken);
+
+    /// <summary>Verifies only the element field is exempt when the attribute is aliased in another partial declaration.</summary>
+    /// <param name="cancellationToken">A token that cancels the test.</param>
+    /// <returns>A task representing the asynchronous test.</returns>
+    [Test]
+    public async Task PartialInlineArrayKeepsItsElementButReportsUnusedStaticFieldAsync(CancellationToken cancellationToken)
+    {
+        var test = new Verify.Test
+        {
+            ReferenceAssemblies = AnalyzerFrameworks.Net80,
+            TestCode = """
+                       public partial struct Buffer
+                       {
+                           private int _element;
+                           private static int {|SST1440:_unused|};
+                       }
+                       """,
+        };
+        test.TestState.Sources.Add(("Buffer.Attributes.cs", """
+            using Storage = System.Runtime.CompilerServices.InlineArrayAttribute;
+
+            [Storage(4)]
+            public partial struct Buffer;
+            """));
+        await test.RunAsync(cancellationToken);
+    }
+
+    /// <summary>Verifies an unrelated attribute with the same name does not exempt a field.</summary>
+    /// <param name="cancellationToken">A token that cancels the test.</param>
+    /// <returns>A task representing the asynchronous test.</returns>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    [Test]
+    public Task NonFrameworkInlineArrayAttributeDoesNotExemptAnUnusedFieldAsync(CancellationToken cancellationToken) =>
+        new Verify.Test
+        {
+            TestCode = """
+                       namespace Other;
+
+                       public sealed class InlineArrayAttribute : System.Attribute;
+
+                       [InlineArray]
+                       public struct Buffer
+                       {
+                           private int {|SST1440:_unused|};
+                       }
+                       """,
+        }.RunAsync(cancellationToken);
+
     /// <summary>Verifies read and read/write expressions keep a private field.</summary>
     /// <param name="statement">The field usage.</param>
     /// <returns>A task representing the asynchronous test.</returns>

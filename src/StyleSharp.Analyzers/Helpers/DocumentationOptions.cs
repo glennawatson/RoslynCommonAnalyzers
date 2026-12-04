@@ -29,11 +29,11 @@ internal static class DocumentationOptions
     public const string DocumentInternalElementsKey = "stylesharp.document_internal_elements";
 
     /// <summary>Editorconfig key controlling whether private elements (other than fields) require documentation.</summary>
-    public const string DocumentPrivateElementsKey = "stylesharp.document_private_elements";
+    public const string DocumentPrivateElementsOptionName = "stylesharp.document_private_elements";
 
     /// <summary>Editorconfig key controlling whether private fields require documentation. Independent of
-    /// <see cref="DocumentPrivateElementsKey"/>, via the separate <c>documentPrivateFields</c> knob.</summary>
-    public const string DocumentPrivateFieldsKey = "stylesharp.document_private_fields";
+    /// <see cref="DocumentPrivateElementsOptionName"/>, via the separate <c>documentPrivateFields</c> knob.</summary>
+    public const string DocumentPrivateFieldsOptionName = "stylesharp.document_private_fields";
 
     /// <summary>Editorconfig key controlling how interfaces and their members are documented (<c>all</c>/<c>exposed</c>/<c>none</c>).</summary>
     public const string DocumentInterfacesKey = "stylesharp.document_interfaces";
@@ -49,8 +49,8 @@ internal static class DocumentationOptions
         new(
             ReadBool(options, DocumentExposedElementsKey, defaultValue: true),
             ReadBool(options, DocumentInternalElementsKey, defaultValue: true),
-            ReadBool(options, DocumentPrivateElementsKey, defaultValue: false),
-            ReadBool(options, DocumentPrivateFieldsKey, defaultValue: false),
+            ReadBool(options, DocumentPrivateElementsOptionName, defaultValue: false),
+            ReadBool(options, DocumentPrivateFieldsOptionName, defaultValue: false),
             ReadInterfaceMode(options));
 
     /// <summary>Reads the single-line summary length limit, preferring the rule-specific key.</summary>

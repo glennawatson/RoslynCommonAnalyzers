@@ -1,0 +1,41 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>netstandard2.0</TargetFramework>
+    <RootNamespace>PerformanceSharp.Analyzers</RootNamespace>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.CodeAnalysis.Analyzers" PrivateAssets="all" />
+    <PackageReference Include="Microsoft.CodeAnalysis.CSharp" PrivateAssets="all" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="PerformanceSharp.Analyzers.CodeFixes" />
+    <InternalsVisibleTo Include="PerformanceSharp.Analyzers.Benchmarks" />
+    <InternalsVisibleTo Include="PerformanceSharp.Analyzers.Tests" />
+    <InternalsVisibleTo Include="PerformanceSharp.Analyzers.Tests.Roslyn512" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Using Remove="System.Linq" />
+    <Using Include="System.Collections.Immutable" />
+    <Using Include="System.Diagnostics.CodeAnalysis" />
+    <Using Include="Microsoft.CodeAnalysis" />
+    <Using Include="Microsoft.CodeAnalysis.CSharp" />
+    <Using Include="Microsoft.CodeAnalysis.CSharp.Syntax" />
+    <Using Include="Microsoft.CodeAnalysis.Diagnostics" />
+    <Using Include="RoslynCommon.Analyzers" />
+  </ItemGroup>
+
+  <!-- The same source, compiled against this slot's compiler. -->
+
+  <ItemGroup>
+    <Compile Include="..\PerformanceSharp.Analyzers\**\*.cs"
+             Exclude="..\PerformanceSharp.Analyzers\bin\**\*.cs;..\PerformanceSharp.Analyzers\obj\**\*.cs"
+             LinkBase="PerformanceSharp.Analyzers" />
+    <Compile Include="..\Shared\Analyzers\*.cs" Link="Helpers\Shared\%(Filename).cs" />
+    <Compile Include="..\Shared\Polyfills\*.cs" Link="Polyfills\%(Filename).cs" />
+  </ItemGroup>
+
+</Project>

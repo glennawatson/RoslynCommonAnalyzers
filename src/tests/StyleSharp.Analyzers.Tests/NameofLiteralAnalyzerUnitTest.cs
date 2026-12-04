@@ -4,6 +4,7 @@
 
 using System.Runtime.CompilerServices;
 using Microsoft.CodeAnalysis.CSharp;
+using RoslynCommon.Analyzers.Tests;
 
 using VerifyNameofLiteral = StyleSharp.Analyzers.Tests.CSharpAnalyzerVerifier<
     StyleSharp.Analyzers.Sst1463NameofLiteralAnalyzer>;
@@ -31,6 +32,51 @@ public class NameofLiteralAnalyzerUnitTest
                 }
             }
             """);
+
+    /// <summary>Verifies JSON keys stay literal even when they match method parameters.</summary>
+    /// <param name="useNet11">Whether the test uses .NET 11 rather than .NET 10 reference assemblies.</param>
+    /// <param name="cancellationToken">The test cancellation token.</param>
+    /// <returns>A task representing the asynchronous test.</returns>
+    [Test]
+    [Arguments(false)]
+    [Arguments(true)]
+    public async Task JsonWriterPropertyNamesAreCleanAsync(bool useNet11, CancellationToken cancellationToken)
+    {
+        var test = new VerifyNameofLiteral.Test
+        {
+            ReferenceAssemblies = useNet11 ? AnalyzerFrameworks.Net110 : AnalyzerFrameworks.Net100,
+            TestCode = """
+                using System.Text.Json;
+
+                public static class Catalog
+                {
+                    public static void WriteReference(Utf8JsonWriter writer, string uid, string href, int count)
+                    {
+                        writer.WriteString("uid", uid);
+                        writer.WriteString(value: href, propertyName: "href");
+                        writer.WriteNumber("count", count);
+                        writer.WritePropertyName("uid");
+                        writer.WriteStringValue(uid);
+                    }
+                }
+
+                namespace Example
+                {
+                    public sealed class Utf8JsonWriter
+                    {
+                        public void WriteString(string propertyName, string value) { }
+                    }
+
+                    public static class NotJson
+                    {
+                        public static void Write(Utf8JsonWriter writer, string uid) => writer.WriteString({|SST1463:"uid"|}, uid);
+                    }
+                }
+                """,
+        };
+
+        await test.RunAsync(cancellationToken);
+    }
 
     /// <summary>Verifies a literal inside the initializer of a local of that name is left alone.</summary>
     /// <returns>A task representing the asynchronous operation.</returns>

@@ -6,12 +6,7 @@ using Microsoft.CodeAnalysis.Operations;
 
 namespace StyleSharp.Analyzers;
 
-/// <summary>
-/// Reports string literals that are passed to name-shaped parameters and match an in-scope symbol.
-/// The semantic work is gated behind two cheap syntax checks: the literal must be a normal string,
-/// and the bound argument's parameter name must contain "name". This keeps arbitrary strings out
-/// of the lookup path and avoids turning this into a broad string-literal analyzer.
-/// </summary>
+/// <summary>Reports symbol-name strings passed to name-shaped parameters, except known fixed external names (SST1463).</summary>
 [DiagnosticAnalyzer(LanguageNames.CSharp)]
 public sealed class Sst1463NameofLiteralAnalyzer : DiagnosticAnalyzer
 {
@@ -43,6 +38,7 @@ public sealed class Sst1463NameofLiteralAnalyzer : DiagnosticAnalyzer
             || literal.Parent is not ArgumentSyntax argument
             || context.SemanticModel.GetOperation(argument, context.CancellationToken) is not IArgumentOperation { Parameter: { } parameter }
             || !IsNameShapedParameter(parameter.Name)
+            || IsJsonWriterPropertyName(parameter)
             || !HasVisibleSymbolNamed(context.SemanticModel, literal, name, context.CancellationToken))
         {
             return;
@@ -59,6 +55,23 @@ public sealed class Sst1463NameofLiteralAnalyzer : DiagnosticAnalyzer
     /// <returns><see langword="true"/> when the name includes "name".</returns>
     private static bool IsNameShapedParameter(string parameterName) =>
         parameterName.IndexOf("name", StringComparison.OrdinalIgnoreCase) >= 0;
+
+    /// <summary>Identifies JSON property names that must not follow C# symbol renames.</summary>
+    /// <param name="parameter">The parameter bound to the literal argument.</param>
+    /// <returns>Whether the parameter names a property written by the framework JSON writer.</returns>
+    private static bool IsJsonWriterPropertyName(IParameterSymbol parameter) =>
+        parameter.Name == "propertyName"
+        && parameter.ContainingSymbol?.ContainingType is
+        {
+            MetadataName: "Utf8JsonWriter",
+            ContainingType: null,
+            ContainingAssembly.Name: "System.Text.Json",
+            ContainingNamespace:
+            {
+                Name: "Json",
+                ContainingNamespace: { Name: "Text", ContainingNamespace: { Name: nameof(System), ContainingNamespace.IsGlobalNamespace: true } },
+            },
+        };
 
     /// <summary>Returns whether a non-namespace symbol with the supplied name is visible at a source position.</summary>
     /// <param name="model">The semantic model.</param>

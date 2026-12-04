@@ -124,7 +124,7 @@ public class Ses1010HandRolledKeyWrapAnalyzerUnitTest
             }
             """);
 
-    /// <summary>Verifies nothing is reported on a framework without the key-wrap API.</summary>
+    /// <summary>Verifies the .NET 10 padded API does not enable the unpadded key-wrap rule.</summary>
     /// <returns>A task that represents the asynchronous test operation.</returns>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     [Test]
@@ -138,7 +138,7 @@ public class Ses1010HandRolledKeyWrapAnalyzerUnitTest
                 public ulong Read() => InitialValue;
             }
             """,
-            ReferenceAssemblies.Net.Net80);
+            AnalyzerFrameworks.Net100);
 
     /// <summary>Runs the analyzer verifier against the requested reference assemblies.</summary>
     /// <param name="source">The source code, including diagnostic markup, to analyze.</param>

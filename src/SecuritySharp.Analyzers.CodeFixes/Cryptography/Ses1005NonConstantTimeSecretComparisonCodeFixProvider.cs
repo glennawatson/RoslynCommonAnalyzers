@@ -30,6 +30,9 @@ public sealed class Ses1005NonConstantTimeSecretComparisonCodeFixProvider : Code
     /// <summary>The name of the constant-time comparison method.</summary>
     private const string FixedTimeEqualsMethodName = "FixedTimeEquals";
 
+    /// <summary>The metadata name of the replacement method's span parameter type.</summary>
+    private const string ReadOnlySpanMetadataName = "System.ReadOnlySpan`1";
+
     /// <summary>Batches this fix's edits across a document.</summary>
     private static readonly BatchEditFixAllProvider FixAll = new(TryRewrite);
 
@@ -46,18 +49,7 @@ public sealed class Ses1005NonConstantTimeSecretComparisonCodeFixProvider : Code
             context,
             "Compare in constant time with CryptographicOperations.FixedTimeEquals",
             nameof(Ses1005NonConstantTimeSecretComparisonCodeFixProvider),
-            CanRewrite,
             TryRewrite);
-
-    /// <summary>Checks applicability without constructing replacement syntax.</summary>
-    /// <param name="root">The syntax root.</param>
-    /// <param name="model">The semantic model.</param>
-    /// <param name="diagnostic">The diagnostic to resolve.</param>
-    /// <returns>Whether the reported shape can be rewritten.</returns>
-    private static bool CanRewrite(SyntaxNode root, SemanticModel model, Diagnostic diagnostic) =>
-        root.FindNode(diagnostic.Location.SourceSpan)is InvocationExpressionSyntax invocation
-            && Ses1005NonConstantTimeSecretComparisonAnalyzer.TryGetFixableByteComparison(model, invocation, CancellationToken.None, out var _, out var _)
-            && HasFixedTimeEquals(model.Compilation);
 
     /// <summary>Resolves the reported byte-buffer <c>SequenceEqual</c> and builds its <c>FixedTimeEquals</c> replacement.</summary>
     /// <param name="root">The syntax root.</param>
@@ -68,38 +60,27 @@ public sealed class Ses1005NonConstantTimeSecretComparisonCodeFixProvider : Code
     {
         if (root.FindNode(diagnostic.Location.SourceSpan) is not InvocationExpressionSyntax invocation
             || !Ses1005NonConstantTimeSecretComparisonAnalyzer.TryGetFixableByteComparison(model, invocation, CancellationToken.None, out var left, out var right)
-            || !HasFixedTimeEquals(model.Compilation))
+            || model.Compilation.GetTypeByMetadataName(CryptographicOperationsMetadataName) is not { } cryptographicOperations
+            || model.Compilation.GetTypeByMetadataName(ReadOnlySpanMetadataName) is not { } readOnlySpan)
         {
             return null;
         }
 
-        var replacement = BuildFixedTimeEquals(root, left, right).WithTriviaFrom(invocation);
-        return new NodeReplacement(invocation, replacement);
-    }
-
-    /// <summary>Returns whether the compilation exposes a static <c>FixedTimeEquals</c> to bind the fix to.</summary>
-    /// <param name="compilation">The analyzed compilation.</param>
-    /// <returns><see langword="true"/> when a static <c>FixedTimeEquals</c> is present.</returns>
-    private static bool HasFixedTimeEquals(Compilation compilation)
-    {
-        foreach (var member in ResolveCandidateMembers(compilation))
+        var replacement = BuildFixedTimeEquals(root, left, right);
+        var method = model.GetSpeculativeSymbolInfo(invocation.SpanStart, replacement, SpeculativeBindingOption.BindAsExpression).Symbol;
+        if (method is not IMethodSymbol { IsStatic: true, ReturnType.SpecialType: SpecialType.System_Boolean } target
+            || target.Parameters is not [{ RefKind: RefKind.None } leftParameter, { RefKind: RefKind.None } rightParameter]
+            || !SymbolEqualityComparer.Default.Equals(target.ContainingType, cryptographicOperations))
         {
-            if (member is IMethodSymbol { IsStatic: true })
-            {
-                return true;
-            }
+            return null;
         }
 
-        return false;
+        var byteSpan = readOnlySpan.Construct(model.Compilation.GetSpecialType(SpecialType.System_Byte));
+        return SymbolEqualityComparer.Default.Equals(leftParameter.Type, byteSpan)
+            && SymbolEqualityComparer.Default.Equals(rightParameter.Type, byteSpan)
+            ? new NodeReplacement(invocation, replacement.WithTriviaFrom(invocation))
+            : null;
     }
-
-    /// <summary>Returns the <c>FixedTimeEquals</c> members of the crypto type, or an empty span-safe list when it is absent.</summary>
-    /// <param name="compilation">The analyzed compilation.</param>
-    /// <returns>The matching members; empty when the type does not resolve.</returns>
-    private static ImmutableArray<ISymbol> ResolveCandidateMembers(Compilation compilation) =>
-        compilation.GetTypeByMetadataName(CryptographicOperationsMetadataName) is { } type
-            ? type.GetMembers(FixedTimeEqualsMethodName)
-            : ImmutableArrays.Of<ISymbol>();
 
     /// <summary>Builds <c>CryptographicOperations.FixedTimeEquals(left, right)</c>, qualifying the type when it is not imported.</summary>
     /// <param name="root">The syntax root, probed for the crypto namespace import.</param>

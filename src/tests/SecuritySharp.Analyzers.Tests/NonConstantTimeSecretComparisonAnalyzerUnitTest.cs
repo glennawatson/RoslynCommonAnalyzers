@@ -424,18 +424,22 @@ public class NonConstantTimeSecretComparisonAnalyzerUnitTest
             }
             """);
 
-    /// <summary>Verifies the rule reports but declines to fix when <c>FixedTimeEquals</c> is absent from the resolved type.</summary>
+    /// <summary>Verifies a comparison is reported but not fixed without a compatible <c>FixedTimeEquals</c> overload.</summary>
+    /// <param name="method">The optional method declared on the compatibility type.</param>
     /// <returns>A task that represents the asynchronous test operation.</returns>
     [Test]
-    public async Task ReportedButUnfixedWhenFixedTimeEqualsAbsentAsync()
+    [Arguments("")]
+    [Arguments("public static bool FixedTimeEquals(int left, int right) => left == right;")]
+    public async Task ReportedButUnfixedWhenFixedTimeEqualsAbsentAsync(string method)
     {
-        const string Source = """
+        var source = $$"""
                               using System.Linq;
 
                               namespace System.Security.Cryptography
                               {
                                   public static class CryptographicOperations
                                   {
+                                      {{method}}
                                   }
                               }
 
@@ -445,7 +449,7 @@ public class NonConstantTimeSecretComparisonAnalyzerUnitTest
                               }
                               """;
 
-        var test = new Verify.Test { ReferenceAssemblies = ReferenceAssemblies.NetFramework.Net472.Default, TestCode = Source, FixedCode = Source, };
+        var test = new Verify.Test { ReferenceAssemblies = ReferenceAssemblies.NetFramework.Net472.Default, TestCode = source, FixedCode = source, };
 
         await test.RunAsync(CancellationToken.None);
     }

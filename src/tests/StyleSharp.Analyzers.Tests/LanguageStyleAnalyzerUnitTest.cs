@@ -3,6 +3,7 @@
 // See the LICENSE file in the project root for full license information.
 
 using System.Runtime.CompilerServices;
+using Microsoft.CodeAnalysis.CSharp;
 using VerifyLanguageStyle = StyleSharp.Analyzers.Tests.CSharpCodeFixVerifier<
     StyleSharp.Analyzers.LanguageStyleAnalyzer,
     StyleSharp.Analyzers.LanguageStyleCodeFixProvider>;
@@ -14,6 +15,62 @@ public class LanguageStyleAnalyzerUnitTest
 {
     /// <summary>The path the analyzer config file is added at in the test workspace.</summary>
     private const string EditorConfigPath = "/.editorconfig";
+
+    /// <summary>Verifies expression trees retain their original null checks because they cannot use conditional access.</summary>
+    /// <returns>A task representing the asynchronous test.</returns>
+    [Test]
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    public Task NullConditionalInsideExpressionTreeIsCleanAsync() =>
+        VerifyLanguageStyle.VerifyAnalyzerAsync(
+            """
+            using System;
+            using System.Linq.Expressions;
+
+            public class C
+            {
+                public C Value;
+
+                public Expression<Func<C, C>> Choose() => entry => entry == null ? null : entry.Value;
+            }
+            """);
+
+    /// <summary>Verifies older projects are not offered unrecognized initializer or coalescing syntax.</summary>
+    /// <param name="languageVersion">The language version used to compile the source.</param>
+    /// <param name="body">The original statements that should stay unchanged.</param>
+    /// <returns>A task representing the asynchronous test.</returns>
+    [Test]
+    [Arguments(LanguageVersion.CSharp1, "return primary != null ? primary : fallback;")]
+    [Arguments(LanguageVersion.CSharp2, "C entry = new C(); entry.Name = \"item\"; return entry;")]
+    [Arguments(LanguageVersion.CSharp2, "System.Collections.ArrayList entries = new System.Collections.ArrayList(); entries.Add(1); return primary;")]
+    public async Task OlderReplacementsAreSilentBeforeTheirLanguageVersionAsync(LanguageVersion languageVersion, string body)
+    {
+        var source = $"public class C {{ public string Name; public C Choose(C primary, C fallback) {{ {body} }} }}";
+        var test = new VerifyLanguageStyle.Test { TestCode = source };
+        test.SolutionTransforms.Add((solution, projectId) =>
+        {
+            var options = (CSharpParseOptions)solution.GetProject(projectId)!.ParseOptions!;
+            return solution.WithProjectParseOptions(projectId, options.WithLanguageVersion(languageVersion));
+        });
+        await test.RunAsync(CancellationToken.None);
+    }
+
+    /// <summary>Verifies unavailable C# 6 replacements are not suggested in C# 5.</summary>
+    /// <param name="expression">The expression that cannot use the recommended syntax yet.</param>
+    /// <returns>A task representing the asynchronous test.</returns>
+    [Test]
+    [Arguments("person == null ? null : person.Name")]
+    [Arguments("typeof(C).Name")]
+    public async Task CSharp6ReplacementsAreSilentInCSharp5Async(string expression)
+    {
+        var source = $"public class C {{ public string Name; public string GetName(C person) {{ return {expression}; }} }}";
+        var test = new VerifyLanguageStyle.Test { TestCode = source };
+        test.SolutionTransforms.Add(static (solution, projectId) =>
+        {
+            var options = (CSharpParseOptions)solution.GetProject(projectId)!.ParseOptions!;
+            return solution.WithProjectParseOptions(projectId, options.WithLanguageVersion(LanguageVersion.CSharp5));
+        });
+        await test.RunAsync(CancellationToken.None);
+    }
 
     /// <summary>Checks an incomplete interface construction is still classified from its bound enumerable type.</summary>
     /// <returns>A task representing the asynchronous test.</returns>

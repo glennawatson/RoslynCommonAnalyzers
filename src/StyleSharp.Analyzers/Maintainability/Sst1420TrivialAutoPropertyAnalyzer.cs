@@ -139,15 +139,18 @@ public sealed class Sst1420TrivialAutoPropertyAnalyzer : DiagnosticAnalyzer
         // TryFindSingleUseBackingField does a single GetDeclaredSymbol on the matched field instead
         // of FindReferencedField's recursive GetSymbolInfo-on-every-identifier walk, so the field is
         // bound once here and threaded straight into the trivial-accessor verification below.
-        if (!TryGetSingleBackingFieldName(property, out var fieldName)
+        if (!LanguageVersions.IsAtLeast(property, LanguageVersion.CSharp3)
+            || !TryGetSingleBackingFieldName(property, out var fieldName)
             || !FieldReferenceAnalysis.TryFindSingleUseBackingField(
                 context.SemanticModel,
                 property,
                 fieldName!,
                 context.CancellationToken,
                 out _,
-                out _,
+                out var variable,
                 out var field)
+            || ((property.AccessorList is not { Accessors.Count: > 1 } || variable?.Initializer is not null)
+                && !LanguageVersions.IsAtLeast(property, LanguageVersion.CSharp6))
             || !HasOnlyTrivialAccessors(
                 context.SemanticModel,
                 property,

@@ -15,8 +15,8 @@ internal static class LockFieldPublication
     /// <returns>Whether the field can only be published once.</returns>
     internal static bool IsPublishedOnce(IFieldSymbol field, SemanticModel model, LockTargetTypes types, CancellationToken cancellationToken)
     {
+        // A write to the entire struct can replace an instance field without naming it.
         if (field is not { DeclaredAccessibility: Accessibility.Private, RefKind: RefKind.None, Type.IsReferenceType: true }
-            // A write to the entire struct can replace an instance field without naming it.
             || (!field.IsStatic && field.ContainingType.TypeKind == TypeKind.Struct)
             || field.OriginalDefinition.DeclaringSyntaxReferences is not [var fieldDeclaration]
             || fieldDeclaration.GetSyntax(cancellationToken) is not VariableDeclaratorSyntax { Initializer: null, Parent.Parent.Parent: TypeDeclarationSyntax owner })
@@ -28,16 +28,7 @@ internal static class LockFieldPublication
         var scan = new ReferenceScan(field.OriginalDefinition, model, types, cancellationToken);
         if (declarations.Length == 1)
         {
-            var references = FieldReferenceAnalysis.FieldNameReferences(owner, field.Name);
-            for (var i = 0; i < references.Count; i++)
-            {
-                if (!CheckReference(references[i], ref scan))
-                {
-                    return false;
-                }
-            }
-
-            return scan.FoundInitializer;
+            return CheckIndexedReferences(owner, ref scan);
         }
 
         // A partial declaration can contain writes even when it doesn't declare the field itself.
@@ -48,6 +39,24 @@ internal static class LockFieldPublication
                 declaration.GetSyntax(cancellationToken),
                 ref scan,
                 CheckReference))
+            {
+                return false;
+            }
+        }
+
+        return scan.FoundInitializer;
+    }
+
+    /// <summary>Checks cached field-name references when the type has one declaration.</summary>
+    /// <param name="owner">The only declaration of the type that owns the field.</param>
+    /// <param name="scan">The state for the field and its declaring source.</param>
+    /// <returns>Whether the initializer is the only write to the field.</returns>
+    private static bool CheckIndexedReferences(TypeDeclarationSyntax owner, ref ReferenceScan scan)
+    {
+        var references = FieldReferenceAnalysis.FieldNameReferences(owner, scan.Field.Name);
+        for (var i = 0; i < references.Count; i++)
+        {
+            if (!CheckReference(references[i], ref scan))
             {
                 return false;
             }
@@ -97,20 +106,17 @@ internal static class LockFieldPublication
     /// <returns>The method if it comes from metadata and takes one ref parameter; otherwise null.</returns>
     private static IMethodSymbol? GetSingleRefCall(SyntaxNode? use, SemanticModel model, CancellationToken cancellationToken)
     {
-        if (use is ArgumentSyntax
+        // Volatile.Read uses ref readonly on newer frameworks instead of ref.
+        return use is ArgumentSyntax
             {
                 RefOrOutKeyword.RawKind: (int)SyntaxKind.RefKeyword or (int)SyntaxKind.InKeyword,
                 Parent: ArgumentListSyntax { Arguments.Count: 1 } arguments,
             }
             && arguments.Parent is InvocationExpressionSyntax invocation
-            // Volatile.Read uses ref readonly on newer frameworks instead of ref.
             && model.GetSymbolInfo(invocation, cancellationToken).Symbol is IMethodSymbol { IsStatic: true, Arity: 1, Parameters.Length: 1 } method
-            && method.ContainingType.DeclaringSyntaxReferences.IsEmpty)
-        {
-            return method;
-        }
-
-        return null;
+            && method.ContainingType.DeclaringSyntaxReferences.IsEmpty
+            ? method
+            : null;
     }
 
     /// <summary>Finds the assignment target or by-reference operand that contains the field access.</summary>

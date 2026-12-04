@@ -118,21 +118,6 @@ public sealed class ModernSyntaxStyleAnalyzer : DiagnosticAnalyzer
         context.ReportDiagnostic(Diagnostic.Create(ModernSyntaxRules.UseRangeOperator, invocation.Expression.GetLocation()));
     }
 
-    /// <summary>Records the compiler-required types for the two indexing rewrites.</summary>
-    /// <param name="HasIndex">Whether the target supplies <c>System.Index</c>.</param>
-    /// <param name="HasRange">Whether the target supplies both <c>System.Index</c> and <c>System.Range</c>.</param>
-    private readonly record struct IndexAndRangeTypes(bool HasIndex, bool HasRange)
-    {
-        /// <summary>Resolves indexing support once the rule has a rewrite candidate.</summary>
-        /// <param name="compilation">The compilation with the target project's references.</param>
-        /// <returns>The available index and range features.</returns>
-        internal static IndexAndRangeTypes Resolve(Compilation compilation)
-        {
-            var hasIndex = compilation.GetTypeByMetadataName("System.Index") is not null;
-            return new(hasIndex, hasIndex && compilation.GetTypeByMetadataName("System.Range") is not null);
-        }
-    }
-
     /// <summary>Returns whether target-typed <c>new</c> has an explicit target type in this context.</summary>
     /// <param name="objectCreation">The object creation expression.</param>
     /// <param name="model">The semantic model.</param>
@@ -506,5 +491,20 @@ public sealed class ModernSyntaxStyleAnalyzer : DiagnosticAnalyzer
         };
 
         return receiverType is not null;
+    }
+
+    /// <summary>Records the compiler-required types for the two indexing rewrites.</summary>
+    /// <param name="HasIndex">Whether the target supplies <c>System.Index</c>.</param>
+    /// <param name="HasRange">Whether the target supplies both <c>System.Index</c> and <c>System.Range</c>.</param>
+    private readonly record struct IndexAndRangeTypes(bool HasIndex, bool HasRange)
+    {
+        /// <summary>Resolves indexing support once the rule has a rewrite candidate.</summary>
+        /// <param name="compilation">The compilation with the target project's references.</param>
+        /// <returns>The available index and range features.</returns>
+        internal static IndexAndRangeTypes Resolve(Compilation compilation)
+        {
+            var hasIndex = compilation.GetTypeByMetadataName("System.Index") is not null;
+            return new(hasIndex, hasIndex && compilation.GetTypeByMetadataName("System.Range") is not null);
+        }
     }
 }

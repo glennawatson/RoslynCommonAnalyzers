@@ -36,6 +36,15 @@ public sealed class Sst2493NullComparisonOnUnconstrainedGenericAnalyzer : Diagno
         context.RegisterSyntaxNodeAction(Analyze, SyntaxKind.EqualsExpression, SyntaxKind.NotEqualsExpression);
     }
 
+    /// <summary>Checks the language version for a null pattern on an open type.</summary>
+    /// <param name="comparison">The comparison that would be rewritten.</param>
+    /// <returns>Whether the replacement pattern is valid in the source.</returns>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    internal static bool SupportsNullPattern(BinaryExpressionSyntax comparison) =>
+        LanguageVersions.IsAtLeast(
+            comparison,
+            comparison.IsKind(SyntaxKind.NotEqualsExpression) ? LanguageVersion.CSharp9 : LanguageVersion.CSharp8);
+
     /// <summary>Reports one null comparison whose non-null operand is an unconstrained type parameter.</summary>
     /// <param name="context">The syntax node context.</param>
     private static void Analyze(SyntaxNodeAnalysisContext context)
@@ -64,15 +73,6 @@ public sealed class Sst2493NullComparisonOnUnconstrainedGenericAnalyzer : Diagno
             written,
             suggested));
     }
-
-    /// <summary>Checks the language version for a null pattern on an open type.</summary>
-    /// <param name="comparison">The comparison that would be rewritten.</param>
-    /// <returns>Whether the replacement pattern is valid in the source.</returns>
-    [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    internal static bool SupportsNullPattern(BinaryExpressionSyntax comparison) =>
-        LanguageVersions.IsAtLeast(
-            comparison,
-            comparison.IsKind(SyntaxKind.NotEqualsExpression) ? LanguageVersion.CSharp9 : LanguageVersion.CSharp8);
 
     /// <summary>Returns whether a type parameter could be substituted with a value type.</summary>
     /// <param name="typeParameter">The type parameter to inspect.</param>

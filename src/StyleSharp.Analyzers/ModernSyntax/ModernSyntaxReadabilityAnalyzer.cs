@@ -84,46 +84,6 @@ public sealed class ModernSyntaxReadabilityAnalyzer : DiagnosticAnalyzer
         ReportUtf8(context, invocation, target);
     }
 
-    /// <summary>Records the span APIs used by UTF-8 literal replacements.</summary>
-    /// <param name="HasSpan">Whether the target can represent the literal.</param>
-    /// <param name="HasToArray">Whether the target can turn the resulting span into an array.</param>
-    private readonly record struct Utf8LiteralSupport(bool HasSpan, bool HasToArray)
-    {
-        /// <summary>Resolves UTF-8 support from the target project's references.</summary>
-        /// <param name="compilation">The target compilation.</param>
-        /// <returns>The available UTF-8 literal features.</returns>
-        internal static Utf8LiteralSupport Resolve(Compilation compilation)
-        {
-            if (compilation.GetTypeByMetadataName("System.ReadOnlySpan`1") is not { } span)
-            {
-                return default;
-            }
-
-            var members = span.GetMembers("ToArray");
-            for (var i = 0; i < members.Length; i++)
-            {
-                if (members[i] is IMethodSymbol
-                    {
-                        IsStatic: false,
-                        Arity: 0,
-                        Parameters.Length: 0,
-                        ReturnType: IArrayTypeSymbol { ElementType: ITypeParameterSymbol },
-                    } method && compilation.IsSymbolAccessibleWithin(method, compilation.Assembly))
-                {
-                    return new(true, true);
-                }
-            }
-
-            return new(true, false);
-        }
-
-        /// <summary>Checks whether the literal and any required copy are supported.</summary>
-        /// <param name="target">The replacement result, a span or array.</param>
-        /// <returns>Whether the project has the required APIs.</returns>
-        internal bool CanUse(string target) =>
-            HasSpan && (target != ModernSyntaxReadabilityAnalysis.Utf8ArrayTarget || HasToArray);
-    }
-
     /// <summary>Reports discard designations in declaration patterns where the type pattern is enough.</summary>
     /// <param name="context">The syntax node context.</param>
     private static void AnalyzeDeclarationPattern(SyntaxNodeAnalysisContext context)
@@ -276,6 +236,46 @@ public sealed class ModernSyntaxReadabilityAnalyzer : DiagnosticAnalyzer
     /// <returns><see langword="true"/> when the pattern is a var pattern.</returns>
     private static bool IsVarPatternType(TypeSyntax type) =>
         type is IdentifierNameSyntax { Identifier.ValueText: "var" };
+
+    /// <summary>Records the span APIs used by UTF-8 literal replacements.</summary>
+    /// <param name="HasSpan">Whether the target can represent the literal.</param>
+    /// <param name="HasToArray">Whether the target can turn the resulting span into an array.</param>
+    private readonly record struct Utf8LiteralSupport(bool HasSpan, bool HasToArray)
+    {
+        /// <summary>Resolves UTF-8 support from the target project's references.</summary>
+        /// <param name="compilation">The target compilation.</param>
+        /// <returns>The available UTF-8 literal features.</returns>
+        internal static Utf8LiteralSupport Resolve(Compilation compilation)
+        {
+            if (compilation.GetTypeByMetadataName("System.ReadOnlySpan`1") is not { } span)
+            {
+                return default;
+            }
+
+            var members = span.GetMembers("ToArray");
+            for (var i = 0; i < members.Length; i++)
+            {
+                if (members[i] is IMethodSymbol
+                    {
+                        IsStatic: false,
+                        Arity: 0,
+                        Parameters.Length: 0,
+                        ReturnType: IArrayTypeSymbol { ElementType: ITypeParameterSymbol },
+                    } method && compilation.IsSymbolAccessibleWithin(method, compilation.Assembly))
+                {
+                    return new(true, true);
+                }
+            }
+
+            return new(true, false);
+        }
+
+        /// <summary>Checks whether the literal and any required copy are supported.</summary>
+        /// <param name="target">The replacement result, a span or array.</param>
+        /// <returns>Whether the project has the required APIs.</returns>
+        internal bool CanUse(string target) =>
+            HasSpan && (target != ModernSyntaxReadabilityAnalysis.Utf8ArrayTarget || HasToArray);
+    }
 
     /// <summary>Capability flags resolved for a reportable hash-code candidate.</summary>
     /// <param name="HasHashCodeCombine">Whether <c>System.HashCode.Combine</c> is available.</param>

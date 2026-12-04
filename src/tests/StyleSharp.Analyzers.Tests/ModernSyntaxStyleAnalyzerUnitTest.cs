@@ -5,6 +5,7 @@
 using System.Runtime.CompilerServices;
 using Microsoft.CodeAnalysis.CSharp;
 using Microsoft.CodeAnalysis.Testing;
+using RoslynCommon.Analyzers.Tests;
 
 using VerifyModernSyntaxStyle = StyleSharp.Analyzers.Tests.CSharpCodeFixVerifier<
     StyleSharp.Analyzers.ModernSyntaxStyleAnalyzer,
@@ -150,6 +151,22 @@ public class ModernSyntaxStyleAnalyzerUnitTest
             TestCode = "class C { void M(string input) { var text = input; _ = text[{|SST2203:text.Length - 1|}]; _ = {|SST2204:text.Substring|}(1); _ = {|SST2204:text.Substring|}(1, 2); } }",
         };
         await test.RunAsync(CancellationToken.None);
+    }
+
+    /// <summary>Verifies that C# 8 alone does not make the target's index and range types available.</summary>
+    /// <param name="member">A member using ordinary indexing or slicing.</param>
+    /// <param name="cancellationToken">The test cancellation token.</param>
+    /// <returns>A task representing the asynchronous test.</returns>
+    [Test]
+    [Arguments("int Last(int[] values) => values[values.Length - 1];")]
+    [Arguments("char Last(string value) => value[value.Length - 1];")]
+    [Arguments("string Tail(string value, int start) => value.Substring(start);")]
+    public async Task IndexAndRangeRequireFrameworkTypesAsync(string member, CancellationToken cancellationToken)
+    {
+        var test = new VerifyModernSyntaxStyle.Test { ReferenceAssemblies = AnalyzerFrameworks.NetStandard20, TestCode = $"class C {{ {member} }}" };
+        test.SolutionTransforms.Add(static (solution, projectId) =>
+            solution.WithProjectParseOptions(projectId, new CSharpParseOptions(LanguageVersion.CSharp8)));
+        await test.RunAsync(cancellationToken);
     }
 
     /// <summary>Verifies repeated object creation types are removed when the target type is explicit.</summary>

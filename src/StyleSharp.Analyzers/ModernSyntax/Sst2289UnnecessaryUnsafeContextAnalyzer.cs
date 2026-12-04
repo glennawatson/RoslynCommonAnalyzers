@@ -17,6 +17,9 @@ namespace StyleSharp.Analyzers;
 [DiagnosticAnalyzer(LanguageNames.CSharp)]
 public sealed class Sst2289UnnecessaryUnsafeContextAnalyzer : DiagnosticAnalyzer
 {
+    /// <summary>Whether the host compiler knows the memory safety preview syntax.</summary>
+    private static readonly bool HasMemorySafetyPreview = SyntaxFacts.GetContextualKeywordKind("safe") != SyntaxKind.None;
+
     /// <summary>The descriptors this analyzer reports, built once rather than on every access.</summary>
     private static readonly ImmutableArray<DiagnosticDescriptor> SupportedDiagnosticsValue =
         ImmutableArrays.Of(ModernSyntaxRules.UnnecessaryUnsafeContext);
@@ -36,7 +39,7 @@ public sealed class Sst2289UnnecessaryUnsafeContextAnalyzer : DiagnosticAnalyzer
     /// <param name="context">The syntax node analysis context.</param>
     private static void Analyze(SyntaxNodeAnalysisContext context)
     {
-        if (!LanguageVersions.SupportsCSharp15(context.Node))
+        if (!HasMemorySafetyPreview || context.Node.SyntaxTree.Options is not CSharpParseOptions { LanguageVersion: LanguageVersion.Preview })
         {
             return;
         }

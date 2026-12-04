@@ -10,6 +10,7 @@ using Microsoft.CodeAnalysis.CSharp.Syntax;
 using Microsoft.CodeAnalysis.CodeActions;
 using Microsoft.CodeAnalysis.CodeFixes;
 using Microsoft.CodeAnalysis.Editing;
+using RoslynCommon.Analyzers.Tests;
 
 using Verify = PerformanceSharp.Analyzers.Tests.CSharpCodeFixVerifier<
     PerformanceSharp.Analyzers.Psh1023PreferTupleOverAnonymousTypeAnalyzer,
@@ -20,6 +21,16 @@ namespace PerformanceSharp.Analyzers.Tests;
 /// <summary>Unit tests for PSH1023 (a local anonymous type that could be a tuple).</summary>
 public class PreferTupleOverAnonymousTypeAnalyzerUnitTest
 {
+    /// <summary>Verifies older references need a tuple implementation before a replacement is suggested.</summary>
+    /// <returns>A task representing the asynchronous operation.</returns>
+    [Test]
+    public async Task WithoutValueTupleReferenceIsCleanAsync()
+    {
+        const string Source = "class C { int M() { var pair = new { Left = 1, Right = 2 }; return pair.Left + pair.Right; } }";
+        var test = new Verify.Test { ReferenceAssemblies = AnalyzerFrameworks.Net462, TestCode = Source };
+        await test.RunAsync(CancellationToken.None);
+    }
+
     /// <summary>Verifies identifier-inferred names survive conversion to tuple elements.</summary>
     /// <returns>A task representing the asynchronous operation.</returns>
     [Test]

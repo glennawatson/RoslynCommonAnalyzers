@@ -3,6 +3,7 @@
 // See the LICENSE file in the project root for full license information.
 
 using System.Runtime.CompilerServices;
+using Microsoft.CodeAnalysis.CSharp;
 using Verify = StyleSharp.Analyzers.Tests.CSharpCodeFixVerifier<
     StyleSharp.Analyzers.Sst2493NullComparisonOnUnconstrainedGenericAnalyzer,
     StyleSharp.Analyzers.Sst2493NullComparisonOnUnconstrainedGenericCodeFixProvider>;
@@ -12,6 +13,22 @@ namespace StyleSharp.Analyzers.Tests;
 /// <summary>Tests for SST2493 (== null on an unconstrained type parameter).</summary>
 public class Sst2493NullComparisonOnUnconstrainedGenericAnalyzerUnitTest
 {
+    /// <summary>Verifies that generic null comparisons are left alone when the replacement pattern is unavailable.</summary>
+    /// <param name="version">The analyzed C# version.</param>
+    /// <param name="comparison">The comparison in the source.</param>
+    /// <param name="cancellationToken">The test cancellation token.</param>
+    /// <returns>A task representing the asynchronous test.</returns>
+    [Test]
+    [Arguments(LanguageVersion.CSharp7_3, "value == null")]
+    [Arguments(LanguageVersion.CSharp8, "value != null")]
+    public async Task NullComparisonRequiresItsPatternVersionAsync(LanguageVersion version, string comparison, CancellationToken cancellationToken)
+    {
+        var test = new Verify.Test { TestCode = $"class C {{ bool M<T>(T value) => {comparison}; }}" };
+        test.SolutionTransforms.Add((solution, projectId) =>
+            solution.WithProjectParseOptions(projectId, new CSharpParseOptions(version)));
+        await test.RunAsync(cancellationToken);
+    }
+
     /// <summary>Verifies <c>== null</c> on an unconstrained parameter is reported and rewritten to <c>is null</c>.</summary>
     /// <returns>A task that represents the asynchronous test operation.</returns>
     [Test]

@@ -46,6 +46,14 @@ public sealed class Sst1205PartialElementAccessAnalyzer : DiagnosticAnalyzer
             return;
         }
 
+        if (member is MethodDeclarationSyntax method
+            && (!LanguageVersions.IsAtLeast(method, LanguageVersion.CSharp9)
+                || context.SemanticModel.GetDeclaredSymbol(method, context.CancellationToken)
+                    is not ({ PartialDefinitionPart: not null } or { PartialImplementationPart: not null })))
+        {
+            return;
+        }
+
         var token = MemberOrder.NameToken(member);
         var defaultModifier = member.Parent is BaseNamespaceDeclarationSyntax or CompilationUnitSyntax ? "internal" : "private";
         var properties = ImmutableDictionary<string, string?>.Empty.Add(Sst1400AccessModifierAnalyzer.ModifierKey, defaultModifier);

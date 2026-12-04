@@ -61,7 +61,7 @@ public class InvalidTestMethodShapeAnalyzerUnitTest
         """;
 
     /// <summary>The cached NUnit references used to verify the framework's actual attribute contracts.</summary>
-    private static readonly ReferenceAssemblies NUnitReferences = ReferenceAssemblies.Net.Net90.AddPackages([new PackageIdentity("NUnit", "4.2.2")]);
+    private static readonly ReferenceAssemblies NUnitReferences = ReferenceAssemblies.Net.Net90.AddPackages([new PackageIdentity("NUnit", "5.0.0")]);
 
     /// <summary>Verifies a non-public xUnit fact is reported because the runner does not discover it.</summary>
     /// <returns>A task that represents the asynchronous test operation.</returns>

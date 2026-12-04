@@ -36,8 +36,11 @@ public sealed class ModernSyntaxStyleAnalyzer : DiagnosticAnalyzer
         context.ConfigureGeneratedCodeAnalysis(GeneratedCodeAnalysisFlags.ReportDiagnostics);
 
         context.RegisterSyntaxNodeAction(AnalyzeObjectCreation, SyntaxKind.ObjectCreationExpression);
-        context.RegisterSyntaxNodeAction(AnalyzeElementAccess, SyntaxKind.ElementAccessExpression);
-        context.RegisterSyntaxNodeAction(AnalyzeInvocation, SyntaxKind.InvocationExpression);
+        CompilationStateRegistration.RegisterSyntaxNodeActions(
+            context,
+            static compilation => new LazyCompilationValue<IndexAndRangeTypes>(compilation, IndexAndRangeTypes.Resolve),
+            new(AnalyzeElementAccess, [SyntaxKind.ElementAccessExpression]),
+            new(AnalyzeInvocation, [SyntaxKind.InvocationExpression]));
     }
 
     /// <summary>Reports object creations that can use target-typed <c>new</c>.</summary>
@@ -84,12 +87,14 @@ public sealed class ModernSyntaxStyleAnalyzer : DiagnosticAnalyzer
 
     /// <summary>Reports array/string accesses that can use the index-from-end operator.</summary>
     /// <param name="context">The syntax node context.</param>
-    private static void AnalyzeElementAccess(SyntaxNodeAnalysisContext context)
+    /// <param name="types">The index and range types available to the project.</param>
+    private static void AnalyzeElementAccess(in SyntaxNodeAnalysisContext context, LazyCompilationValue<IndexAndRangeTypes> types)
     {
         var elementAccess = (ElementAccessExpressionSyntax)context.Node;
         if (!LanguageVersions.IsAtLeast(elementAccess, CSharp8)
             || elementAccess.ArgumentList.Arguments.Count != 1
-            || !TryGetIndexFromEnd(elementAccess, context.SemanticModel, context.CancellationToken, out _))
+            || !TryGetIndexFromEnd(elementAccess, context.SemanticModel, context.CancellationToken, out _)
+            || !types.Get().HasIndex)
         {
             return;
         }
@@ -99,11 +104,13 @@ public sealed class ModernSyntaxStyleAnalyzer : DiagnosticAnalyzer
 
     /// <summary>Reports string slices that can use the range operator.</summary>
     /// <param name="context">The syntax node context.</param>
-    private static void AnalyzeInvocation(SyntaxNodeAnalysisContext context)
+    /// <param name="types">The index and range types available to the project.</param>
+    private static void AnalyzeInvocation(in SyntaxNodeAnalysisContext context, LazyCompilationValue<IndexAndRangeTypes> types)
     {
         var invocation = (InvocationExpressionSyntax)context.Node;
         if (!LanguageVersions.IsAtLeast(invocation, CSharp8)
-            || !TryGetRangeFromSubstring(invocation, context.SemanticModel, context.CancellationToken))
+            || !TryGetRangeFromSubstring(invocation, context.SemanticModel, context.CancellationToken)
+            || !types.Get().HasRange)
         {
             return;
         }
@@ -484,5 +491,20 @@ public sealed class ModernSyntaxStyleAnalyzer : DiagnosticAnalyzer
         };
 
         return receiverType is not null;
+    }
+
+    /// <summary>Records the compiler-required types for the two indexing rewrites.</summary>
+    /// <param name="HasIndex">Whether the target supplies <c>System.Index</c>.</param>
+    /// <param name="HasRange">Whether the target supplies both <c>System.Index</c> and <c>System.Range</c>.</param>
+    private readonly record struct IndexAndRangeTypes(bool HasIndex, bool HasRange)
+    {
+        /// <summary>Resolves indexing support once the rule has a rewrite candidate.</summary>
+        /// <param name="compilation">The compilation with the target project's references.</param>
+        /// <returns>The available index and range features.</returns>
+        internal static IndexAndRangeTypes Resolve(Compilation compilation)
+        {
+            var hasIndex = compilation.GetTypeByMetadataName("System.Index") is not null;
+            return new(hasIndex, hasIndex && compilation.GetTypeByMetadataName("System.Range") is not null);
+        }
     }
 }

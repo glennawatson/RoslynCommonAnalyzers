@@ -133,7 +133,8 @@ public sealed class LanguageStyleAnalyzer : DiagnosticAnalyzer
     private static void AnalyzeLocalDeclaration(SyntaxNodeAnalysisContext context)
     {
         var declarationStatement = (LocalDeclarationStatementSyntax)context.Node;
-        if (!TryGetEmptyLocalCreation(declarationStatement, out var objectCreation, out var variableName, out var block))
+        if (!LanguageVersions.IsAtLeast(declarationStatement, LanguageVersion.CSharp3)
+            || !TryGetEmptyLocalCreation(declarationStatement, out var objectCreation, out var variableName, out var block))
         {
             return;
         }
@@ -168,6 +169,11 @@ public sealed class LanguageStyleAnalyzer : DiagnosticAnalyzer
     private static void AnalyzeConditionalExpression(SyntaxNodeAnalysisContext context)
     {
         var conditional = (ConditionalExpressionSyntax)context.Node;
+        if (!LanguageVersions.IsAtLeast(conditional, LanguageVersion.CSharp2))
+        {
+            return;
+        }
+
         var parts = TryGetNullConditionalParts(conditional, context.SemanticModel, context.CancellationToken);
         if (parts is null)
         {
@@ -181,8 +187,10 @@ public sealed class LanguageStyleAnalyzer : DiagnosticAnalyzer
             return;
         }
 
-        if (!value.Fallback.IsKind(SyntaxKind.NullLiteralExpression)
-            || !IsMemberAccessOnReceiver(value.WhenNotNull, value.Operand, value.OperandSymbol, context.SemanticModel, context.CancellationToken))
+        if (!LanguageVersions.IsAtLeast(conditional, LanguageVersion.CSharp6)
+            || !value.Fallback.IsKind(SyntaxKind.NullLiteralExpression)
+            || !IsMemberAccessOnReceiver(value.WhenNotNull, value.Operand, value.OperandSymbol, context.SemanticModel, context.CancellationToken)
+            || NullPatternContext.IsInExpressionTree(conditional, context.SemanticModel, context.CancellationToken))
         {
             return;
         }
@@ -216,7 +224,8 @@ public sealed class LanguageStyleAnalyzer : DiagnosticAnalyzer
         var memberAccess = (MemberAccessExpressionSyntax)context.Node;
         if (memberAccess.Name.Identifier.ValueText != "Name"
             || memberAccess.Expression is not TypeOfExpressionSyntax { Type: { } type }
-            || !CanBeNameofOperand(type))
+            || !CanBeNameofOperand(type)
+            || !LanguageVersions.IsAtLeast(memberAccess, LanguageVersion.CSharp6))
         {
             return;
         }

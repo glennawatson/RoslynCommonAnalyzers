@@ -69,6 +69,26 @@ public class LinqUsageAnalyzerUnitTest
         await test.RunAsync(CancellationToken.None);
     }
 
+    /// <summary>Verifies indexed filters stay separate from terminals that cannot accept them.</summary>
+    /// <returns>A task representing the asynchronous operation.</returns>
+    [Test]
+    public async Task IndexedFilterBeforeTerminalIsCleanAsync()
+    {
+        var test = CreateNet80Test("""
+            using System.Linq;
+
+            public sealed class C
+            {
+                public bool HasMatch(int[] values) => values.Where((value, index) => value > index).Any();
+
+                public int CountMatches(int[] values) => values.Where(IsMatch).Count();
+
+                private static bool IsMatch(int value, int index) => value > index;
+            }
+            """);
+        await test.RunAsync(CancellationToken.None);
+    }
+
     /// <summary>Verifies a LINQ type check followed by Cast is represented as one typed filter (PSH1102).</summary>
     /// <returns>A task representing the asynchronous operation.</returns>
     [Test]

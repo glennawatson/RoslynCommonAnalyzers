@@ -35,7 +35,7 @@ public sealed class Sst2273PreferGuardClauseCodeFixProvider : CodeFixProvider
             context,
             "Convert to an early-exit guard clause",
             nameof(Sst2273PreferGuardClauseCodeFixProvider),
-            static (root, _, diagnostic) => CanRewrite(root, diagnostic),
+            CanRewrite,
             TryRewrite);
 
     /// <summary>Resolves the reported <c>if</c> and rewrites its block with the guard and the lifted work.</summary>
@@ -48,7 +48,8 @@ public sealed class Sst2273PreferGuardClauseCodeFixProvider : CodeFixProvider
         if (root.FindNode(diagnostic.Location.SourceSpan).FirstAncestorOrSelf<IfStatementSyntax>() is not { } ifStatement
             || ifStatement.Parent is not BlockSyntax block
             || !Sst2273PreferGuardClauseAnalyzer.TryGetGuard(ifStatement, out var jumpKind)
-            || DirectiveBoundaries.Cross(ifStatement, ifStatement.Statement.FullSpan))
+            || DirectiveBoundaries.Cross(ifStatement, ifStatement.Statement.FullSpan)
+            || !Sst2273PreferGuardClauseAnalyzer.IsBoolean(ifStatement.Condition, model, CancellationToken.None))
         {
             return null;
         }
@@ -117,15 +118,16 @@ public sealed class Sst2273PreferGuardClauseCodeFixProvider : CodeFixProvider
     /// </para>
     /// <para>
     /// A relational operator is only flipped when neither operand can be null or NaN: <c>!(a &lt; b)</c> is
-    /// true for a NaN operand where <c>a &gt;= b</c> is false. Equality flips unconditionally, because
-    /// <c>!(a == b)</c> and <c>a != b</c> agree even there. Anything left over is wrapped in <c>!(...)</c>.
+    /// true for a NaN operand where <c>a &gt;= b</c> is false. Built-in equality can flip even there.
+    /// User-defined operators are preserved inside <c>!(...)</c>.
     /// </para>
     /// </remarks>
     private static ExpressionSyntax Negate(ExpressionSyntax condition, SemanticModel model)
     {
         var inner = ExpressionShapes.WalkDownParentheses(condition);
 
-        if (inner is PrefixUnaryExpressionSyntax { RawKind: (int)SyntaxKind.LogicalNotExpression } negation)
+        if (inner is PrefixUnaryExpressionSyntax { RawKind: (int)SyntaxKind.LogicalNotExpression } negation
+            && Sst2273PreferGuardClauseAnalyzer.IsBoolean(negation.Operand, model, CancellationToken.None))
         {
             return ExpressionShapes.WalkDownParentheses(negation.Operand).WithoutTrivia();
         }
@@ -135,22 +137,9 @@ public sealed class Sst2273PreferGuardClauseCodeFixProvider : CodeFixProvider
             return negatedPattern;
         }
 
-        if (inner is BinaryExpressionSyntax binary)
+        if (inner is BinaryExpressionSyntax binary && TryNegateBinary(binary, model) is { } negatedBinary)
         {
-            if (binary.IsKind(SyntaxKind.IsExpression) && TryNegateTypeCheck(binary) is { } negatedTypeCheck)
-            {
-                return negatedTypeCheck;
-            }
-
-            if (TryApplyDeMorgan(binary, model) is { } distributed)
-            {
-                return distributed;
-            }
-
-            if (TryFlipComparison(binary, model) is { } flipped)
-            {
-                return flipped;
-            }
+            return negatedBinary;
         }
 
         var operand = PrimaryExpressionClassification.IsPrimary(inner)
@@ -158,6 +147,15 @@ public sealed class Sst2273PreferGuardClauseCodeFixProvider : CodeFixProvider
             : SyntaxFactory.ParenthesizedExpression(inner.WithoutTrivia());
         return SyntaxFactory.PrefixUnaryExpression(SyntaxKind.LogicalNotExpression, operand);
     }
+
+    /// <summary>Uses an opposite type test, Boolean operation, or comparison when it preserves meaning.</summary>
+    /// <param name="binary">The binary condition to negate.</param>
+    /// <param name="model">The semantic model for the original condition.</param>
+    /// <returns>The equivalent negation, or null when the original expression must be kept intact.</returns>
+    private static ExpressionSyntax? TryNegateBinary(BinaryExpressionSyntax binary, SemanticModel model) =>
+        binary.IsKind(SyntaxKind.IsExpression)
+            ? TryNegateTypeCheck(binary)
+            : TryApplyDeMorgan(binary, model) ?? TryFlipComparison(binary, model);
 
     /// <summary>Distributes a negation over <c>&amp;&amp;</c> or <c>||</c> by De Morgan's laws.</summary>
     /// <param name="binary">The logical expression to negate.</param>
@@ -178,6 +176,8 @@ public sealed class Sst2273PreferGuardClauseCodeFixProvider : CodeFixProvider
         };
 
         return resultKind == SyntaxKind.None
+            || !Sst2273PreferGuardClauseAnalyzer.IsBoolean(binary.Left, model, CancellationToken.None)
+            || !Sst2273PreferGuardClauseAnalyzer.IsBoolean(binary.Right, model, CancellationToken.None)
             ? null
             : SyntaxFactory.BinaryExpression(
             resultKind,
@@ -201,7 +201,8 @@ public sealed class Sst2273PreferGuardClauseCodeFixProvider : CodeFixProvider
     /// <returns>The flipped comparison, or <see langword="null"/> when flipping would not preserve meaning.</returns>
     private static BinaryExpressionSyntax? TryFlipComparison(BinaryExpressionSyntax binary, SemanticModel model)
     {
-        if (!ExpressionSimplificationAnalyzer.TryGetOpposite(binary.Kind(), out var expressionKind, out var tokenKind, out _))
+        if (!ExpressionSimplificationAnalyzer.TryGetOpposite(binary.Kind(), out var expressionKind, out var tokenKind, out _)
+            || model.GetSymbolInfo(binary, CancellationToken.None).Symbol is IMethodSymbol { MethodKind: MethodKind.UserDefinedOperator })
         {
             return null;
         }
@@ -234,7 +235,7 @@ public sealed class Sst2273PreferGuardClauseCodeFixProvider : CodeFixProvider
                 expression.Expression.WithLeadingTrivia(default(SyntaxTriviaList)),
                 expression.IsKeyword,
                 negated.Pattern.WithoutTrivia()),
-        ConstantPatternSyntax or TypePatternSyntax
+        ConstantPatternSyntax or TypePatternSyntax when LanguageVersions.IsAtLeast(expression, LanguageVersion.CSharp9)
             => expression.Update(
                 expression.Expression.WithLeadingTrivia(default(SyntaxTriviaList)),
                 expression.IsKeyword,
@@ -254,10 +255,12 @@ public sealed class Sst2273PreferGuardClauseCodeFixProvider : CodeFixProvider
 
     /// <summary>Checks the trailing guard and directive boundary before constructing its negation.</summary>
     /// <param name="root">The syntax root.</param>
+    /// <param name="model">The semantic model for the original condition.</param>
     /// <param name="diagnostic">The diagnostic to resolve.</param>
     /// <returns>Whether the wrapped work can be lifted into the enclosing block.</returns>
-    private static bool CanRewrite(SyntaxNode root, Diagnostic diagnostic) =>
+    private static bool CanRewrite(SyntaxNode root, SemanticModel model, Diagnostic diagnostic) =>
         root.FindNode(diagnostic.Location.SourceSpan).FirstAncestorOrSelf<IfStatementSyntax>() is { } ifStatement
             && Sst2273PreferGuardClauseAnalyzer.TryGetGuard(ifStatement, out _)
-            && !DirectiveBoundaries.Cross(ifStatement, ifStatement.Statement.FullSpan);
+            && !DirectiveBoundaries.Cross(ifStatement, ifStatement.Statement.FullSpan)
+            && Sst2273PreferGuardClauseAnalyzer.IsBoolean(ifStatement.Condition, model, CancellationToken.None);
 }

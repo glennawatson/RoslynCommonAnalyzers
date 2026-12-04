@@ -611,6 +611,20 @@ internal static class ModernSyntaxRules
         "Remove 'unsafe' from this block; every pointer operation inside it is permitted in safe code from C# 15",
         UnnecessaryUnsafeContextDescription);
 
+    /// <summary>SST2291: A character span can match a string literal directly.</summary>
+    public static readonly DiagnosticDescriptor UseCharSpanConstantPattern = CreateInfo(
+        "SST2291",
+        "Match a character span against a string pattern",
+        "Match this character span with a constant string pattern",
+        "C# 11 can match a Span<char> or ReadOnlySpan<char> directly against a string literal.");
+
+    /// <summary>SST2292: A zero-valued duration factory can use <c>TimeSpan.Zero</c> instead.</summary>
+    public static readonly DiagnosticDescriptor UseTimeSpanZero = CreateInfo(
+        "SST2292",
+        "Use TimeSpan.Zero for a zero duration",
+        "Use TimeSpan.Zero for a zero duration",
+        "A TimeSpan factory with a single zero argument produces the same duration regardless of the unit.");
+
     /// <summary>The SST2287 rule description.</summary>
     private const string UseForOverWhileDescription =
         "A variable declared immediately above a while loop, tested by its condition, stepped by the loop's last "

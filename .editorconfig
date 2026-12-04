@@ -1381,6 +1381,10 @@ dotnet_diagnostic.SST2286.severity = error # ToString is called on a receiver al
 dotnet_diagnostic.SST2287.severity = error # A while loop owns its counter, so a for header would gather it
 dotnet_diagnostic.SST2288.severity = error # A conditional expression has a boolean literal in exactly one branch
 dotnet_diagnostic.SST2289.severity = error # An unsafe block no longer needs an unsafe context
+dotnet_diagnostic.SST2290.severity = suggestion # Test a nullable value with a null pattern
+dotnet_diagnostic.SST2291.severity = suggestion # Match a character span against a string pattern
+dotnet_diagnostic.SST2292.severity = suggestion # Use TimeSpan.Zero for a zero duration
+dotnet_diagnostic.SST2293.severity = suggestion # Use the direct operating-system check
 # Design
 dotnet_diagnostic.SST2300.severity = error # A class implements IDisposable but builds only half of the disposal pattern
 dotnet_diagnostic.SST2301.severity = error # A class implementing IEquatable<T> for itself can still be derived from
@@ -1549,6 +1553,13 @@ dotnet_diagnostic.SST2711.severity = error # A component lifecycle method is ove
 dotnet_diagnostic.SST2712.severity = error # An [Inject] or [CascadingParameter] property has no setter
 dotnet_diagnostic.SST2713.severity = error # A DotNetObjectReference.Create(this) is passed inline and never stored
 
+# Correctness (SST28xx)
+dotnet_diagnostic.SST2800.severity = error # Keep exceptions from escaping cleanup
+dotnet_diagnostic.SST2801.severity = error # Await the disposable result before using it
+dotnet_diagnostic.SST2802.severity = error # Observe both tasks from an asynchronous StartNew call
+dotnet_diagnostic.SST2803.severity = error # Do not compare a new array by reference
+dotnet_diagnostic.SST2804.severity = error # Pass the available TimeProvider to Task.Delay
+
 ###################
 # PerformanceSharp Analyzers (PSH)
 ###################
@@ -1636,6 +1647,7 @@ dotnet_diagnostic.PSH1224.severity = error # Convert bytes to hex in one call, n
 dotnet_diagnostic.PSH1225.severity = error # Decode bytes to a string in one call, without a throwaway char[]
 dotnet_diagnostic.PSH1226.severity = error # A string's ToCharArray() result is only iterated
 dotnet_diagnostic.PSH1227.severity = error # A cheaper equivalent exists, such as string.CompareOrdinal or Debug.Fail
+dotnet_diagnostic.PSH1228.severity = error # Format invariant interpolation with string.Create
 dotnet_diagnostic.PSH1300.severity = error # Use System.Threading.Lock for a dedicated lock object
 dotnet_diagnostic.PSH1301.severity = error # Do not wrap a single task in WhenAll or WaitAll
 dotnet_diagnostic.PSH1302.severity = error # TaskCompletionSource should run continuations asynchronously

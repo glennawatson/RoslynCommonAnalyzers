@@ -94,7 +94,8 @@ public sealed class LinqUsageAnalyzer : DiagnosticAnalyzer
         }
 
         if (!EnumerableInvocationHelper.IsEnumerableInvocation(invocation, model, cancellationToken)
-            || !EnumerableInvocationHelper.IsEnumerableInvocation(whereInvocation, model, cancellationToken))
+            || !EnumerableInvocationHelper.TryGetEnumerableMethod(whereInvocation, model, cancellationToken, out var whereMethod)
+            || whereMethod.Parameters is not [{ Type: INamedTypeSymbol { DelegateInvokeMethod.Parameters.Length: 1 } }])
         {
             return false;
         }

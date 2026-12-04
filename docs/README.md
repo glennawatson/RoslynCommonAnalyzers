@@ -12,6 +12,18 @@ this repository: [`StyleSharp.Analyzers`](#stylesharp-rule-index) (`SST####`),
 
 Unless noted otherwise, rules are enabled by default at `Warning` severity. Rules marked `opt-in` are disabled by default and are commented out in the presets.
 
+## How to read a rule page
+
+- **Cause** describes what the rule reports. The examples show which part of the code triggers it and how to address it.
+- **Code fix** explains what the editor can change for you. A rule may report more cases than its fix can safely rewrite.
+- **C# and .NET support** explains any language or API requirements. The project's C# version controls which syntax can compile. Its target framework and package references control which APIs it can use. Installing a newer SDK does not by itself make newer APIs available to an older target.
+- **When to suppress** gives reasons to keep code that the rule actually reports. Code outside the rule's scope needs no suppression. For team-wide preferences and file-specific settings, see [configuration](CONFIGURATION.md).
+
+A shared file can receive different advice in different builds. A rule checks
+the current build's language version and references, not the other projects or
+target frameworks that also compile that file. Before applying an edit to
+shared code, check whether it works for each target.
+
 # PerformanceSharp Rule Index
 
 Rules whose primary motivation is the runtime performance of the analyzed code.
@@ -47,6 +59,8 @@ async, `PSH14xx` API selection.
 | [PSH1021](rules/PSH1021.md) | An explicit `GC.Collect` or `GC.WaitForPendingFinalizers` call forces collection the runtime tunes itself. |
 | [PSH1022](rules/PSH1022.md) | A parameterless `new EventArgs()` allocates where the shared `EventArgs.Empty` singleton would serve. Code fix uses the singleton. |
 | [PSH1023](rules/PSH1023.md) | A local anonymous type whose uses are all member reads allocates where a tuple would not. Code fix rewrites it as a tuple. |
+| [PSH1024](rules/PSH1024.md) | Pass a span to a `BitArray` constructor instead of building an array just for it to copy. |
+| [PSH1025](rules/PSH1025.md) | A union boxes values for cases declared with a value type. |
 
 ## Collections
 
@@ -111,6 +125,7 @@ async, `PSH14xx` API selection.
 | [PSH1225](rules/PSH1225.md) | Bytes are decoded through a throwaway `char[]`. Code fix rewrites the pair to `Encoding.GetString`. |
 | [PSH1226](rules/PSH1226.md) | A string's `ToCharArray()` result is only iterated, allocating a throwaway `char[]`; iterate the string directly. Code fix drops the copy. |
 | [PSH1227](rules/PSH1227.md) | A cheaper equivalent exists — `string.CompareOrdinal` over `Compare(…, Ordinal)`, `Debug.Fail` over `Debug.Assert(false, …)`. Info. Code fix rewrites the call. |
+| [PSH1228](rules/PSH1228.md) | Use the provider-aware `string.Create` handler for direct invariant interpolation. |
 
 ## Concurrency (PerformanceSharp)
 
@@ -134,6 +149,7 @@ async, `PSH14xx` API selection.
 | [PSH1315](rules/PSH1315.md) | A thread is parked on a task that is not provably complete — `Result`, `Wait()`, `GetAwaiter().GetResult()` on a `Task` or `ValueTask`. The guarded fast path and an awaiter's own `GetResult` are silent. Code fix awaits, where an `await` compiles. |
 | [PSH1316](rules/PSH1316.md) | A `ValueTask` is consumed more than once - awaited across loop iterations, or through a copy - so a later consume reads a recycled pooled token. Code fix hoists the producer into the loop. |
 | [PSH1317](rules/PSH1317.md) | A cancellation token is in scope and the call drops it - its own token parameter was left at its default, or an overload takes one. An explicit `CancellationToken.None` is respected. Code fix passes the token. |
+| [PSH1318](rules/PSH1318.md) | Options validation blocks on a task even though the referenced options package supports asynchronous validation. |
 
 ## ApiSelection
 
@@ -280,6 +296,9 @@ PSH1102, and PSH1100.
 | [SST1707](rules/SST1707.md) | Extension blocks in a type are not ordered by receiver type. Opt-in. |
 | [SST1708](rules/SST1708.md) | An extension method never uses its `this` receiver, so it need not be an extension. |
 | [SST1709](rules/SST1709.md) | A method in a `*Extensions` class whose first parameter lacks `this`. Code fix converts it to an extension block. Opt-in. |
+| [SST1710](rules/SST1710.md) | An extension method shaped like an element lookup can be expressed as an extension indexer. Opt-in. |
+| [SST1711](rules/SST1711.md) | An instance member in an extension block never uses its receiver. |
+| [SST1712](rules/SST1712.md) | An extension block containing only static members declares an unused receiver name. |
 
 ## Layout
 
@@ -462,6 +481,7 @@ PSH1102, and PSH1100.
 | [SST2103](rules/SST2103.md) | A collection-builder factory call can keep the elements at the target site. |
 | [SST2104](rules/SST2104.md) | A short builder-local sequence can be returned as a collection expression. |
 | [SST2105](rules/SST2105.md) | A literal array materialized with LINQ can use the target collection expression directly. |
+| [SST2106](rules/SST2106.md) | A C# 15 collection expression can preserve the constructor's capacity or comparer through `with(...)`. |
 
 ## Modern Syntax
 
@@ -552,6 +572,11 @@ PSH1102, and PSH1100.
 | [SST2286](rules/SST2286.md) | `ToString()` is called on a value the compiler already types as `string`. Code fix removes the call. |
 | [SST2287](rules/SST2287.md) | A `while` loop's counter is declared above it and stepped by its last statement. Code fix gathers them into a `for` header. |
 | [SST2288](rules/SST2288.md) | A conditional has a boolean literal in one branch, so it is really `&&` or `\|\|`. Code fix rewrites it. |
+| [SST2289](rules/SST2289.md) | An unsafe block contains operations that no longer need it under the compiler's memory-safety preview. Suggestion by default. |
+| [SST2290](rules/SST2290.md) | Test a nullable value's presence with a null pattern instead of `HasValue`. Suggestion. |
+| [SST2291](rules/SST2291.md) | Match a character span against a string literal using a constant pattern. Suggestion. |
+| [SST2292](rules/SST2292.md) | Use `TimeSpan.Zero` instead of passing zero to a duration factory. Suggestion. |
+| [SST2293](rules/SST2293.md) | Use a named `OperatingSystem` method for a known platform check. Suggestion. |
 
 ## Design
 
@@ -597,6 +622,8 @@ conventions, and what a member exposes.
 | [SST2334](rules/SST2334.md) | A publicly visible type that declares instance state, or overrides `ToString()`, has no `[DebuggerDisplay]`. A type with nothing to show is left alone. Opt-in. |
 | [SST2335](rules/SST2335.md) | Parts of a partial type disagree on the `static` modifier. Opt-in. |
 | [SST2336](rules/SST2336.md) | An attribute type declares no `[AttributeUsage]`, so it silently accepts every target. |
+| [SST2337](rules/SST2337.md) | A fully known type hierarchy can be declared as closed. Opt-in. |
+| [SST2338](rules/SST2338.md) | A hand-written discriminated type can use a C# union. Opt-in. |
 
 ## Correctness
 
@@ -673,6 +700,7 @@ Code that compiles and runs but does not do what it says.
 | [SST2466](rules/SST2466.md) | A `finally` clause has no statements, so the `try` guarantees nothing. Code fix removes it. |
 | [SST2467](rules/SST2467.md) | A type declares a `params` overload and a same-arity overload whose last parameter is more specific than the array's element type, so a single argument of that type silently binds to the specific overload instead of the params one. |
 | [SST2468](rules/SST2468.md) | A classic partial method is declared but never implemented, so the compiler silently removes the declaration and every call to it. |
+| [SST2469](rules/SST2469.md) | A write through a by-value struct receiver changes a copy rather than the original value. |
 | [SST2470](rules/SST2470.md) | Two string literals concatenate with no space between them, fusing a SQL keyword into the adjacent token so the query changes at runtime. Code fix adds a space to a regular right literal. |
 | [SST2472](rules/SST2472.md) | A type is exported for a contract (`[Export(typeof(IFoo))]`) it neither implements nor inherits, so the container cannot supply it for that contract. |
 | [SST2473](rules/SST2473.md) | A `new` expression constructs a type that is itself a shared export part, bypassing the container and its single-instance guarantee. |
@@ -693,6 +721,14 @@ Code that compiles and runs but does not do what it says.
 | [SST2494](rules/SST2494.md) | A `??` whose left operand is a constant null, so the right is always taken. Code fix folds it. |
 | [SST2495](rules/SST2495.md) | A `[Flags]` combination includes an operand whose bits another already covers. Code fix removes it. |
 | [SST2496](rules/SST2496.md) | An explicit `Dispose`/`Close` on a resource an enclosing `using` already disposes. Code fix removes it. Info. |
+| [SST2497](rules/SST2497.md) | A forwarding member calls itself instead of its intended target. |
+| [SST2498](rules/SST2498.md) | `nameof(T)` returns the type parameter's name, not the name of the supplied type. |
+| [SST2499](rules/SST2499.md) | A process exit code alone cannot distinguish a normal exit from a signal. |
+| [SST2800](rules/SST2800.md) | A throw escaping a `finally` block can replace the original exception. |
+| [SST2801](rules/SST2801.md) | Await the disposable result of a task before giving it to `using`. |
+| [SST2802](rules/SST2802.md) | A single standalone await of `TaskFactory.StartNew` can discard its inner task. |
+| [SST2803](rules/SST2803.md) | Comparing a freshly created array with `==` or `!=` compares identity, not contents. |
+| [SST2804](rules/SST2804.md) | Pass the available `TimeProvider` to `Task.Delay` so it does not fall back to real time. |
 
 ## Testing
 
@@ -847,8 +883,9 @@ type, so a project that does not use the framework pays nothing.
 | [SST1148](rules/SST1148.md) | A regular comment appears to contain C# code. Opt-in. |
 | [SST1149](rules/SST1149.md) | A null check uses `== null` or `!= null` instead of `is null` or `is not null`. |
 
-The unique-line list family uses `SST1150`-`SST1171`. Older `SST0001`-`SST0022`
-pages are retained only as historical aliases.
+The unique-line list family uses `SST1150`-`SST1171`. If you have a link or
+`.editorconfig` entry for an old `SST0001`-`SST0022` ID, its old page links to the
+current diagnostic. Use the current ID in configuration.
 
 | Rule | Description |
 | --- | --- |
@@ -967,6 +1004,7 @@ hardening, `SES16xx` AI input trust boundaries.
 | [SES1007](rules/SES1007.md) | A type derives from an abstract cryptographic primitive base (`HashAlgorithm`/`KeyedHashAlgorithm`/`HMAC`/`SymmetricAlgorithm`/`AsymmetricAlgorithm`/`DeriveBytes`) and implements the algorithm by hand; use a vetted platform implementation. Subclassing a concrete algorithm to configure it is not reported. |
 | [SES1008](rules/SES1008.md) | An XML signature is verified with the no-key `SignedXml.CheckSignature()` overload, which trusts the key embedded in the document's `KeyInfo`, so an attacker can re-sign tampered XML with their own key and still pass; pass a known key or certificate instead. |
 | [SES1009](rules/SES1009.md) | A password is hashed with a fast general-purpose hash (`MD5`/`SHA-1`/`SHA-256`/`SHA-384`/`SHA-512`) via `HashData`/`ComputeHash` instead of a slow, salted password KDF; a fast hash is cheap to brute-force even when salted. |
+| [SES1010](rules/SES1010.md) | Use the platform's AES key-wrap implementation instead of implementing the algorithm by hand. |
 
 ## Transport
 

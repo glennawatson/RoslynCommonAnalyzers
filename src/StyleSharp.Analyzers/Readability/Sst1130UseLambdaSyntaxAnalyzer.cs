@@ -31,6 +31,11 @@ public sealed class Sst1130UseLambdaSyntaxAnalyzer : DiagnosticAnalyzer
     /// <param name="context">The syntax node analysis context.</param>
     private static void Analyze(SyntaxNodeAnalysisContext context)
     {
+        if (!LanguageVersions.IsAtLeast(context.Node, LanguageVersion.CSharp3))
+        {
+            return;
+        }
+
         var anonymous = (AnonymousMethodExpressionSyntax)context.Node;
         context.ReportDiagnostic(Diagnostic.Create(ReadabilityRules.UseLambdaSyntax, anonymous.DelegateKeyword.GetLocation()));
     }

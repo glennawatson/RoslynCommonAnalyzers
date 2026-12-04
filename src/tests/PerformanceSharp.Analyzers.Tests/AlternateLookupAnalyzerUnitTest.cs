@@ -3,6 +3,7 @@
 // See the LICENSE file in the project root for full license information.
 
 using System.Runtime.CompilerServices;
+using Microsoft.CodeAnalysis.CSharp;
 using Microsoft.CodeAnalysis.Testing;
 using RoslynCommon.Analyzers.Tests;
 
@@ -14,6 +15,34 @@ namespace PerformanceSharp.Analyzers.Tests;
 /// <summary>Tests for <see cref="Psh1116AlternateLookupAnalyzer"/> (PSH1116 alternate lookups).</summary>
 public class AlternateLookupAnalyzerUnitTest
 {
+    /// <summary>Verifies C# 12 cannot pass a span to an alternate lookup even when the API is present.</summary>
+    /// <returns>A task representing the asynchronous operation.</returns>
+    [Test]
+    public async Task WithoutRefStructTypeArgumentsIsCleanAsync()
+    {
+        var test = new Verify.Test
+        {
+            ReferenceAssemblies = AnalyzerFrameworks.Net90,
+            TestCode = """
+                       using System;
+                       using System.Collections.Generic;
+                       class C
+                       {
+                           bool M(Dictionary<string, int> map, ReadOnlySpan<char> name)
+                               => map.ContainsKey(name.ToString());
+                       }
+                       """,
+        };
+
+        test.SolutionTransforms.Add(static (solution, projectId) =>
+        {
+            var options = (CSharpParseOptions)solution.GetProject(projectId)!.ParseOptions!;
+            return solution.WithProjectParseOptions(projectId, options.WithLanguageVersion(LanguageVersion.CSharp12));
+        });
+
+        await test.RunAsync(CancellationToken.None);
+    }
+
     /// <summary>Verifies the rule stays silent on .NET 8, which predates alternate lookups.</summary>
     /// <returns>A task that represents the asynchronous test operation.</returns>
     [Test]

@@ -101,6 +101,12 @@ public sealed class Sst1400AccessModifierCodeFixProvider : CodeFixProvider
             return false;
         }
 
+        // Both parts of a partial method must declare the same access. This document-level fix edits only one declaration.
+        if (member is MethodDeclarationSyntax && diagnostic.Id == OrderingRules.PartialElementAccess.Id)
+        {
+            return false;
+        }
+
         accessibility = string.Equals(modifier, "internal", StringComparison.Ordinal) ? Accessibility.Internal : Accessibility.Private;
         return true;
     }

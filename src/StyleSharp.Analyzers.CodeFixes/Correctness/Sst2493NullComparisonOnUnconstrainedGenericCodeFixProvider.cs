@@ -37,8 +37,9 @@ public sealed class Sst2493NullComparisonOnUnconstrainedGenericCodeFixProvider :
     /// <param name="diagnostic">The diagnostic to resolve.</param>
     /// <returns>Whether the reported shape can be rewritten.</returns>
     private static bool CanRewrite(SyntaxNode root, Diagnostic diagnostic) =>
-        root.FindNode(diagnostic.Location.SourceSpan)?.FirstAncestorOrSelf<BinaryExpressionSyntax>()is { } binary
-            && ExpressionShapes.OperandComparedToNull(binary)is { };
+        root.FindNode(diagnostic.Location.SourceSpan)?.FirstAncestorOrSelf<BinaryExpressionSyntax>() is { } binary
+            && Sst2493NullComparisonOnUnconstrainedGenericAnalyzer.SupportsNullPattern(binary)
+            && ExpressionShapes.OperandComparedToNull(binary) is { };
 
     /// <summary>Resolves the reported comparison and builds its constant-pattern replacement.</summary>
     /// <param name="root">The syntax root.</param>
@@ -47,6 +48,7 @@ public sealed class Sst2493NullComparisonOnUnconstrainedGenericCodeFixProvider :
     private static NodeReplacement? TryRewrite(SyntaxNode root, Diagnostic diagnostic)
     {
         if (root.FindNode(diagnostic.Location.SourceSpan)?.FirstAncestorOrSelf<BinaryExpressionSyntax>() is not { } binary
+            || !Sst2493NullComparisonOnUnconstrainedGenericAnalyzer.SupportsNullPattern(binary)
             || ExpressionShapes.OperandComparedToNull(binary) is not { } operand)
         {
             return null;

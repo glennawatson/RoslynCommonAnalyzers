@@ -18,6 +18,26 @@ public class TrivialAutoPropertyAnalyzerUnitTest
     /// <summary>The field name used by the accessor checks.</summary>
     private const string BackingFieldName = "_value";
 
+    /// <summary>Verifies older projects are offered only auto-properties they can compile.</summary>
+    /// <param name="languageVersion">The language version used to compile the declarations.</param>
+    /// <param name="members">The property and backing-field declarations.</param>
+    /// <returns>A task representing the asynchronous test.</returns>
+    [Test]
+    [Arguments(LanguageVersion.CSharp2, "private int _value; public int Value { get { return _value; } set { _value = value; } }")]
+    [Arguments(LanguageVersion.CSharp5, "private int _value; public int Value { get { return _value; } }")]
+    [Arguments(LanguageVersion.CSharp5, "private int _value = 1; public int Value { get { return _value; } set { _value = value; } }")]
+    [Arguments(LanguageVersion.CSharp5, "private int _value; public int {|SST1420:Value|} { get { return _value; } set { _value = value; } }")]
+    public async Task AutoPropertyLanguageRequirementsAreRespectedAsync(LanguageVersion languageVersion, string members)
+    {
+        var test = new VerifyAutoProperty.Test { TestCode = $"public class C {{ {members} }}" };
+        test.SolutionTransforms.Add((solution, projectId) =>
+        {
+            var options = (CSharpParseOptions)solution.GetProject(projectId)!.ParseOptions!;
+            return solution.WithProjectParseOptions(projectId, options.WithLanguageVersion(languageVersion));
+        });
+        await test.RunAsync(CancellationToken.None);
+    }
+
     /// <summary>Verifies cached collection auto-properties satisfy the trivial-property rule.</summary>
     /// <param name="initialization">The snapshot storage and initialization.</param>
     /// <returns>A task representing the asynchronous test.</returns>

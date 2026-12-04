@@ -71,13 +71,22 @@ public sealed class Sst2273PreferGuardClauseAnalyzer : DiagnosticAnalyzer
     internal static int WrappedStatementCount(IfStatementSyntax ifStatement) =>
         ifStatement.Statement is BlockSyntax block ? block.Statements.Count : 1;
 
+    /// <summary>Checks that the condition can be negated with ordinary Boolean semantics.</summary>
+    /// <param name="condition">The condition to invert.</param>
+    /// <param name="model">The semantic model for the condition.</param>
+    /// <param name="cancellationToken">A token that cancels the operation.</param>
+    /// <returns>Whether the condition itself has Boolean type.</returns>
+    internal static bool IsBoolean(ExpressionSyntax condition, SemanticModel model, CancellationToken cancellationToken) =>
+        model.GetTypeInfo(condition, cancellationToken).Type is { SpecialType: SpecialType.System_Boolean };
+
     /// <summary>Returns whether unwrapping the guard would carry a declared name into a scope that already has one.</summary>
     /// <param name="ifStatement">The trailing <c>if</c> whose body would be unwrapped.</param>
     /// <returns><see langword="true"/> when a name declared in the body is declared elsewhere in the same body scope.</returns>
     /// <remarks>
     /// The wrapped statements lose a level of nesting, so every name they declare lands in the enclosing scope.
     /// A name already declared in a sibling block is legal while the two sit side by side and stops compiling
-    /// once one of them encloses the other.
+    /// once one of them encloses the other. A moved name can also hide an existing unqualified reference
+    /// even if that reference precedes the local declaration.
     /// </remarks>
     private static bool UnwrappingCollidesWithAnotherName(IfStatementSyntax ifStatement)
     {
@@ -89,7 +98,7 @@ public sealed class Sst2273PreferGuardClauseAnalyzer : DiagnosticAnalyzer
         }
 
         var scope = EnclosingBodyScope(ifStatement);
-        return scope is not null && DeclaresAnyNameOutside(scope, ifStatement.Statement, moved);
+        return scope is not null && ConflictsWithNameOutside(scope, ifStatement.Statement, moved);
     }
 
     /// <summary>Gets the function body the statement belongs to.</summary>
@@ -137,12 +146,12 @@ public sealed class Sst2273PreferGuardClauseAnalyzer : DiagnosticAnalyzer
         }
     }
 
-    /// <summary>Returns whether a subtree declares one of the given names outside an excluded branch.</summary>
+    /// <summary>Finds declarations and unqualified references that a moved declaration could conflict with.</summary>
     /// <param name="scope">The subtree to search.</param>
     /// <param name="excluded">The branch to skip.</param>
     /// <param name="names">The names to look for.</param>
-    /// <returns><see langword="true"/> when a declaration outside the excluded branch uses one of the names.</returns>
-    private static bool DeclaresAnyNameOutside(SyntaxNode scope, SyntaxNode excluded, HashSet<string> names)
+    /// <returns>Whether lifting a declaration could change the meaning of a name outside the branch.</returns>
+    private static bool ConflictsWithNameOutside(SyntaxNode scope, SyntaxNode excluded, HashSet<string> names)
     {
         const int InitialTraversalCapacity = 16;
         var pending = new Stack<SyntaxNode>(InitialTraversalCapacity);
@@ -155,7 +164,8 @@ public sealed class Sst2273PreferGuardClauseAnalyzer : DiagnosticAnalyzer
                 continue;
             }
 
-            if (DeclaredName(current) is { Length: > 0 } name && names.Contains(name))
+            if ((DeclaredName(current) is { Length: > 0 } name && names.Contains(name))
+                || (current is SimpleNameSyntax reference && names.Contains(reference.Identifier.ValueText) && IsUnqualifiedReference(reference)))
             {
                 return true;
             }
@@ -172,6 +182,17 @@ public sealed class Sst2273PreferGuardClauseAnalyzer : DiagnosticAnalyzer
 
         return false;
     }
+
+    /// <summary>Checks whether a reference's binding can be changed by a declaration in the local scope.</summary>
+    /// <param name="reference">The name that matches a moved declaration.</param>
+    /// <returns>Whether the name is not selected through a receiver, qualifier, or argument label.</returns>
+    private static bool IsUnqualifiedReference(SimpleNameSyntax reference) => reference.Parent switch
+    {
+        MemberAccessExpressionSyntax member => member.Name != reference,
+        MemberBindingExpressionSyntax or AliasQualifiedNameSyntax or NameColonSyntax or NameEqualsSyntax => false,
+        QualifiedNameSyntax qualified => qualified.Right != reference,
+        _ => true,
+    };
 
     /// <summary>Gets the name a node declares, if it declares one.</summary>
     /// <param name="node">The candidate declaration.</param>
@@ -209,14 +230,14 @@ public sealed class Sst2273PreferGuardClauseAnalyzer : DiagnosticAnalyzer
     {
         var ifStatement = (IfStatementSyntax)context.Node;
 
-        // The whole match is syntactic: a clean 'if' rejects before any option is read or any symbol bound.
+        // Check shape and scope before reading options or binding the condition.
         if (!TryGetGuard(ifStatement, out _))
         {
             return;
         }
 
         var minimum = TreeOptionsCache.GetOrRead(optionsByTree, context, TrailingGuardOptions.Read).MinWrappedStatements;
-        if (WrappedStatementCount(ifStatement) < minimum)
+        if (WrappedStatementCount(ifStatement) < minimum || !IsBoolean(ifStatement.Condition, context.SemanticModel, context.CancellationToken))
         {
             return;
         }

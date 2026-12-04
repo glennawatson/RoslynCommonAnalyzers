@@ -105,6 +105,11 @@ public sealed class LiteralFormattingAnalyzer : DiagnosticAnalyzer
     private static void AnalyzeNumericLiteral(SyntaxNodeAnalysisContext context)
     {
         var literal = (LiteralExpressionSyntax)context.Node;
+        if (!LanguageVersions.IsAtLeast(literal, LanguageVersion.CSharp7))
+        {
+            return;
+        }
+
         var text = literal.Token.Text;
 
         // The two numeric rules are disjoint: SST1191 fires on a long literal with no separators, SST1119 on

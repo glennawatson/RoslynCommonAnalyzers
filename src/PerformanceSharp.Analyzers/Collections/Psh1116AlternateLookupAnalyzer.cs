@@ -34,6 +34,9 @@ public sealed class Psh1116AlternateLookupAnalyzer : DiagnosticAnalyzer
     /// <summary>The metadata name of the dictionary type used as the compilation gate.</summary>
     private const string DictionaryMetadataName = "System.Collections.Generic.Dictionary`2";
 
+    /// <summary>Whether the host compiler knows C# 13, including its ref-struct type arguments.</summary>
+    private static readonly bool HostSupportsRefStructArguments = LanguageVersionFacts.TryParse("13.0", out _);
+
     /// <summary>The descriptors this analyzer reports, built once rather than on every access.</summary>
     private static readonly ImmutableArray<DiagnosticDescriptor> SupportedDiagnosticsValue = ImmutableArrays.Of(CollectionRules.UseAlternateLookup);
 
@@ -45,6 +48,11 @@ public sealed class Psh1116AlternateLookupAnalyzer : DiagnosticAnalyzer
     {
         context.EnableConcurrentExecution();
         context.ConfigureGeneratedCodeAnalysis(GeneratedCodeAnalysisFlags.None);
+
+        if (!HostSupportsRefStructArguments)
+        {
+            return;
+        }
 
         CompilationStateRegistration.RegisterSyntaxNodeAction(
             context,
@@ -66,6 +74,7 @@ public sealed class Psh1116AlternateLookupAnalyzer : DiagnosticAnalyzer
 
         var key = invocation.ArgumentList.Arguments[0].Expression;
         if (TryGetMaterialization(key) is not { } materialization
+            || !LanguageVersions.SupportsCSharp13(invocation)
             || !types.Get()
             || !IsCharSpan(context, materialization.Source)
             || !ReceiverSupportsAlternateLookup(context, access.Expression))

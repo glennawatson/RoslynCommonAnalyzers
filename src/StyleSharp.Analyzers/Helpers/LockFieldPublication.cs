@@ -107,11 +107,7 @@ internal static class LockFieldPublication
     private static IMethodSymbol? GetSingleRefCall(SyntaxNode? use, SemanticModel model, CancellationToken cancellationToken)
     {
         // Volatile.Read uses ref readonly on newer frameworks instead of ref.
-        return use is ArgumentSyntax
-            {
-                RefOrOutKeyword.RawKind: (int)SyntaxKind.RefKeyword or (int)SyntaxKind.InKeyword,
-                Parent: ArgumentListSyntax { Arguments.Count: 1 } arguments,
-            }
+        return use is ArgumentSyntax { RefOrOutKeyword.RawKind: (int)SyntaxKind.RefKeyword or (int)SyntaxKind.InKeyword, Parent: ArgumentListSyntax { Arguments.Count: 1 } arguments }
             && arguments.Parent is InvocationExpressionSyntax invocation
             && model.GetSymbolInfo(invocation, cancellationToken).Symbol is IMethodSymbol { IsStatic: true, Arity: 1, Parameters.Length: 1 } method
             && method.ContainingType.DeclaringSyntaxReferences.IsEmpty

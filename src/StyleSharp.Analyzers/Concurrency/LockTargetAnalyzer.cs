@@ -39,29 +39,32 @@ public sealed class LockTargetAnalyzer : DiagnosticAnalyzer
 
         CompilationStateRegistration.RegisterSyntaxNodeAction(
             context,
-            static compilation => new LazyMetadataType(compilation, "System.Type"),
+            static compilation => new LockTargetTypes(compilation),
             AnalyzeLock,
             SyntaxKind.LockStatement);
     }
 
     /// <summary>Reports SST1901/SST1902/SST1903/SST1904 for a questionable lock target.</summary>
     /// <param name="context">The syntax node analysis context.</param>
-    /// <param name="typeSymbol">The <c>System.Type</c> symbol, resolved on first demand.</param>
-    private static void AnalyzeLock(in SyntaxNodeAnalysisContext context, LazyMetadataType typeSymbol)
+    /// <param name="types">The framework types used to classify lock targets.</param>
+    private static void AnalyzeLock(in SyntaxNodeAnalysisContext context, LockTargetTypes types)
     {
         var expression = UnwrapLockTarget(((LockStatementSyntax)context.Node).Expression);
 
-        if (TryReportPrivateObjectField(context, expression))
+        if (context.Node.FirstAncestorOrSelf<TypeDeclarationSyntax>() is { } type
+            && FieldReferenceAnalysis.TryGetPrivateObjectFieldLockTarget(type, expression, out var declaration)
+            && declaration is { } field
+            && field.Modifiers.Any(SyntaxKind.ReadOnlyKeyword))
         {
             return;
         }
 
         var symbol = context.SemanticModel.GetSymbolInfo(expression, context.CancellationToken).Symbol;
 
-        ReportSwappableField(context, expression, symbol);
+        ReportSwappableField(context, expression, symbol, types);
         ReportFreshObject(context, expression, symbol);
 
-        if (IsWeakIdentity(expression, symbol, context.SemanticModel, typeSymbol, context.CancellationToken))
+        if (IsWeakIdentity(expression, symbol, context.SemanticModel, types, context.CancellationToken))
         {
             context.ReportDiagnostic(Diagnostic.Create(ConcurrencyRules.DoNotLockOnWeakIdentity, expression.GetLocation()));
         }
@@ -69,38 +72,16 @@ public sealed class LockTargetAnalyzer : DiagnosticAnalyzer
         ReportAccessibleMember(context, expression, symbol);
     }
 
-    /// <summary>Handles the private-object-field fast path, reporting SST1904 for a non-readonly one.</summary>
-    /// <param name="context">The syntax node analysis context.</param>
-    /// <param name="expression">The unwrapped lock target expression.</param>
-    /// <returns><see langword="true"/> when the target is a private object field, so no other rule applies.</returns>
-    private static bool TryReportPrivateObjectField(in SyntaxNodeAnalysisContext context, ExpressionSyntax expression)
-    {
-        if (context.Node.FirstAncestorOrSelf<TypeDeclarationSyntax>() is not { } type
-            || !FieldReferenceAnalysis.TryGetPrivateObjectFieldLockTarget(type, expression, out var declaration))
-        {
-            return false;
-        }
-
-        // A private object field is clean unless it is not readonly, in which case it is SST1904.
-        if (declaration is not { } field || field.Modifiers.Any(SyntaxKind.ReadOnlyKeyword))
-        {
-            return true;
-        }
-
-        context.ReportDiagnostic(Diagnostic.Create(
-            ConcurrencyRules.DoNotLockOnNonReadonlyField,
-            expression.GetLocation(),
-            ((IdentifierNameSyntax)expression).Identifier.ValueText));
-        return true;
-    }
-
-    /// <summary>Reports SST1904 when the lock target is a non-readonly field of the enclosing type.</summary>
+    /// <summary>Reports SST1904 when the enclosing type can replace the lock field.</summary>
     /// <param name="context">The syntax node analysis context.</param>
     /// <param name="expression">The lock target expression.</param>
     /// <param name="symbol">The bound symbol for the lock target, if any.</param>
-    private static void ReportSwappableField(in SyntaxNodeAnalysisContext context, ExpressionSyntax expression, ISymbol? symbol)
+    /// <param name="types">The framework types used to prove publish-once initialization.</param>
+    private static void ReportSwappableField(in SyntaxNodeAnalysisContext context, ExpressionSyntax expression, ISymbol? symbol, LockTargetTypes types)
     {
-        if (symbol is not IFieldSymbol field || !IsSwappableOwnField(field, context.ContainingSymbol?.ContainingType))
+        if (symbol is not IFieldSymbol field
+            || !IsSwappableOwnField(field, context.ContainingSymbol?.ContainingType)
+            || LockFieldPublication.IsPublishedOnce(field, context.SemanticModel, types, context.CancellationToken))
         {
             return;
         }
@@ -238,14 +219,14 @@ public sealed class LockTargetAnalyzer : DiagnosticAnalyzer
     /// <param name="expression">The lock target expression.</param>
     /// <param name="symbol">The bound symbol for the lock target, if any.</param>
     /// <param name="model">The semantic model.</param>
-    /// <param name="typeSymbol">The <c>System.Type</c> symbol, resolved on first demand.</param>
+    /// <param name="types">The lazily resolved framework types.</param>
     /// <param name="cancellationToken">A token that cancels the operation.</param>
     /// <returns><see langword="true"/> when the target has weak identity.</returns>
     private static bool IsWeakIdentity(
         ExpressionSyntax expression,
         ISymbol? symbol,
         SemanticModel model,
-        LazyMetadataType typeSymbol,
+        LockTargetTypes types,
         CancellationToken cancellationToken)
     {
         if (expression is ThisExpressionSyntax or TypeOfExpressionSyntax)
@@ -262,7 +243,7 @@ public sealed class LockTargetAnalyzer : DiagnosticAnalyzer
 
         return type is not null
                && (type.SpecialType == SpecialType.System_String
-                   || (typeSymbol.Get() is { } resolved && TypeRelations.IsOrDerivesFrom(type, resolved)));
+                   || (types.ReflectionType is { } resolved && TypeRelations.IsOrDerivesFrom(type, resolved)));
     }
 
     /// <summary>Returns whether an accessibility is reachable from outside the declaring assembly.</summary>

@@ -22,6 +22,9 @@ internal static class ModernSyntaxReadabilityAnalysis
     /// <summary>The maximum input count supported by <c>System.HashCode.Combine</c>.</summary>
     public const int HashCodeCombineMaxInputs = 8;
 
+    /// <summary>The metadata name of the tuple type used to swap two values.</summary>
+    internal const string SwapTupleMetadataName = "System.ValueTuple`2";
+
     /// <summary>The multiplier commonly used by generated hash-code implementations.</summary>
     private const int HashMultiplier397 = 397;
 
@@ -138,8 +141,8 @@ internal static class ModernSyntaxReadabilityAnalysis
         secondAssignment = null!;
         if (!TryGetTupleSwapShape(local, out var shape)
             || IdentifierAppearsAfter(shape.Block, shape.TemporaryName, shape.StatementIndex + SwapAssignmentCount + 1)
-            || !IsLocalOrParameter(shape.Left, model, cancellationToken)
-            || !IsLocalOrParameter(shape.Right, model, cancellationToken))
+            || !CanUseAsTupleElement(shape.Left, model, cancellationToken)
+            || !CanUseAsTupleElement(shape.Right, model, cancellationToken))
         {
             return false;
         }
@@ -466,13 +469,29 @@ internal static class ModernSyntaxReadabilityAnalysis
         return true;
     }
 
-    /// <summary>Returns whether an identifier is a local or parameter.</summary>
+    /// <summary>Checks that a local or parameter's value can be placed in a tuple.</summary>
     /// <param name="identifier">The identifier expression.</param>
     /// <param name="model">The semantic model.</param>
     /// <param name="cancellationToken">A token that cancels analysis.</param>
-    /// <returns><see langword="true"/> for locals and parameters.</returns>
-    private static bool IsLocalOrParameter(IdentifierNameSyntax identifier, SemanticModel model, CancellationToken cancellationToken) =>
-        model.GetSymbolInfo(identifier, cancellationToken).Symbol is ILocalSymbol or IParameterSymbol;
+    /// <returns>Whether the value can be used as a <c>ValueTuple</c> type argument.</returns>
+    private static bool CanUseAsTupleElement(IdentifierNameSyntax identifier, SemanticModel model, CancellationToken cancellationToken)
+    {
+        var type = model.GetSymbolInfo(identifier, cancellationToken).Symbol switch
+        {
+            ILocalSymbol local => local.Type,
+            IParameterSymbol parameter => parameter.Type,
+            _ => null,
+        };
+
+#if ROSLYN_4_14_OR_GREATER
+        if (type is ITypeParameterSymbol { AllowsRefLikeType: true })
+        {
+            return false;
+        }
+#endif
+
+        return type is { IsRefLikeType: false, TypeKind: not (TypeKind.Pointer or TypeKind.FunctionPointer or TypeKind.Error) };
+    }
 
     /// <summary>Returns whether an identifier appears in a block after a statement index.</summary>
     /// <param name="block">The containing block.</param>

@@ -296,6 +296,40 @@ public class ModernSyntaxReadabilityAnalyzerUnitTest
         await test.RunAsync(CancellationToken.None);
     }
 
+    /// <summary>Verifies ref-like values are not valid tuple swap elements.</summary>
+    /// <param name="type">A built-in or custom ref-like type.</param>
+    /// <returns>A task representing the asynchronous test.</returns>
+    [Test]
+    [Arguments("System.Span<int>")]
+    [Arguments("Buffer")]
+    public async Task RefLikeSwapDoesNotUseTupleAsync(string type)
+    {
+        var test = CreateNet80Test($$"""
+            public ref struct Buffer { }
+
+            public static class C
+            {
+                public static void Swap({{type}} left, {{type}} right)
+                {
+                    var temp = left;
+                    left = right;
+                    right = temp;
+                }
+            }
+            """);
+        await test.RunAsync(CancellationToken.None);
+    }
+
+    /// <summary>Verifies tuple assignment is not suggested without a matching runtime tuple type.</summary>
+    /// <returns>A task representing the asynchronous test.</returns>
+    [Test]
+    public async Task SwapWithoutValueTupleIsCleanAsync()
+    {
+        const string Source = "class C { void Swap(int left, int right) { var temp = left; left = right; right = temp; } }";
+        var test = new VerifyModernSyntaxReadability.Test { ReferenceAssemblies = AnalyzerFrameworks.Net462, TestCode = Source };
+        await test.RunAsync(CancellationToken.None);
+    }
+
     /// <summary>Verifies repeated tuple element names are omitted when the compiler can infer them.</summary>
     /// <returns>A task representing the asynchronous test.</returns>
     [Test]

@@ -1037,6 +1037,49 @@ public class PreferGuardClauseAnalyzerUnitTest
             }
             """);
 
+    /// <summary>Verifies an earlier field read keeps its binding when a nested local has the same name.</summary>
+    /// <returns>A task representing the asynchronous test.</returns>
+    [Test]
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    public Task EarlierFieldReferencePreventsGuardAsync() =>
+        VerifyCleanAsync("""
+            public sealed class C
+            {
+                private int value = 123;
+
+                public void Run(bool ready)
+                {
+                    System.Console.WriteLine(value);
+                    if (ready)
+                    {
+                        int value = 456;
+                        System.Console.WriteLine(value);
+                    }
+                }
+            }
+            """);
+
+    /// <summary>Verifies a three-valued comparison cannot be safely inverted into a guard.</summary>
+    /// <returns>A task representing the asynchronous test.</returns>
+    [Test]
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    public Task ThreeValuedConditionPreventsGuardAsync() =>
+        VerifyCleanAsync("""
+            using System.Data.SqlTypes;
+
+            public sealed class C
+            {
+                public void Run(SqlInt32 left, SqlInt32 right)
+                {
+                    if (left == right)
+                    {
+                        System.Console.WriteLine(left);
+                        System.Console.WriteLine(right);
+                    }
+                }
+            }
+            """);
+
     /// <summary>Runs a code-fix verification with the disabled rule enabled.</summary>
     /// <param name="source">The markup source.</param>
     /// <param name="fixedSource">The expected fixed source.</param>

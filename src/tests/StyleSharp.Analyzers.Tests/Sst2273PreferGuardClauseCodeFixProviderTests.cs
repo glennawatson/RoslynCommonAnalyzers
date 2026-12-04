@@ -25,11 +25,13 @@ public class Sst2273PreferGuardClauseCodeFixProviderTests
     [Arguments("if (flag) Work(); else Work();", "if")]
     [Arguments("if (flag) Work(); Work();", "if")]
     [Arguments("if (flag) {\n#region keep\nWork();\n#endregion\n}", "if")]
+    [Arguments("if (System.Data.SqlTypes.SqlInt32.Null == new System.Data.SqlTypes.SqlInt32(7)) { Work(); Work(); }", "if")]
+    [Arguments("System.Console.WriteLine(value); if (flag) { int value = 2; System.Console.WriteLine(value); }", "if")]
     public async Task InvalidGuardRegistersNoActionOrBatchEditAsync(string body, string target)
     {
         using var workspace = new AdhocWorkspace();
         var document = workspace.AddProject("StaleGuard", LanguageNames.CSharp).WithMetadataReferences(RuntimeMetadataReferences.Platform)
-            .AddDocument("Test.cs", $"class C {{ void M(bool flag) {{ {body} }} void Work() {{}} }}");
+            .AddDocument("Test.cs", $"class C {{ int value = 1; void M(bool flag) {{ {body} }} void Work() {{}} }}");
         var root = (await document.GetSyntaxRootAsync())!;
         var diagnostic = LanguageStyleCodeFixProviderTests.CreateDiagnostic(root, "SST2273", target);
         using var container = new ContainerConfiguration().WithPart<Sst2273PreferGuardClauseCodeFixProvider>().CreateContainer();
@@ -49,6 +51,7 @@ public class Sst2273PreferGuardClauseCodeFixProviderTests
     /// <returns>A task representing the asynchronous test.</returns>
     [Test]
     [Arguments("value is string", "!(value is string)", LanguageVersion.CSharp8)]
+    [Arguments("value is null", "!(value is null)", LanguageVersion.CSharp8)]
     [Arguments("value is string", "value is not string", LanguageVersion.CSharp9)]
     [Arguments("value is null", "value is not null", LanguageVersion.CSharp9)]
     [Arguments("value is not null", "value is null", LanguageVersion.CSharp9)]

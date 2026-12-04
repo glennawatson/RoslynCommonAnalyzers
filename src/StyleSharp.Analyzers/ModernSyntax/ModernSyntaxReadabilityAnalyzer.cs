@@ -59,7 +59,11 @@ public sealed class ModernSyntaxReadabilityAnalyzer : DiagnosticAnalyzer
             AnalyzeInvocation,
             SyntaxKind.InvocationExpression);
         context.RegisterSyntaxNodeAction(AnalyzeDeclarationPattern, SyntaxKind.DeclarationPattern);
-        context.RegisterSyntaxNodeAction(AnalyzeLocalDeclaration, SyntaxKind.LocalDeclarationStatement);
+        CompilationStateRegistration.RegisterSyntaxNodeAction(
+            context,
+            static compilation => new LazyMetadataType(compilation, ModernSyntaxReadabilityAnalysis.SwapTupleMetadataName),
+            AnalyzeLocalDeclaration,
+            SyntaxKind.LocalDeclarationStatement);
         context.RegisterSyntaxNodeAction(AnalyzeTupleArgument, SyntaxKind.Argument);
         context.RegisterSyntaxNodeAction(AnalyzeHashReturn, SyntaxKind.ReturnStatement, SyntaxKind.ArrowExpressionClause);
     }
@@ -134,7 +138,8 @@ public sealed class ModernSyntaxReadabilityAnalyzer : DiagnosticAnalyzer
 
     /// <summary>Reports tuple deconstruction and local-swap opportunities.</summary>
     /// <param name="context">The syntax node context.</param>
-    private static void AnalyzeLocalDeclaration(SyntaxNodeAnalysisContext context)
+    /// <param name="swapTuple">The two-element tuple definition in the project's references.</param>
+    private static void AnalyzeLocalDeclaration(in SyntaxNodeAnalysisContext context, LazyMetadataType swapTuple)
     {
         var local = (LocalDeclarationStatementSyntax)context.Node;
         if (!LanguageVersions.IsAtLeast(local, CSharp7))
@@ -148,7 +153,8 @@ public sealed class ModernSyntaxReadabilityAnalyzer : DiagnosticAnalyzer
             return;
         }
 
-        if (!ModernSyntaxReadabilityAnalysis.TryGetTupleSwapCandidate(local, context.SemanticModel, context.CancellationToken, out _, out _))
+        if (!ModernSyntaxReadabilityAnalysis.TryGetTupleSwapCandidate(local, context.SemanticModel, context.CancellationToken, out _, out _)
+            || swapTuple.Get() is not { TypeKind: TypeKind.Struct })
         {
             return;
         }

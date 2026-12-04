@@ -9,6 +9,7 @@ using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CodeActions;
 using Microsoft.CodeAnalysis.CodeFixes;
 using Microsoft.CodeAnalysis.Editing;
+using RoslynCommon.Analyzers.Tests;
 
 namespace StyleSharp.Analyzers.Tests;
 
@@ -88,16 +89,52 @@ public class ModernSyntaxReadabilityCodeFixProviderTests
     public async Task TemporaryAfterAnotherStatementIsRewrittenAsync(string id, string body, string target, string expected)
     {
         using var workspace = new AdhocWorkspace();
-        var document = workspace.AddProject("TemporaryStatements", LanguageNames.CSharp).AddDocument("TemporaryStatements.cs", $"class C {{ void M() {{ {body} }} }}");
+        const string ClassStart = "class C { void Log() { } (int, int) F() => (1, 2); void M(int left, int right) {";
+        var document = workspace.AddProject("TemporaryStatements", LanguageNames.CSharp)
+            .WithMetadataReferences(RuntimeMetadataReferences.Platform)
+            .AddDocument("TemporaryStatements.cs", $"{ClassStart} {body} }} }}");
         var root = (await document.GetSyntaxRootAsync())!;
         var diagnostic = LanguageStyleCodeFixProviderTests.CreateDiagnostic(root, id, target);
         var changed = ModernSyntaxReadabilityCodeFixProvider.Apply(document, root, diagnostic);
         var changedRoot = (await changed.GetSyntaxRootAsync())!;
-        var expectedRoot = Microsoft.CodeAnalysis.CSharp.SyntaxFactory.ParseCompilationUnit($"class C {{ void M() {{ {expected} }} }}");
+        var expectedRoot = Microsoft.CodeAnalysis.CSharp.SyntaxFactory.ParseCompilationUnit($"{ClassStart} {expected} }} }}");
         await Assert.That(Microsoft.CodeAnalysis.CSharp.SyntaxFactory.AreEquivalent(changedRoot, expectedRoot)).IsTrue();
         var editor = await DocumentEditor.CreateAsync(document);
         BatchEditRegistration.Register<ModernSyntaxReadabilityCodeFixProvider>(editor, diagnostic);
         await Assert.That(Microsoft.CodeAnalysis.CSharp.SyntaxFactory.AreEquivalent(editor.GetChangedRoot(), expectedRoot)).IsTrue();
+    }
+
+    /// <summary>Verifies a stale tuple diagnostic cannot swap values that cannot enter a tuple.</summary>
+    /// <returns>A task representing the asynchronous test.</returns>
+    [Test]
+    public async Task StaleRefLikeSwapHasNoActionAsync()
+    {
+        const string Source = """
+                              using System;
+                              class C
+                              {
+                                  void Swap(Span<int> left, Span<int> right)
+                                  {
+                                      var temp = left;
+                                      left = right;
+                                      right = temp;
+                                  }
+                              }
+                              """;
+        using var workspace = new AdhocWorkspace();
+        var document = workspace.AddProject("RefLikeSwap", LanguageNames.CSharp)
+            .WithMetadataReferences(RuntimeMetadataReferences.Platform)
+            .AddDocument("RefLikeSwap.cs", Source);
+        var root = (await document.GetSyntaxRootAsync())!;
+        var diagnostic = LanguageStyleCodeFixProviderTests.CreateDiagnostic(root, "SST2215", "var temp = left;");
+        using var container = new ContainerConfiguration().WithPart<ModernSyntaxReadabilityCodeFixProvider>().CreateContainer();
+        var provider = container.GetExport<CodeFixProvider>();
+        var actions = new List<CodeAction>();
+        await provider.RegisterCodeFixesAsync(new(document, diagnostic, (action, _) => actions.Add(action), CancellationToken.None));
+        await Assert.That(actions).IsEmpty();
+        var editor = await DocumentEditor.CreateAsync(document);
+        BatchEditRegistration.Register<ModernSyntaxReadabilityCodeFixProvider>(editor, diagnostic);
+        await Assert.That(editor.GetChangedRoot().ToFullString()).IsEqualTo(root.ToFullString());
     }
 
     /// <summary>Checks registration, single application, and batch editing all reject stale syntax.</summary>

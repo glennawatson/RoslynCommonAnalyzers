@@ -34,19 +34,40 @@ public sealed class ModernSyntaxReadabilityCodeFixProvider : CodeFixProvider
     public override FixAllProvider GetFixAllProvider() => FixAll;
 
     /// <inheritdoc/>
-    public override Task RegisterCodeFixesAsync(CodeFixContext context) =>
-        TargetCodeFix.RegisterAsync(
+    public override async Task RegisterCodeFixesAsync(CodeFixContext context)
+    {
+        Func<SyntaxNode, Diagnostic, bool> canCreateEdit = CanCreateEdit;
+        foreach (var diagnostic in context.Diagnostics)
+        {
+            if (diagnostic.Id != ModernSyntaxRules.UseTupleSwap.Id)
+            {
+                continue;
+            }
+
+            var cancellationToken = context.CancellationToken;
+            var model = await context.Document.GetSemanticModelAsync(cancellationToken).ConfigureAwait(false);
+            canCreateEdit = (root, candidate) => CanCreateEdit(root, candidate) && CanUseTupleSwap(root, model, candidate, cancellationToken);
+            break;
+        }
+
+        await TargetCodeFix.RegisterAsync(
             context,
             static diagnostic => GetTitle(diagnostic.Id),
             static diagnostic => diagnostic.Id,
-            CanCreateEdit,
-            Apply);
+            canCreateEdit,
+            Apply).ConfigureAwait(false);
+    }
 
     /// <summary>Registers the edits that fix one diagnostic against the editor's original root.</summary>
     /// <param name="editor">The shared document editor.</param>
     /// <param name="diagnostic">The diagnostic to fix.</param>
     internal static void RegisterBatchEdits(DocumentEditor editor, Diagnostic diagnostic)
     {
+        if (!CanUseTupleSwap(editor.OriginalRoot, editor.SemanticModel, diagnostic, CancellationToken.None))
+        {
+            return;
+        }
+
         var replacement = CreateEdit(editor.OriginalRoot, diagnostic, out var oldNode, out var removeFirst, out var removeSecond);
         if (oldNode is null || replacement is null)
         {
@@ -74,6 +95,20 @@ public sealed class ModernSyntaxReadabilityCodeFixProvider : CodeFixProvider
         var updated = ReplaceAndRemove(root, oldNode, replacement, removeFirst, removeSecond);
         return updated is null ? document : document.WithSyntaxRoot(updated);
     }
+
+    /// <summary>Rechecks tuple swap eligibility against the document before applying a diagnostic.</summary>
+    /// <param name="root">The syntax root.</param>
+    /// <param name="model">The semantic model for the document.</param>
+    /// <param name="diagnostic">The diagnostic to resolve.</param>
+    /// <param name="cancellationToken">A token that cancels the operation.</param>
+    /// <returns>Whether the diagnostic is not a tuple swap, or the swap is still valid.</returns>
+    private static bool CanUseTupleSwap(SyntaxNode root, SemanticModel? model, Diagnostic diagnostic, CancellationToken cancellationToken) =>
+        diagnostic.Id != ModernSyntaxRules.UseTupleSwap.Id
+        || (model is not null
+            && FindAncestor<LocalDeclarationStatementSyntax>(root, diagnostic.Location.SourceSpan) is { } local
+            && LanguageVersions.IsAtLeast(local, LanguageVersion.CSharp7)
+            && ModernSyntaxReadabilityAnalysis.TryGetTupleSwapCandidate(local, model, cancellationToken, out _, out _)
+            && model.Compilation.GetTypeByMetadataName(ModernSyntaxReadabilityAnalysis.SwapTupleMetadataName) is { TypeKind: TypeKind.Struct });
 
     /// <summary>Checks the original syntax without constructing the edit offered by the action.</summary>
     /// <param name="root">The syntax root.</param>

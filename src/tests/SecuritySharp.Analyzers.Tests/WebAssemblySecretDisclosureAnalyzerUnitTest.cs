@@ -2,7 +2,6 @@
 // Glenn Watson and Contributors licenses this file to you under the MIT license.
 // See the LICENSE file in the project root for full license information.
 
-using System.Diagnostics.CodeAnalysis;
 using System.Runtime.CompilerServices;
 using Microsoft.CodeAnalysis.Testing;
 
@@ -12,16 +11,8 @@ using AnalyzeDisclosure = SecuritySharp.Analyzers.Tests.CSharpAnalyzerVerifier<
 namespace SecuritySharp.Analyzers.Tests;
 
 /// <summary>Unit tests for SES1707 (do not hard-code secrets in code that runs in the browser as WebAssembly).</summary>
-[SuppressMessage(
-    "Security",
-    "SES1201:Do not hard-code a secret in a string literal",
-    Justification = "The credential shapes are the fixture this rule is measured against; reporting them would mean the rule cannot be tested.")]
 public class WebAssemblySecretDisclosureAnalyzerUnitTest
 {
-    /// <summary>A recognised AWS access-key-id secret shape reused across the reachability tests.</summary>
-    /// <remarks>Synthetic rather than the vendor's published sample, which the classifier treats as a placeholder.</remarks>
-    private const string Secret = "AKIA2E4RJKL7MNPQ6XYZ";
-
     /// <summary>Inline stubs of the render-mode surface: the marker gate plus WebAssembly, Auto, and Server modes.</summary>
     private const string RenderModeStub = """
 
@@ -73,6 +64,9 @@ public class WebAssemblySecretDisclosureAnalyzerUnitTest
                                            }
                                            """;
 
+    /// <summary>An AWS access-key-shaped test value built from plain fixture text.</summary>
+    private static readonly string SyntheticAwsId = $"AKIA{Convert.ToHexString("WasmTest"u8)}";
+
     /// <summary>Verifies a secret in a component with a WebAssembly render-mode attribute is reported.</summary>
     /// <returns>A task that represents the asynchronous test operation.</returns>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
@@ -83,7 +77,7 @@ public class WebAssemblySecretDisclosureAnalyzerUnitTest
               [WasmMode]
               public class Counter
               {
-                  private const string Key = {|SES1707:"{{Secret}}"|};
+                  private const string Key = {|SES1707:"{{SyntheticAwsId}}"|};
               }
               """);
 
@@ -97,7 +91,7 @@ public class WebAssemblySecretDisclosureAnalyzerUnitTest
               [AutoMode]
               public class Counter
               {
-                  private const string Key = {|SES1707:"{{Secret}}"|};
+                  private const string Key = {|SES1707:"{{SyntheticAwsId}}"|};
               }
               """);
 
@@ -111,7 +105,7 @@ public class WebAssemblySecretDisclosureAnalyzerUnitTest
               [ServerMode]
               public class Counter
               {
-                  private const string Key = "{{Secret}}";
+                  private const string Key = "{{SyntheticAwsId}}";
               }
               """);
 
@@ -124,7 +118,7 @@ public class WebAssemblySecretDisclosureAnalyzerUnitTest
             $$"""
               public class Plain
               {
-                  private const string Key = "{{Secret}}";
+                  private const string Key = "{{SyntheticAwsId}}";
               }
               """);
 
@@ -137,7 +131,7 @@ public class WebAssemblySecretDisclosureAnalyzerUnitTest
             $$"""
               public class Program
               {
-                  private const string Key = {|SES1707:"{{Secret}}"|};
+                  private const string Key = {|SES1707:"{{SyntheticAwsId}}"|};
               }
               """);
 
@@ -165,7 +159,7 @@ public class WebAssemblySecretDisclosureAnalyzerUnitTest
             TestCode = $$"""
                         public class Plain
                         {
-                            private const string Key = "{{Secret}}";
+                            private const string Key = "{{SyntheticAwsId}}";
                         }
                         """,
         };

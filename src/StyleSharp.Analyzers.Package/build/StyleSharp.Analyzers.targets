@@ -18,6 +18,7 @@
       <_StyleSharpSlot Condition="$([MSBuild]::VersionGreaterThanOrEquals($(_StyleSharpCompilerVersion), '4.14'))">roslyn4.14</_StyleSharpSlot>
       <_StyleSharpSlot Condition="$([MSBuild]::VersionGreaterThanOrEquals($(_StyleSharpCompilerVersion), '5.3'))">roslyn5.3</_StyleSharpSlot>
       <_StyleSharpSlot Condition="$([MSBuild]::VersionGreaterThanOrEquals($(_StyleSharpCompilerVersion), '5.9'))">roslyn5.9</_StyleSharpSlot>
+      <_StyleSharpSlot Condition="$([MSBuild]::VersionGreaterThanOrEquals($(_StyleSharpCompilerVersion), '5.12'))">roslyn5.12</_StyleSharpSlot>
     </PropertyGroup>
 
     <ItemGroup>

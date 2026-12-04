@@ -61,12 +61,17 @@
     <RoslynSlot Condition="$(MSBuildProjectName.EndsWith('.Roslyn414'))">roslyn4.14</RoslynSlot>
     <RoslynSlot Condition="$(MSBuildProjectName.EndsWith('.Roslyn53'))">roslyn5.3</RoslynSlot>
     <RoslynSlot Condition="$(MSBuildProjectName.EndsWith('.Roslyn59'))">roslyn5.9</RoslynSlot>
+    <RoslynSlot Condition="$(MSBuildProjectName.EndsWith('.Roslyn512'))">roslyn5.12</RoslynSlot>
   </PropertyGroup>
 
   <!-- A test project recompiles the same sources against its slot, so a test for syntax only the 5.9
        compiler can parse needs the same constant the analyzer is gated on. -->
   <PropertyGroup Condition="$(MSBuildProjectName.Contains('.Tests')) And $(MSBuildProjectName.EndsWith('.Roslyn59'))">
     <DefineConstants>$(DefineConstants);ROSLYN_5_9_OR_GREATER</DefineConstants>
+  </PropertyGroup>
+
+  <PropertyGroup Condition="$(MSBuildProjectName.Contains('.Tests')) And $(MSBuildProjectName.EndsWith('.Roslyn512'))">
+    <RoslynSlot>roslyn5.12</RoslynSlot>
   </PropertyGroup>
 
   <PropertyGroup Condition="'$(RoslynSlot)' == 'roslyn4.8'">
@@ -90,7 +95,12 @@
     <DefineConstants>$(DefineConstants);ROSLYN_4_8_OR_GREATER;ROSLYN_4_14_OR_GREATER;ROSLYN_5_OR_GREATER;ROSLYN_5_9_OR_GREATER</DefineConstants>
   </PropertyGroup>
 
-  <!-- Consumers of the compiler API take the highest Roslyn, not the floor. -->
+  <PropertyGroup Condition="'$(RoslynSlot)' == 'roslyn5.12'">
+    <MicrosoftCodeAnalysisVersion>5.12.0</MicrosoftCodeAnalysisVersion>
+    <DefineConstants>$(DefineConstants);ROSLYN_4_8_OR_GREATER;ROSLYN_4_14_OR_GREATER;ROSLYN_5_OR_GREATER;ROSLYN_5_9_OR_GREATER;ROSLYN_5_12_OR_GREATER</DefineConstants>
+  </PropertyGroup>
+
+  <!-- Keep unqualified test and benchmark projects on their existing compiler. -->
   <PropertyGroup>
     <MicrosoftCodeAnalysisVersion Condition="'$(MicrosoftCodeAnalysisVersion)' == ''">5.9.0</MicrosoftCodeAnalysisVersion>
   </PropertyGroup>
@@ -101,6 +111,7 @@
     <RoslynSlotSourceProject Condition="$(MSBuildProjectName.EndsWith('.Roslyn414'))">$(MSBuildProjectName.Replace('.Roslyn414', ''))</RoslynSlotSourceProject>
     <RoslynSlotSourceProject Condition="$(MSBuildProjectName.EndsWith('.Roslyn53'))">$(MSBuildProjectName.Replace('.Roslyn53', ''))</RoslynSlotSourceProject>
     <RoslynSlotSourceProject Condition="$(MSBuildProjectName.EndsWith('.Roslyn59'))">$(MSBuildProjectName.Replace('.Roslyn59', ''))</RoslynSlotSourceProject>
+    <RoslynSlotSourceProject Condition="$(MSBuildProjectName.EndsWith('.Roslyn512'))">$(MSBuildProjectName.Replace('.Roslyn512', ''))</RoslynSlotSourceProject>
   </PropertyGroup>
 
   <PropertyGroup Condition="'$(IsRoslynComponentProject)' == 'true' And '$(RoslynSlotSourceProject)' != '$(MSBuildProjectName)'">

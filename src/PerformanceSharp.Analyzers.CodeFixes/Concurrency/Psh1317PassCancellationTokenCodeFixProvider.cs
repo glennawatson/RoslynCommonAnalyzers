@@ -61,36 +61,14 @@ public sealed class Psh1317PassCancellationTokenCodeFixProvider : CodeFixProvide
         }
 
         var argument = SyntaxFactory.Argument(SyntaxFactory.IdentifierName(forwardable.TokenName));
-        var arguments = CanPassPositionally(invocation.ArgumentList.Arguments, forwardable.TokenIndex)
+        var arguments = CancellationTokenOverload.CanPassPositionally(invocation.ArgumentList.Arguments, forwardable.TokenIndex)
             ? Insert(invocation.ArgumentList, argument, forwardable.TokenIndex)
             : Insert(
                 invocation.ArgumentList,
                 argument.WithNameColon(SyntaxFactory.NameColon(forwardable.Method.Parameters[forwardable.TokenIndex].Name)),
                 invocation.ArgumentList.Arguments.Count);
 
-        return BindsToTarget(model, invocation, arguments, forwardable.Method) ? arguments : null;
-    }
-
-    /// <summary>Returns whether the token can take its parameter slot by position.</summary>
-    /// <param name="arguments">The call's arguments.</param>
-    /// <param name="index">The token parameter's index.</param>
-    /// <returns><see langword="false"/> when optional parameters were skipped or an argument is already named.</returns>
-    private static bool CanPassPositionally(SeparatedSyntaxList<ArgumentSyntax> arguments, int index)
-    {
-        if (index > arguments.Count)
-        {
-            return false;
-        }
-
-        for (var i = 0; i < arguments.Count; i++)
-        {
-            if (arguments[i].NameColon is not null)
-            {
-                return false;
-            }
-        }
-
-        return true;
+        return CancellationTokenOverload.BindsToTarget(model, invocation, arguments, forwardable.Method) ? arguments : null;
     }
 
     /// <summary>Inserts an argument at a position, keeping the existing arguments and separators intact.</summary>
@@ -135,18 +113,4 @@ public sealed class Psh1317PassCancellationTokenCodeFixProvider : CodeFixProvide
 
         return list.WithArguments(SyntaxFactory.SeparatedList<ArgumentSyntax>(items));
     }
-
-    /// <summary>Speculatively binds the rewritten call and confirms it resolves to the method that takes the token.</summary>
-    /// <param name="model">The semantic model.</param>
-    /// <param name="invocation">The original call, used as the speculative binding context.</param>
-    /// <param name="arguments">The rewritten argument list.</param>
-    /// <param name="target">The method the analyzer resolved.</param>
-    /// <returns><see langword="true"/> when the rewritten call binds to that method.</returns>
-    private static bool BindsToTarget(SemanticModel model, InvocationExpressionSyntax invocation, ArgumentListSyntax arguments, IMethodSymbol target) =>
-        model.GetSpeculativeSymbolInfo(
-                    invocation.SpanStart,
-                    invocation.Update(invocation.Expression.WithoutLeadingTrivia(), arguments.WithoutTrailingTrivia()),
-                    SpeculativeBindingOption.BindAsExpression).Symbol
-                is IMethodSymbol bound
-            && SymbolEqualityComparer.Default.Equals(bound.OriginalDefinition, target.OriginalDefinition);
 }

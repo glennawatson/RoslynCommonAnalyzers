@@ -71,7 +71,7 @@ public class GenericConstraintSealingProfiledAllocBenchmarks : IDisposable
     {
         _provider = _container.GetExport<CodeFixProvider>();
         _document = CodeFixBenchmarkDocumentFactory.CreateDocument(_workspace, GenericConstraintSealingBenchmarkSource.Generate(Scenario));
-        _root = (await _document.GetSyntaxRootAsync().ConfigureAwait(false))!;
+        _root = (await _document.GetSyntaxRootAsync(CancellationToken.None).ConfigureAwait(false))!;
         _declaration = CodeFixBenchmarkSyntaxLookup.GetNthDescendant<ClassDeclarationSyntax>(_root, 0, static candidate => candidate.Identifier.ValueText == TargetTypeName);
         _seal = Scenario is "Ordinary" or "GenericArgument";
         var diagnostic = Diagnostic.Create(MaintainabilityRules.AbstractTypeWithoutAbstractMembers, _declaration.Identifier.GetLocation(), TargetTypeName);
@@ -114,7 +114,7 @@ public class GenericConstraintSealingProfiledAllocBenchmarks : IDisposable
     public async Task<int> ApplyAsync()
     {
         var updated = Sst1496AbstractTypeWithoutAbstractMembersCodeFixProvider.Apply(_document, _root, _declaration, _seal);
-        return (await updated.GetTextAsync().ConfigureAwait(false)).Length;
+        return (await updated.GetTextAsync(CancellationToken.None).ConfigureAwait(false)).Length;
     }
 
     /// <summary>Releases the benchmark's workspace and composition container.</summary>
@@ -159,15 +159,15 @@ public class GenericConstraintSealingProfiledAllocBenchmarks : IDisposable
     /// <exception cref="InvalidOperationException">The action chooses an invalid modifier or causes a compiler error.</exception>
     private async Task ValidateAsync(Document document)
     {
-        var root = (await document.GetSyntaxRootAsync().ConfigureAwait(false))!;
+        var root = (await document.GetSyntaxRootAsync(CancellationToken.None).ConfigureAwait(false))!;
         var declaration = CodeFixBenchmarkSyntaxLookup.GetNthDescendant<ClassDeclarationSyntax>(root, 0, static candidate => candidate.Identifier.ValueText == TargetTypeName);
         if (declaration.Modifiers.Any(SyntaxKind.AbstractKeyword) || declaration.Modifiers.Any(SyntaxKind.SealedKeyword) != _seal)
         {
             throw new InvalidOperationException($"The action chose an invalid class modifier for {Scenario}.");
         }
 
-        var compilation = (await document.Project.GetCompilationAsync().ConfigureAwait(false))!;
-        foreach (var diagnostic in compilation.GetDiagnostics())
+        var compilation = (await document.Project.GetCompilationAsync(CancellationToken.None).ConfigureAwait(false))!;
+        foreach (var diagnostic in compilation.GetDiagnostics(CancellationToken.None))
         {
             if (diagnostic.Severity == DiagnosticSeverity.Error)
             {

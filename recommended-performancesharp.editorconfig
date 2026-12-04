@@ -128,6 +128,7 @@ dotnet_diagnostic.PSH1315.severity = warning # Do not block on a task that may n
 dotnet_diagnostic.PSH1316.severity = warning # Consume a ValueTask exactly once
 dotnet_diagnostic.PSH1317.severity = warning # Pass the cancellation token to the call that accepts one
 dotnet_diagnostic.PSH1318.severity = warning # Validate options asynchronously instead of blocking
+# dotnet_diagnostic.PSH1319.severity = warning # Forward a cancellation token available from an instance member (opt-in)
 
 # ApiSelection
 dotnet_diagnostic.PSH1400.severity = warning # Use the static HashData method for one-shot hashing

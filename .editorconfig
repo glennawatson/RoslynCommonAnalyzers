@@ -1667,6 +1667,7 @@ dotnet_diagnostic.PSH1315.severity = error # A blocking wait on an awaitable tha
 dotnet_diagnostic.PSH1316.severity = error # A ValueTask is awaited in a loop or awaited after being copied
 dotnet_diagnostic.PSH1317.severity = error # A cancellation token is not handed to the overload that accepts one
 dotnet_diagnostic.PSH1318.severity = error # Options validation blocks where the async contract exists
+dotnet_diagnostic.PSH1319.severity = error # Forward the instance member's cancellation token or explicitly opt out
 dotnet_diagnostic.PSH1400.severity = error # Use the static HashData method for one-shot hashing
 dotnet_diagnostic.PSH1401.severity = error # Attribute types should be sealed
 dotnet_diagnostic.PSH1402.severity = error # Use const for compile-time constants

@@ -78,6 +78,30 @@ internal static class CancellationTokenScope
             ? symbol.Name
             : null;
 
+    /// <summary>Checks whether a method call can read members through the current instance.</summary>
+    /// <param name="node">The call inside the method or a nested function.</param>
+    /// <param name="canCaptureInstance">Whether a nested function can capture the containing instance.</param>
+    /// <returns>Whether the call is in an instance method with no intervening static function.</returns>
+    internal static bool CanUseInstance(SyntaxNode node, bool canCaptureInstance)
+    {
+        for (var current = node.Parent; current is not null; current = current.Parent)
+        {
+            if (current is MethodDeclarationSyntax method)
+            {
+                return !ModifierListHelper.Contains(method.Modifiers, SyntaxKind.StaticKeyword);
+            }
+
+            if (current is MemberDeclarationSyntax
+                || (TryGetNestedFunction(current) is { } nested
+                    && (!canCaptureInstance || ModifierListHelper.Contains(nested.Modifiers, SyntaxKind.StaticKeyword))))
+            {
+                return false;
+            }
+        }
+
+        return false;
+    }
+
     /// <summary>Finds the first parameter declared as a cancellation token and passable by value.</summary>
     /// <param name="parameters">The parameter list to scan.</param>
     /// <returns>The parameter, or <see langword="null"/> when the list declares none.</returns>

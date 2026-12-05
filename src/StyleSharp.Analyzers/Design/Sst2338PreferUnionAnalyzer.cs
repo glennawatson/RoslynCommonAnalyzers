@@ -40,37 +40,33 @@ public sealed class Sst2338PreferUnionAnalyzer : DiagnosticAnalyzer
     {
         context.EnableConcurrentExecution();
         context.ConfigureGeneratedCodeAnalysis(GeneratedCodeAnalysisFlags.None);
-        CompilationStateRegistration.RegisterSymbolAction(
+        CompilationStateRegistration.RegisterSyntaxNodeAction(
             context,
             static compilation => new LazyMetadataType(compilation, UnionMarkerMetadataName),
             Analyze,
-            SymbolKind.NamedType);
+            SyntaxKind.ClassDeclaration,
+            SyntaxKind.StructDeclaration,
+            SyntaxKind.RecordDeclaration,
+            SyntaxKind.RecordStructDeclaration);
     }
 
     /// <summary>Reports one type whose shape is a hand-rolled union.</summary>
     /// <param name="context">The symbol analysis context.</param>
     /// <param name="unionMarker">The union marker resolved on first demand.</param>
-    private static void Analyze(in SymbolAnalysisContext context, LazyMetadataType unionMarker)
+    private static void Analyze(in SyntaxNodeAnalysisContext context, LazyMetadataType unionMarker)
     {
-        var type = (INamedTypeSymbol)context.Symbol;
-        if (!IsEligible(type)
-            || type.DeclaringSyntaxReferences[0].GetSyntax(context.CancellationToken) is not TypeDeclarationSyntax declaration
+        var declaration = (TypeDeclarationSyntax)context.Node;
+        if (declaration.Members.Count < MinimumPayloads + 1
             || !LanguageVersions.SupportsCSharp15(declaration)
-            || !HasSingleDiscriminator(type))
+            || context.SemanticModel.GetDeclaredSymbol(declaration, context.CancellationToken) is not INamedTypeSymbol type
+            || !IsPrimaryDeclaration(type, declaration)
+            || !HasSingleDiscriminator(type)
+            || !HasExclusiveConstructorAlternatives(type, context.SemanticModel, context.CancellationToken))
         {
             return;
         }
 
-        if (CountDistinctPayloads(type, context.CancellationToken, out var hasValueTypePayload) < MinimumPayloads)
-        {
-            return;
-        }
-
-        // A union keeps its payload in one object field, so a value-typed arm boxes on every construction.
-        // Suggesting the rewrite there trades a non-allocating type for an allocating one, so it is withheld
-        // unless the settings ask for it. The settings are read only once the shape has already matched.
-        if (hasValueTypePayload
-            && !PreferUnionOptions.Read(context.Options.AnalyzerConfigOptionsProvider.GetOptions(declaration.SyntaxTree)).ReportValueTypePayloads)
+        if (!HasReportablePayloads(context, type, declaration))
         {
             return;
         }
@@ -86,6 +82,16 @@ public sealed class Sst2338PreferUnionAnalyzer : DiagnosticAnalyzer
             type.Name));
     }
 
+    /// <summary>Checks payload count and the setting that permits boxing value-type alternatives.</summary>
+    /// <param name="context">The current analysis context.</param>
+    /// <param name="type">The candidate type.</param>
+    /// <param name="declaration">The current declaration.</param>
+    /// <returns>Whether the payloads can be suggested as union cases.</returns>
+    private static bool HasReportablePayloads(in SyntaxNodeAnalysisContext context, INamedTypeSymbol type, TypeDeclarationSyntax declaration) =>
+        CountDistinctPayloads(type, context.CancellationToken, out var hasValueTypePayload) >= MinimumPayloads
+        && (!hasValueTypePayload
+            || PreferUnionOptions.Read(context.Options.AnalyzerConfigOptionsProvider.GetOptions(declaration.SyntaxTree)).ReportValueTypePayloads);
+
     /// <summary>Gets whether a type is the kind of declaration this rule considers at all.</summary>
     /// <param name="type">The declared type.</param>
     /// <returns>Whether the type is a concrete class or struct declared in source.</returns>
@@ -94,6 +100,15 @@ public sealed class Sst2338PreferUnionAnalyzer : DiagnosticAnalyzer
             && !type.IsAbstract
             && !type.IsStatic
             && !type.DeclaringSyntaxReferences.IsEmpty;
+
+    /// <summary>Checks that this is the first declaration of an eligible type.</summary>
+    /// <param name="type">The declared type.</param>
+    /// <param name="declaration">The current declaration.</param>
+    /// <returns>Whether this declaration should be analyzed.</returns>
+    private static bool IsPrimaryDeclaration(INamedTypeSymbol type, TypeDeclarationSyntax declaration) =>
+        IsEligible(type)
+        && type.DeclaringSyntaxReferences[0].Span == declaration.Span
+        && type.DeclaringSyntaxReferences[0].SyntaxTree == declaration.SyntaxTree;
 
     /// <summary>Gets whether a type already implements the union marker.</summary>
     /// <param name="type">The declared type.</param>
@@ -128,6 +143,185 @@ public sealed class Sst2338PreferUnionAnalyzer : DiagnosticAnalyzer
         }
 
         return found == 1;
+    }
+
+    /// <summary>Requires constructors to establish distinct, immutable tagged alternatives.</summary>
+    /// <param name="type">The candidate type.</param>
+    /// <param name="model">The declaration's semantic model.</param>
+    /// <param name="cancellationToken">The analysis cancellation token.</param>
+    /// <returns>Whether every constructor stores exactly one payload with a constant enum tag.</returns>
+    private static bool HasExclusiveConstructorAlternatives(INamedTypeSymbol type, SemanticModel model, CancellationToken cancellationToken)
+    {
+        if (type.InstanceConstructors.Length != MinimumPayloads || !HasImmutableState(type, cancellationToken))
+        {
+            return false;
+        }
+
+        return TryGetConstructorAlternative(type.InstanceConstructors[0], model, cancellationToken, out var firstTag, out var firstPayload)
+            && TryGetConstructorAlternative(type.InstanceConstructors[1], model, cancellationToken, out var secondTag, out var secondPayload)
+            && !Equals(firstTag!.ConstantValue, secondTag!.ConstantValue)
+            && !SymbolEqualityComparer.Default.Equals(PayloadType(firstPayload!), PayloadType(secondPayload!));
+    }
+
+    /// <summary>Checks that potential alternatives cannot be assigned independently.</summary>
+    /// <param name="type">The candidate type.</param>
+    /// <param name="cancellationToken">The analysis cancellation token.</param>
+    /// <returns>Whether all potential state is immutable and uninitialized.</returns>
+    private static bool HasImmutableState(INamedTypeSymbol type, CancellationToken cancellationToken)
+    {
+        foreach (var member in type.GetMembers())
+        {
+            var memberType = PayloadType(member);
+            if (memberType is not null && (IsPayload(memberType) || memberType.TypeKind == TypeKind.Enum)
+                && !IsImmutableMember(member, cancellationToken))
+            {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    /// <summary>Checks a member for independent writes and initial values.</summary>
+    /// <param name="member">The potential state member.</param>
+    /// <param name="cancellationToken">The analysis cancellation token.</param>
+    /// <returns>Whether the member is immutable and uninitialized.</returns>
+    private static bool IsImmutableMember(ISymbol member, CancellationToken cancellationToken)
+    {
+        if (member is IFieldSymbol { IsReadOnly: false } or IPropertySymbol { SetMethod: not null })
+        {
+            return false;
+        }
+
+        foreach (var reference in member.DeclaringSyntaxReferences)
+        {
+            if (reference.GetSyntax(cancellationToken) is VariableDeclaratorSyntax { Initializer: not null }
+                or PropertyDeclarationSyntax { Initializer: not null })
+            {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    /// <summary>Gets the alternative established by one simple constructor.</summary>
+    /// <param name="constructor">The constructor symbol.</param>
+    /// <param name="model">The declaration's semantic model.</param>
+    /// <param name="cancellationToken">The analysis cancellation token.</param>
+    /// <param name="tag">The assigned enum constant.</param>
+    /// <param name="payload">The assigned payload.</param>
+    /// <returns>Whether the constructor establishes one alternative.</returns>
+    private static bool TryGetConstructorAlternative(
+        IMethodSymbol constructor,
+        SemanticModel model,
+        CancellationToken cancellationToken,
+        out IFieldSymbol? tag,
+        out ISymbol? payload)
+    {
+        tag = null;
+        payload = null;
+        return !constructor.IsImplicitlyDeclared
+            && constructor.DeclaringSyntaxReferences.Length == 1
+            && constructor.DeclaringSyntaxReferences[0].SyntaxTree == model.SyntaxTree
+            && constructor.DeclaringSyntaxReferences[0].GetSyntax(cancellationToken) is ConstructorDeclarationSyntax
+                { Initializer: null, Body: { Statements.Count: MinimumPayloads } } declaration
+            && TryGetAlternative(declaration, constructor, model, cancellationToken, out tag, out payload);
+    }
+
+    /// <summary>Gets the tag and payload assigned directly by a simple constructor.</summary>
+    /// <param name="declaration">The constructor declaration.</param>
+    /// <param name="constructor">The constructor symbol.</param>
+    /// <param name="model">The semantic model.</param>
+    /// <param name="cancellationToken">The analysis cancellation token.</param>
+    /// <param name="tag">The enum constant identifying the alternative.</param>
+    /// <param name="payload">The assigned payload member.</param>
+    /// <returns>Whether both assignments establish an alternative.</returns>
+    private static bool TryGetAlternative(
+        ConstructorDeclarationSyntax declaration,
+        IMethodSymbol constructor,
+        SemanticModel model,
+        CancellationToken cancellationToken,
+        out IFieldSymbol? tag,
+        out ISymbol? payload)
+    {
+        tag = null;
+        payload = null;
+        if (!TryGetAssignment(declaration.Body!.Statements[0], model, cancellationToken, out var firstTarget, out var firstValue)
+            || !TryGetAssignment(declaration.Body.Statements[1], model, cancellationToken, out var secondTarget, out var secondValue))
+        {
+            return false;
+        }
+
+        if (PayloadType(firstTarget!)?.TypeKind != TypeKind.Enum)
+        {
+            (firstTarget, secondTarget) = (secondTarget, firstTarget);
+            (firstValue, secondValue) = (secondValue, firstValue);
+        }
+
+        if (!IsTagAssignment(firstTarget!, firstValue!, constructor.ContainingType)
+            || !IsPayloadAssignment(secondTarget!, secondValue!, constructor, cancellationToken))
+        {
+            return false;
+        }
+
+        tag = (IFieldSymbol)firstValue!;
+        payload = secondTarget;
+        return true;
+    }
+
+    /// <summary>Checks that a member receives a constant from its discriminator enum.</summary>
+    /// <param name="target">The assigned member.</param>
+    /// <param name="value">The assigned value symbol.</param>
+    /// <param name="type">The containing type.</param>
+    /// <returns>Whether this assignment establishes the tag.</returns>
+    private static bool IsTagAssignment(ISymbol target, ISymbol value, INamedTypeSymbol type) =>
+        PayloadType(target) is { TypeKind: TypeKind.Enum } tagType
+        && IsDiscriminatorName(target.Name)
+        && value is IFieldSymbol { HasConstantValue: true } enumValue
+        && SymbolEqualityComparer.Default.Equals(enumValue.ContainingType, tagType)
+        && SymbolEqualityComparer.Default.Equals(target.ContainingType, type);
+
+    /// <summary>Checks that an optional payload receives a constructor parameter.</summary>
+    /// <param name="target">The assigned member.</param>
+    /// <param name="value">The assigned value symbol.</param>
+    /// <param name="constructor">The constructor.</param>
+    /// <param name="cancellationToken">The analysis cancellation token.</param>
+    /// <returns>Whether this assignment establishes the payload.</returns>
+    private static bool IsPayloadAssignment(ISymbol target, ISymbol value, IMethodSymbol constructor, CancellationToken cancellationToken) =>
+        PayloadType(target) is { } payloadType
+        && IsPayload(payloadType)
+        && IsOptionalState(target, cancellationToken)
+        && value is IParameterSymbol parameter
+        && SymbolEqualityComparer.Default.Equals(parameter.ContainingSymbol, constructor)
+        && SymbolEqualityComparer.Default.Equals(target.ContainingType, constructor.ContainingType);
+
+    /// <summary>Gets a direct assignment to this instance and the symbol supplying its value.</summary>
+    /// <param name="statement">The constructor statement.</param>
+    /// <param name="model">The semantic model.</param>
+    /// <param name="cancellationToken">The analysis cancellation token.</param>
+    /// <param name="target">The assigned member.</param>
+    /// <param name="value">The value symbol.</param>
+    /// <returns>Whether the statement is a direct assignment.</returns>
+    private static bool TryGetAssignment(
+        StatementSyntax statement,
+        SemanticModel model,
+        CancellationToken cancellationToken,
+        out ISymbol? target,
+        out ISymbol? value)
+    {
+        target = null;
+        value = null;
+        if (statement is not ExpressionStatementSyntax { Expression: AssignmentExpressionSyntax assignment }
+            || !assignment.IsKind(SyntaxKind.SimpleAssignmentExpression)
+            || assignment.Left is not IdentifierNameSyntax and not MemberAccessExpressionSyntax { Expression: ThisExpressionSyntax })
+        {
+            return false;
+        }
+
+        target = model.GetSymbolInfo(assignment.Left, cancellationToken).Symbol;
+        value = model.GetSymbolInfo(assignment.Right, cancellationToken).Symbol;
+        return target is not null && value is not null;
     }
 
     /// <summary>Counts the distinct payload types held alongside the discriminator.</summary>

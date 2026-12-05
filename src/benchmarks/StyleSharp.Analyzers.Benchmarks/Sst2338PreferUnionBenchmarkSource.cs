@@ -98,11 +98,23 @@ internal static class Sst2338PreferUnionBenchmarkSource
 
            public sealed class Payload{{index}}
            {
-               public PayloadKind{{index}} Kind { get; set; }
+               public PayloadKind{{index}} Kind { get; }
 
-               public string? Text { get; set; }
+               public string? Text { get; }
 
-               public byte[]? Bytes { get; set; }
+               public byte[]? Bytes { get; }
+
+               public Payload{{index}}(string text)
+               {
+                   Kind = PayloadKind{{index}}.Text;
+                   Text = text;
+               }
+
+               public Payload{{index}}(byte[] bytes)
+               {
+                   Kind = PayloadKind{{index}}.Bytes;
+                   Bytes = bytes;
+               }
            }
            """;
 }

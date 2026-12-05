@@ -19,11 +19,11 @@ public class Sst2338PreferUnionAnalyzerUnitTest
 
                                   """;
 
-    /// <summary>Verifies a tag beside two differently typed payloads is reported.</summary>
+    /// <summary>Verifies a tag beside coexisting nullable DTO payloads is not reported.</summary>
     /// <returns>A task that represents the asynchronous test operation.</returns>
-    [MethodImpl(MethodImplOptions.AggressiveInlining)]
     [Test]
-    public Task TagWithTwoPayloadsReportedAsync() =>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    public Task CoexistingNullableDtoPayloadsAreCleanAsync() =>
         RunAsync(Marker + """
             public enum PayloadKind
             {
@@ -31,7 +31,7 @@ public class Sst2338PreferUnionAnalyzerUnitTest
                 Bytes,
             }
 
-            public sealed class {|SST2338:Payload|}
+            public sealed class Payload
             {
                 public PayloadKind Kind { get; set; }
 
@@ -43,8 +43,8 @@ public class Sst2338PreferUnionAnalyzerUnitTest
 
     /// <summary>Verifies a tag beside a single payload is not reported.</summary>
     /// <returns>A task that represents the asynchronous test operation.</returns>
-    [MethodImpl(MethodImplOptions.AggressiveInlining)]
     [Test]
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public Task SinglePayloadIsCleanAsync() =>
         RunAsync(Marker + """
             public enum PayloadKind
@@ -62,8 +62,8 @@ public class Sst2338PreferUnionAnalyzerUnitTest
 
     /// <summary>Verifies payloads with no discriminator are not reported.</summary>
     /// <returns>A task that represents the asynchronous test operation.</returns>
-    [MethodImpl(MethodImplOptions.AggressiveInlining)]
     [Test]
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public Task NoDiscriminatorIsCleanAsync() =>
         RunAsync(Marker + """
             public sealed class Payload
@@ -76,8 +76,8 @@ public class Sst2338PreferUnionAnalyzerUnitTest
 
     /// <summary>Verifies a type that is already a union is not reported.</summary>
     /// <returns>A task that represents the asynchronous test operation.</returns>
-    [MethodImpl(MethodImplOptions.AggressiveInlining)]
     [Test]
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public Task ExistingUnionIsCleanAsync() =>
         RunAsync(Marker + """
             public enum PayloadKind
@@ -88,18 +88,20 @@ public class Sst2338PreferUnionAnalyzerUnitTest
 
             public sealed class Payload : System.Runtime.CompilerServices.IUnion
             {
-                public PayloadKind Kind { get; set; }
+                public PayloadKind Kind { get; }
 
-                public string? Text { get; set; }
+                public string? Text { get; }
 
-                public byte[]? Bytes { get; set; }
+                public byte[]? Bytes { get; }
+                public Payload(string text) { Kind = PayloadKind.Text; Text = text; }
+                public Payload(byte[] bytes) { Kind = PayloadKind.Bytes; Bytes = bytes; }
             }
             """);
 
     /// <summary>Verifies nothing is reported when the runtime has no union support.</summary>
     /// <returns>A task that represents the asynchronous test operation.</returns>
-    [MethodImpl(MethodImplOptions.AggressiveInlining)]
     [Test]
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public Task NoMarkerIsCleanAsync() =>
         RunAsync("""
             #nullable enable
@@ -111,18 +113,20 @@ public class Sst2338PreferUnionAnalyzerUnitTest
 
             public sealed class Payload
             {
-                public PayloadKind Kind { get; set; }
+                public PayloadKind Kind { get; }
 
-                public string? Text { get; set; }
+                public string? Text { get; }
 
-                public byte[]? Bytes { get; set; }
+                public byte[]? Bytes { get; }
+                public Payload(string text) { Kind = PayloadKind.Text; Text = text; }
+                public Payload(byte[] bytes) { Kind = PayloadKind.Bytes; Bytes = bytes; }
             }
             """);
 
     /// <summary>Verifies a value-typed payload is not pushed toward a union, because the union form boxes it.</summary>
     /// <returns>A task that represents the asynchronous test operation.</returns>
-    [MethodImpl(MethodImplOptions.AggressiveInlining)]
     [Test]
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public Task ValueTypePayloadIsCleanAsync() =>
         RunAsync(Marker + """
             public enum ReadingKind
@@ -133,18 +137,20 @@ public class Sst2338PreferUnionAnalyzerUnitTest
 
             public sealed class Reading
             {
-                public ReadingKind Kind { get; set; }
+                public ReadingKind Kind { get; }
 
-                public int? Count { get; set; }
+                public int? Count { get; }
 
-                public double? Ratio { get; set; }
+                public double? Ratio { get; }
+                    public Reading(int count) { Kind = ReadingKind.Count; Count = count; }
+                    public Reading(double ratio) { Kind = ReadingKind.Ratio; Ratio = ratio; }
             }
             """);
 
     /// <summary>Verifies one value-typed payload is enough to leave a mixed type alone.</summary>
     /// <returns>A task that represents the asynchronous test operation.</returns>
-    [MethodImpl(MethodImplOptions.AggressiveInlining)]
     [Test]
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public Task MixedPayloadWithValueTypeIsCleanAsync() =>
         RunAsync(Marker + """
             public enum PayloadKind
@@ -159,7 +165,7 @@ public class Sst2338PreferUnionAnalyzerUnitTest
 
                 public string? Text { get; set; }
 
-                public int? Count { get; set; }
+                public int? Count { get; }
             }
             """);
 
@@ -179,11 +185,13 @@ public class Sst2338PreferUnionAnalyzerUnitTest
 
                 public sealed class {|SST2338:Reading|}
                 {
-                    public ReadingKind Kind { get; set; }
+                    public ReadingKind Kind { get; }
 
-                    public int? Count { get; set; }
+                    public int? Count { get; }
 
-                    public double? Ratio { get; set; }
+                    public double? Ratio { get; }
+                    public Reading(int count) { Kind = ReadingKind.Count; Count = count; }
+                    public Reading(double ratio) { Kind = ReadingKind.Ratio; Ratio = ratio; }
                 }
                 """,
         };
@@ -243,22 +251,22 @@ public class Sst2338PreferUnionAnalyzerUnitTest
         public enum PayloadKind { Text, Bytes }
         public sealed class {|SST2338:Payload|}
         {
-            public required PayloadKind Kind { get; init; }
-            public required object Metadata { get; init; }
+            public PayloadKind Kind { get; }
             public readonly string? Text;
             public byte[]? Bytes { get; }
-            public Payload(string? text, byte[]? bytes) { Text = text; Bytes = bytes; }
+            public Payload(string text) { Kind = PayloadKind.Text; Text = text; }
+            public Payload(byte[] bytes) { Kind = PayloadKind.Bytes; Bytes = bytes; }
         }
         """);
 
-    /// <summary>Verifies nullable-oblivious source retains its existing alternative detection.</summary>
+    /// <summary>Verifies nullable-oblivious DTOs require evidence of exclusive alternatives.</summary>
     /// <returns>The asynchronous test operation.</returns>
     [Test]
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    public Task ObliviousAlternativesReportedAsync() => RunAsync(Marker + """
+    public Task ObliviousCoexistingPayloadsAreCleanAsync() => RunAsync(Marker + """
         #nullable disable
         public enum PayloadKind { Text, Bytes }
-        public sealed class {|SST2338:Payload|}
+        public sealed class Payload
         {
             public PayloadKind Kind { get; set; }
             public string Text { get; set; }
@@ -266,7 +274,7 @@ public class Sst2338PreferUnionAnalyzerUnitTest
         }
         """);
 
-    /// <summary>Verifies CRDT collection state coexists while input alternatives remain reportable.</summary>
+    /// <summary>Verifies CRDT state and mutable input payloads can coexist.</summary>
     /// <returns>The asynchronous test operation.</returns>
     [Test]
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
@@ -296,7 +304,7 @@ public class Sst2338PreferUnionAnalyzerUnitTest
             public System.Collections.Generic.IReadOnlyList<string> Dots { get; init; } = new string[0];
             public byte[] Bytes { get => _bytes; init => _bytes = value; }
         }
-        public sealed record {|SST2338:Input|}
+        public sealed record Input
         {
             public required InputKind Kind { get; init; }
             public Mutation? Mutation { get; init; }
@@ -327,13 +335,101 @@ public class Sst2338PreferUnionAnalyzerUnitTest
         public enum PayloadKind { Text, Bytes }
         public sealed class Payload
         {
-            public PayloadKind Kind { get; init; }
-            public string? Text { get; init; }
-            public byte[]? Bytes { get; init; }
+            public PayloadKind Kind { get; }
+            public string? Text { get; }
+            public byte[]? Bytes { get; }
+                public Payload(string text) { Kind = PayloadKind.Text; Text = text; }
+                public Payload(byte[] bytes) { Kind = PayloadKind.Bytes; Bytes = bytes; }
         }
         """;
         await RunAsync(Source, LanguageVersion.CSharp12);
     }
+
+    /// <summary>Verifies a WPF-style control can keep content and presentation state together.</summary>
+    /// <returns>The asynchronous test operation.</returns>
+    [Test]
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    public Task WpfCompositeIsCleanAsync() => RunAsync(Marker + """
+        public enum HeaderType { Text, Custom }
+        public sealed class ContentPresenter
+        {
+            public HeaderType HeaderType { get; set; }
+            public object? Content { get; set; }
+            public string? Header { get; set; }
+            public System.Action? Loaded { get; set; }
+            public object? Template { get; set; }
+        }
+        """);
+
+    /// <summary>Verifies navigation state and its services are coexisting data.</summary>
+    /// <returns>The asynchronous test operation.</returns>
+    [Test]
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    public Task NavigationCompositeIsCleanAsync() => RunAsync(Marker + """
+        public enum NavigationType { Forward, Back }
+        public sealed class NavigationState
+        {
+            public NavigationType Type { get; }
+            public object? ViewModel { get; }
+            public System.Uri? Route { get; }
+            public string? Contract { get; }
+            public NavigationState(object? viewModel, System.Uri? route, string? contract)
+            {
+                Type = NavigationType.Forward;
+                ViewModel = viewModel;
+                Route = route;
+                Contract = contract;
+            }
+        }
+        """);
+
+    /// <summary>Verifies assigning both payloads does not establish exclusive alternatives.</summary>
+    /// <returns>The asynchronous test operation.</returns>
+    [Test]
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    public Task CoexistingConstructorPayloadsAreCleanAsync() => RunAsync(Marker + """
+        public enum PayloadKind { Text, Bytes }
+        public sealed class Payload
+        {
+            public PayloadKind Kind { get; }
+            public string? Text { get; }
+            public byte[]? Bytes { get; }
+            public Payload(string text, byte[] bytes) { Kind = PayloadKind.Text; Text = text; Bytes = bytes; }
+            public Payload(byte[] bytes, string text) { Kind = PayloadKind.Bytes; Text = text; Bytes = bytes; }
+        }
+        """);
+
+    /// <summary>Verifies enum aliases cannot establish distinct cases.</summary>
+    /// <returns>The asynchronous test operation.</returns>
+    [Test]
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    public Task AliasedTagsAreCleanAsync() => RunAsync(Marker + """
+        public enum PayloadKind { Text = 0, Bytes = 0 }
+        public sealed class Payload
+        {
+            public PayloadKind Kind { get; }
+            public string? Text { get; }
+            public byte[]? Bytes { get; }
+            public Payload(string text) { Kind = PayloadKind.Text; Text = text; }
+            public Payload(byte[] bytes) { Kind = PayloadKind.Bytes; Bytes = bytes; }
+        }
+        """);
+
+    /// <summary>Verifies assignments to another instance do not establish this instance's alternatives.</summary>
+    /// <returns>The asynchronous test operation.</returns>
+    [Test]
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    public Task OtherReceiverIsCleanAsync() => RunAsync(Marker + """
+        public enum PayloadKind { Text, Bytes }
+        public sealed class Payload
+        {
+            public PayloadKind Kind { get; private set; }
+            public string? Text { get; }
+            public byte[]? Bytes { get; }
+            public Payload(Payload other, string text) { other.Kind = PayloadKind.Text; Text = text; }
+            public Payload(Payload other, byte[] bytes) { other.Kind = PayloadKind.Bytes; Bytes = bytes; }
+        }
+        """);
 
     /// <summary>Runs the analyzer verifier at the requested language version.</summary>
     /// <param name="source">The source code, including diagnostic markup, to analyze.</param>

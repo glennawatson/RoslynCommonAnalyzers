@@ -43,11 +43,11 @@ public class Psh1307VolatileInterlockedFieldCodeFixProviderTests
         await provider.RegisterCodeFixesAsync(new(document, diagnostic, (action, _) => actions.Add(action), CancellationToken.None));
         await Assert.That(actions).IsEmpty();
         var editor = await DocumentEditor.CreateAsync(document);
-        BatchEditRegistration.Register<Psh1307VolatileInterlockedFieldCodeFixProvider>(editor, diagnostic);
+        BatchEditRegistration.Register<Psh1307VolatileInterlockedFieldCodeFixProvider>(editor, diagnostic, CancellationToken.None);
         await Assert.That(editor.GetChangedRoot().ToFullString()).IsEqualTo(source);
         var stale = Diagnostic.Create(ConcurrencyRules.VolatileInterlockedField, root.GetLocation(), FieldName);
         await provider.RegisterCodeFixesAsync(new(document, stale, (action, _) => actions.Add(action), CancellationToken.None));
-        BatchEditRegistration.Register<Psh1307VolatileInterlockedFieldCodeFixProvider>(editor, stale);
+        BatchEditRegistration.Register<Psh1307VolatileInterlockedFieldCodeFixProvider>(editor, stale, CancellationToken.None);
         await Assert.That(actions).IsEmpty();
         await Assert.That(editor.GetChangedRoot().ToFullString()).IsEqualTo(source);
     }
@@ -79,7 +79,7 @@ public class Psh1307VolatileInterlockedFieldCodeFixProviderTests
         await provider.RegisterCodeFixesAsync(new(document, diagnostic, (action, _) => actions.Add(action), CancellationToken.None));
         await Assert.That(actions.Count).IsEqualTo(1);
         var editor = await DocumentEditor.CreateAsync(document);
-        BatchEditRegistration.Register<Psh1307VolatileInterlockedFieldCodeFixProvider>(editor, diagnostic);
+        BatchEditRegistration.Register<Psh1307VolatileInterlockedFieldCodeFixProvider>(editor, diagnostic, CancellationToken.None);
         var changedExpression = editor.GetChangedRoot().DescendantNodes().OfType<ArrowExpressionClauseSyntax>().Single().Expression;
         await Assert.That(changedExpression.NormalizeWhitespace().ToFullString()).IsEqualTo(replacement);
         var operations = await actions[0].GetOperationsAsync(CancellationToken.None);

@@ -127,17 +127,11 @@ public sealed class Sst2332PrivateSetterOnlyWrittenDuringConstructionAnalyzer : 
     /// <returns><see langword="true"/> to continue scanning, or <see langword="false"/> once disqualified.</returns>
     private static bool VisitWriteCandidate(IdentifierNameSyntax identifier, ref WriteSearchState state)
     {
-        if (identifier.Identifier.ValueText != state.Property.Name || !FieldReferenceAnalysis.IsWrite(identifier))
-        {
-            return true;
-        }
-
-        if (!SymbolEqualityComparer.Default.Equals(state.Model.GetSymbolInfo(identifier, state.CancellationToken).Symbol, state.Property))
-        {
-            return true;
-        }
-
-        if (IsConstructionTimeWrite(identifier, state.Type))
+        // A construction-time write keeps the property clean whatever it binds to, so only a later write is bound.
+        if (identifier.Identifier.ValueText != state.Property.Name
+            || !FieldReferenceAnalysis.IsWrite(identifier)
+            || IsConstructionTimeWrite(identifier, state.Type)
+            || !SymbolEqualityComparer.Default.Equals(state.Model.GetSymbolInfo(identifier, state.CancellationToken).Symbol, state.Property))
         {
             return true;
         }
@@ -153,11 +147,14 @@ public sealed class Sst2332PrivateSetterOnlyWrittenDuringConstructionAnalyzer : 
     /// <remarks>
     /// An object-initializer target is never construction-time for this purpose: a get-only property cannot be
     /// set through an initializer, so such a write must keep the setter. A write reached through a lambda or a
-    /// local function may run after the constructor returns, so it does not count either.
+    /// local function may run after the constructor returns, so it does not count either. Neither does a write
+    /// through another instance, such as <c>other.Value = 3</c>.
     /// </remarks>
     private static bool IsConstructionTimeWrite(IdentifierNameSyntax identifier, TypeDeclarationSyntax type)
     {
+        // A get-only property can be assigned only on 'this', so a write through another instance keeps the setter.
         if (IsObjectInitializerTarget(identifier)
+            || (identifier.Parent is MemberAccessExpressionSyntax { Expression: not ThisExpressionSyntax } access && access.Name == identifier)
             || identifier.FirstAncestorOrSelf<AnonymousFunctionExpressionSyntax>() is not null
             || identifier.FirstAncestorOrSelf<LocalFunctionStatementSyntax>() is not null)
         {

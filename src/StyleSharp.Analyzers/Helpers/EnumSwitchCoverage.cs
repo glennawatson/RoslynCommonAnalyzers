@@ -66,34 +66,41 @@ internal static class EnumSwitchCoverage
         CancellationToken cancellationToken) =>
         AnyLabelNames(field, switchStatement, model, includeGuarded: true, cancellationToken);
 
-    /// <summary>Writes an enum value the way the switch's own file binds it.</summary>
-    /// <param name="field">The enum value field.</param>
+    /// <summary>Writes an enum type the way the switch's own file binds its values.</summary>
+    /// <param name="field">One value of the enum.</param>
     /// <param name="model">The semantic model.</param>
-    /// <param name="position">The position the name is written at.</param>
-    /// <returns>The shortest expression that binds to the field there.</returns>
+    /// <param name="position">The position the values are written at.</param>
+    /// <returns>The shortest type name through which the enum's values bind there.</returns>
     /// <remarks>
     /// One file compiled into several projects can sit in a different namespace in each, so a name rooted
     /// at the namespace of the compilation the fix ran in does not bind in the others. The shortest name
-    /// is the one the file already writes for its own labels, and it is checked against the field before
-    /// it is handed on; a name that does not bind back falls to the fully qualified form.
+    /// is the one the file already writes for its own labels. Roslyn qualifies it with <c>global::</c> where
+    /// a member, local, parameter or nested type of the same name would otherwise capture it.
     /// </remarks>
-    internal static string NameFor(IFieldSymbol field, SemanticModel model, int position)
-    {
-        var minimal = $"{field.ContainingType.ToMinimalDisplayString(model, position)}.{field.Name}";
-        return BindsTo(field, minimal, model, position)
-            ? minimal
-            : $"{field.ContainingType.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat)}.{field.Name}";
-    }
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    internal static string TypePrefixFor(IFieldSymbol field, SemanticModel model, int position) =>
+        field.ContainingType.ToMinimalDisplayString(model, position);
 
-    /// <summary>Returns whether an expression written at a position binds to one enum value field.</summary>
+    /// <summary>Returns whether a pattern names a value on every path through it.</summary>
     /// <param name="field">The enum value field.</param>
-    /// <param name="text">The expression to bind.</param>
+    /// <param name="pattern">The pattern to inspect.</param>
     /// <param name="model">The semantic model.</param>
-    /// <param name="position">The position the expression is written at.</param>
-    /// <returns><see langword="true"/> when the expression resolves to the field.</returns>
-    private static bool BindsTo(IFieldSymbol field, string text, SemanticModel model, int position) =>
-        model.GetSpeculativeSymbolInfo(position, SyntaxFactory.ParseExpression(text), SpeculativeBindingOption.BindAsExpression).Symbol is IFieldSymbol bound
-            && SymbolEqualityComparer.Default.Equals(bound, field);
+    /// <param name="cancellationToken">A token that cancels analysis.</param>
+    /// <returns><see langword="true"/> when matching the pattern can only mean the field.</returns>
+    /// <remarks>
+    /// Only <c>or</c> is walked. An <c>and</c> narrows what matches and a <c>not</c> inverts it, so naming
+    /// the value inside either of those says nothing about the value being handled.
+    /// </remarks>
+    internal static bool PatternNames(IFieldSymbol field, PatternSyntax pattern, SemanticModel model, CancellationToken cancellationToken) =>
+        pattern switch
+        {
+            ConstantPatternSyntax constant => Names(field, constant.Expression, model, cancellationToken),
+            ParenthesizedPatternSyntax parenthesized => PatternNames(field, parenthesized.Pattern, model, cancellationToken),
+            BinaryPatternSyntax { RawKind: (int)SyntaxKind.OrPattern } alternatives
+                => PatternNames(field, alternatives.Left, model, cancellationToken)
+                    || PatternNames(field, alternatives.Right, model, cancellationToken),
+            _ => false,
+        };
 
     /// <summary>Returns whether some label of a switch statement names an enum value.</summary>
     /// <param name="field">The enum value field.</param>
@@ -141,34 +148,27 @@ internal static class EnumSwitchCoverage
             _ => false,
         };
 
-    /// <summary>Returns whether a pattern names a value on every path through it.</summary>
-    /// <param name="field">The enum value field.</param>
-    /// <param name="pattern">The pattern to inspect.</param>
-    /// <param name="model">The semantic model.</param>
-    /// <param name="cancellationToken">A token that cancels analysis.</param>
-    /// <returns><see langword="true"/> when matching the pattern can only mean the field.</returns>
-    /// <remarks>
-    /// Only <c>or</c> is walked. An <c>and</c> narrows what matches and a <c>not</c> inverts it, so naming
-    /// the value inside either of those says nothing about the value being handled.
-    /// </remarks>
-    private static bool PatternNames(IFieldSymbol field, PatternSyntax pattern, SemanticModel model, CancellationToken cancellationToken) =>
-        pattern switch
-        {
-            ConstantPatternSyntax constant => Names(field, constant.Expression, model, cancellationToken),
-            ParenthesizedPatternSyntax parenthesized => PatternNames(field, parenthesized.Pattern, model, cancellationToken),
-            BinaryPatternSyntax { RawKind: (int)SyntaxKind.OrPattern } alternatives
-                => PatternNames(field, alternatives.Left, model, cancellationToken)
-                    || PatternNames(field, alternatives.Right, model, cancellationToken),
-            _ => false,
-        };
-
     /// <summary>Returns whether an expression binds to one enum value field.</summary>
     /// <param name="field">The enum value field.</param>
     /// <param name="expression">The expression naming a value.</param>
     /// <param name="model">The semantic model.</param>
     /// <param name="cancellationToken">A token that cancels analysis.</param>
     /// <returns><see langword="true"/> when the expression names the field.</returns>
-    [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    private static bool Names(IFieldSymbol field, ExpressionSyntax expression, SemanticModel model, CancellationToken cancellationToken) =>
-        SymbolEqualityComparer.Default.Equals(field, model.GetSymbolInfo(expression, cancellationToken).Symbol);
+    private static bool Names(IFieldSymbol field, ExpressionSyntax expression, SemanticModel model, CancellationToken cancellationToken)
+    {
+        // A different spelling cannot bind to the field, so skip the binding for it.
+        var spelled = expression switch
+        {
+            SimpleNameSyntax simple => simple.Identifier.ValueText,
+            MemberAccessExpressionSyntax member => member.Name.Identifier.ValueText,
+            _ => null,
+        };
+
+        // A cast or a literal such as '(Color)0' names no field but still takes the value, so a second label for that
+        // value would be a duplicate (CS0152).
+        return spelled is not null
+            ? spelled == field.Name && SymbolEqualityComparer.Default.Equals(field, model.GetSymbolInfo(expression, cancellationToken).Symbol)
+            : model.GetConstantValue(expression, cancellationToken) is { HasValue: true } constant
+                && Equals(field.ConstantValue, constant.Value);
+    }
 }

@@ -42,7 +42,7 @@ public class Sst2315OwnsDisposableFieldCodeFixProviderTests
         await provider.RegisterCodeFixesAsync(new(document, diagnostic, (action, _) => actions.Add(action), CancellationToken.None));
         await Assert.That(actions).IsEmpty();
         var editor = await DocumentEditor.CreateAsync(document);
-        BatchEditRegistration.Register<Sst2315OwnsDisposableFieldCodeFixProvider>(editor, diagnostic);
+        BatchEditRegistration.Register<Sst2315OwnsDisposableFieldCodeFixProvider>(editor, diagnostic, CancellationToken.None);
         await Assert.That(editor.GetChangedRoot().ToFullString()).IsEqualTo(source);
     }
 
@@ -69,7 +69,7 @@ public class Sst2315OwnsDisposableFieldCodeFixProviderTests
         await Assert.That(method.Body!.Statements.Select(static statement => statement.ToString())).IsEquivalentTo(["first.Dispose();", "second.Dispose();", "third.Dispose();"]);
         await Assert.That(changedRoot.DescendantNodes().OfType<BaseListSyntax>().Single().Types.Count).IsEqualTo(ExpectedBaseTypeCount);
         var editor = await DocumentEditor.CreateAsync(document);
-        BatchEditRegistration.Register<Sst2315OwnsDisposableFieldCodeFixProvider>(editor, diagnostic);
+        BatchEditRegistration.Register<Sst2315OwnsDisposableFieldCodeFixProvider>(editor, diagnostic, CancellationToken.None);
         var batchMethod = editor.GetChangedRoot().DescendantNodes().OfType<MethodDeclarationSyntax>().Single();
         await Assert.That(batchMethod.Body!.Statements.Select(static statement => statement.ToString())).IsEquivalentTo(["first.Dispose();", "second.Dispose();", "third.Dispose();"]);
     }

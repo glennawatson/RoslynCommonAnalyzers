@@ -91,6 +91,20 @@ public sealed class Psh1211RemoveIntermediateToStringAnalyzer : DiagnosticAnalyz
             return false;
         }
 
+        // An explicit cast reports the operand's own type (string) as its converted type, so the
+        // target the author asked for has to be read from the cast itself.
+        SyntaxNode converted = interpolated;
+        while (converted.Parent is ParenthesizedExpressionSyntax parenthesized)
+        {
+            converted = parenthesized;
+        }
+
+        if (converted.Parent is CastExpressionSyntax)
+        {
+            // A cast always has a type, an error type at worst.
+            return context.SemanticModel.GetTypeInfo(converted.Parent, context.CancellationToken).Type!.SpecialType == SpecialType.System_String;
+        }
+
         var typeInfo = context.SemanticModel.GetTypeInfo(interpolated, context.CancellationToken);
         return typeInfo.ConvertedType?.SpecialType == SpecialType.System_String;
     }
@@ -145,13 +159,17 @@ public sealed class Psh1211RemoveIntermediateToStringAnalyzer : DiagnosticAnalyz
         }
 
         var index = ((ArgumentListSyntax)argument.Parent!).Arguments.IndexOf(argument);
-        if (index >= method.Parameters.Length
-            || method.Parameters[index].Type.SpecialType != SpecialType.System_String)
+        var parameters = method.Parameters;
+        if (index >= parameters.Length
+            || parameters[index].Type.SpecialType != SpecialType.System_String)
         {
             return false;
         }
 
-        return FindDirectOverload(context, method, index, receiverType!);
+        return types.DirectOverloads.GetOrAdd(
+            new(method, index, receiverType),
+            static (slot, compilation) => FindDirectOverload(compilation, slot.Method, slot.Index, slot.ValueType!),
+            model.Compilation);
     }
 
     /// <summary>Returns whether a ToString receiver's type is worth passing directly.</summary>
@@ -163,17 +181,18 @@ public sealed class Psh1211RemoveIntermediateToStringAnalyzer : DiagnosticAnalyz
             && receiverType.TypeKind is not (TypeKind.Dynamic or TypeKind.TypeParameter);
 
     /// <summary>Scans the method group for a sibling overload accepting the value's type.</summary>
-    /// <param name="context">The syntax node analysis context.</param>
+    /// <param name="compilation">The analyzed compilation.</param>
     /// <param name="method">The bound string-taking method.</param>
     /// <param name="index">The parameter position of the ToString result.</param>
     /// <param name="receiverType">The ToString receiver's type.</param>
     /// <returns><see langword="true"/> when a direct overload exists.</returns>
-    private static bool FindDirectOverload(in SyntaxNodeAnalysisContext context, IMethodSymbol method, int index, ITypeSymbol receiverType)
+    private static bool FindDirectOverload(Compilation compilation, IMethodSymbol method, int index, ITypeSymbol receiverType)
     {
+        var parameters = method.Parameters;
         foreach (var member in method.ContainingType.GetMembers(method.Name))
         {
-            if (SiblingOverloads.IsSameShapeSibling(member, method, out var sibling)
-                && AcceptsValueAt(context, sibling, method, index, receiverType))
+            if (SiblingOverloads.IsSameShapeSibling(member, method, parameters.Length, out _, out var siblingParameters)
+                && AcceptsValueAt(compilation, siblingParameters, parameters, index, receiverType))
             {
                 return true;
             }
@@ -183,31 +202,31 @@ public sealed class Psh1211RemoveIntermediateToStringAnalyzer : DiagnosticAnalyz
     }
 
     /// <summary>Returns whether a sibling overload matches the method except for a value-typed slot.</summary>
-    /// <param name="context">The syntax node analysis context.</param>
-    /// <param name="sibling">The candidate overload.</param>
-    /// <param name="method">The bound string-taking method.</param>
+    /// <param name="compilation">The analyzed compilation.</param>
+    /// <param name="siblingParameters">The candidate overload's parameters.</param>
+    /// <param name="parameters">The bound string-taking method's parameters.</param>
     /// <param name="index">The parameter position of the ToString result.</param>
     /// <param name="receiverType">The ToString receiver's type.</param>
     /// <returns><see langword="true"/> when the value converts implicitly into the slot and all other parameters match.</returns>
     private static bool AcceptsValueAt(
-        in SyntaxNodeAnalysisContext context,
-        IMethodSymbol sibling,
-        IMethodSymbol method,
+        Compilation compilation,
+        in ImmutableArray<IParameterSymbol> siblingParameters,
+        in ImmutableArray<IParameterSymbol> parameters,
         int index,
         ITypeSymbol receiverType)
     {
-        if (!SiblingOverloads.ParameterTypesMatchExcept(sibling, method, index))
+        if (!SiblingOverloads.ParameterTypesMatchExcept(siblingParameters, parameters, index))
         {
             return false;
         }
 
-        var slotType = sibling.Parameters[index].Type;
+        var slotType = siblingParameters[index].Type;
         if (slotType.SpecialType is SpecialType.System_Object or SpecialType.System_String)
         {
             return false;
         }
 
-        var conversion = context.SemanticModel.Compilation.ClassifyConversion(receiverType, slotType);
+        var conversion = compilation.ClassifyConversion(receiverType, slotType);
         return conversion.IsIdentity || (conversion.IsImplicit && !conversion.IsUserDefined && !conversion.IsBoxing);
     }
 
@@ -226,6 +245,9 @@ public sealed class Psh1211RemoveIntermediateToStringAnalyzer : DiagnosticAnalyz
 
         /// <summary>The cached interpolation handler lookup, including a missing-type result.</summary>
         private INamedTypeSymbol?[]? _handler;
+
+        /// <summary>Gets the per-compilation verdicts of whether a consumer has an overload taking the value directly.</summary>
+        public SiblingSlotCache DirectOverloads { get; } = new();
 
         /// <summary>Resolves the builder type only when a consuming call needs it.</summary>
         /// <returns>The builder type, or null when unavailable.</returns>

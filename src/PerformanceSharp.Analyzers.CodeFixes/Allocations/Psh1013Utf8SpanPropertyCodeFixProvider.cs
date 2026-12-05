@@ -35,11 +35,7 @@ public sealed class Psh1013Utf8SpanPropertyCodeFixProvider : CodeFixProvider
     /// <inheritdoc/>
     public override async Task RegisterCodeFixesAsync(CodeFixContext context)
     {
-        var root = await context.Document.GetSyntaxRootAsync(context.CancellationToken).ConfigureAwait(false);
-        if (root is null)
-        {
-            return;
-        }
+        var root = await context.Document.GetRequiredSyntaxRootAsync(context.CancellationToken).ConfigureAwait(false);
 
         foreach (var diagnostic in context.Diagnostics)
         {
@@ -55,7 +51,7 @@ public sealed class Psh1013Utf8SpanPropertyCodeFixProvider : CodeFixProvider
                     "Use a ReadOnlySpan<byte> property",
                     async cancellationToken =>
                     {
-                        var model = await context.Document.GetSemanticModelAsync(cancellationToken).ConfigureAwait(false);
+                        var model = await context.Document.GetRequiredSemanticModelAsync(cancellationToken).ConfigureAwait(false);
                         return model is not null && TryRewrite(root, model, diagnostic) is { } edit
                             ? context.Document.WithSyntaxRoot(root.ReplaceNode(edit.Original, edit.Replacement))
                             : context.Document;

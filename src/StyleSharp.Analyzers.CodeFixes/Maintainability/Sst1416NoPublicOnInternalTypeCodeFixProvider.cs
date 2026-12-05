@@ -49,8 +49,8 @@ public sealed class Sst1416NoPublicOnInternalTypeCodeFixProvider : CodeFixProvid
     /// <returns>The updated document.</returns>
     internal static async Task<Document> MakeInternalAsync(Document document, MemberDeclarationSyntax member, CancellationToken cancellationToken)
     {
-        var root = await document.GetSyntaxRootAsync(cancellationToken).ConfigureAwait(false);
+        var root = await document.GetRequiredSyntaxRootAsync(cancellationToken).ConfigureAwait(false);
         var generator = SyntaxGenerator.GetGenerator(document);
-        return document.WithSyntaxRoot(root!.ReplaceNode(member, generator.WithAccessibility(member, Accessibility.Internal)));
+        return document.WithSyntaxRoot(root.ReplaceNode(member, generator.WithAccessibility(member, Accessibility.Internal)));
     }
 }

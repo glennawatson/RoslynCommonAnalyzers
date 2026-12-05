@@ -54,7 +54,7 @@ public sealed class Psh1114FreezeStaticLookupsCodeFixProviderTests
         await provider.RegisterCodeFixesAsync(new(document, diagnostic, (action, _) => actions.Add(action), CancellationToken.None));
         await Assert.That(actions).IsEmpty();
         var editor = await DocumentEditor.CreateAsync(document);
-        BatchEditRegistration.Register<Psh1114FreezeStaticLookupsCodeFixProvider>(editor, diagnostic);
+        BatchEditRegistration.Register<Psh1114FreezeStaticLookupsCodeFixProvider>(editor, diagnostic, CancellationToken.None);
         await Assert.That(editor.GetChangedRoot().ToFullString()).IsEqualTo(source);
     }
 
@@ -182,7 +182,7 @@ public sealed class Psh1114FreezeStaticLookupsCodeFixProviderTests
         var expected = SyntaxFactory.ParseMemberDeclaration(replacement)!.NormalizeWhitespace().ToFullString();
         await Assert.That(changedRoot.DescendantNodes().OfType<FieldDeclarationSyntax>().Single().NormalizeWhitespace().ToFullString()).IsEqualTo(expected);
         var editor = await DocumentEditor.CreateAsync(document);
-        BatchEditRegistration.Register<Psh1114FreezeStaticLookupsCodeFixProvider>(editor, diagnostic);
+        BatchEditRegistration.Register<Psh1114FreezeStaticLookupsCodeFixProvider>(editor, diagnostic, CancellationToken.None);
         await Assert.That(editor.GetChangedRoot().DescendantNodes().OfType<FieldDeclarationSyntax>().Single().NormalizeWhitespace().ToFullString()).IsEqualTo(expected);
     }
 }

@@ -48,7 +48,8 @@ public sealed class Psh1214SplitConcatenatedAppendAnalyzer : DiagnosticAnalyzer
             || frameworkType.Get() is not { } builderType
             || !StringBuilderInvocation.BindsToStringOverload(context.SemanticModel, invocation, builderType, context.CancellationToken)
             || !IsBuiltInStringConcatenation(context.SemanticModel, concatenation!, context.CancellationToken)
-            || context.SemanticModel.GetConstantValue(concatenation!, context.CancellationToken).HasValue)
+            || context.SemanticModel.GetConstantValue(concatenation!, context.CancellationToken).HasValue
+            || HasNullLiteralOperand(concatenation!))
         {
             return;
         }
@@ -79,6 +80,43 @@ public sealed class Psh1214SplitConcatenatedAppendAnalyzer : DiagnosticAnalyzer
 
         concatenation = binary;
         return true;
+    }
+
+    /// <summary>Returns whether a <c>null</c> literal is one of the concatenated parts.</summary>
+    /// <param name="concatenation">The top <c>+</c> expression.</param>
+    /// <returns><see langword="true"/> when a part is <c>null</c>, which on its own would make <c>Append(null)</c> ambiguous.</returns>
+    /// <remarks>Only the left spine is walked, the same spine the code fix unrolls into separate calls.</remarks>
+    private static bool HasNullLiteralOperand(BinaryExpressionSyntax concatenation)
+    {
+        var current = concatenation;
+        while (true)
+        {
+            if (IsNullLiteral(current.Right))
+            {
+                return true;
+            }
+
+            if (current.Left is BinaryExpressionSyntax left && left.IsKind(SyntaxKind.AddExpression))
+            {
+                current = left;
+                continue;
+            }
+
+            return IsNullLiteral(current.Left);
+        }
+    }
+
+    /// <summary>Returns whether an expression is a <c>null</c> literal, possibly parenthesized.</summary>
+    /// <param name="expression">The expression to inspect.</param>
+    /// <returns><see langword="true"/> for <c>null</c> and <c>(null)</c>.</returns>
+    private static bool IsNullLiteral(ExpressionSyntax expression)
+    {
+        while (expression is ParenthesizedExpressionSyntax parenthesized)
+        {
+            expression = parenthesized.Expression;
+        }
+
+        return expression.IsKind(SyntaxKind.NullLiteralExpression);
     }
 
     /// <summary>Runs the argument semantic check: the <c>+</c> must be the built-in string concatenation operator.</summary>

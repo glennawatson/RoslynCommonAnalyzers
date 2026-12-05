@@ -22,6 +22,9 @@ public class MakeClassStaticCodeFixProviderTests
     [Arguments("", "// Utilities\nstatic ")]
     [Arguments("public ", "// Utilities\npublic static ")]
     [Arguments("partial ", "static // Utilities\npartial ")]
+    [Arguments("sealed ", "// Utilities\nstatic ")]
+    [Arguments("public sealed ", "// Utilities\npublic static ")]
+    [Arguments("sealed partial ", "static // Utilities\npartial ")]
     public async Task StaticModifierRetainsCurrentTriviaPlacementAsync(string modifiers, string expectedPrefix)
     {
         var source = $"// Utilities\n{modifiers}class C {{ public static int Value; }}";
@@ -40,7 +43,7 @@ public class MakeClassStaticCodeFixProviderTests
         var changed = operations.OfType<ApplyChangesOperation>().Single().ChangedSolution.GetDocument(document.Id)!;
         await Assert.That((await changed.GetTextAsync()).ToString()).IsEqualTo(expected);
         var editor = await DocumentEditor.CreateAsync(document);
-        BatchEditRegistration.Register<MakeClassStaticCodeFixProvider>(editor, diagnostic);
+        BatchEditRegistration.Register<MakeClassStaticCodeFixProvider>(editor, diagnostic, CancellationToken.None);
         await Assert.That(editor.GetChangedRoot().ToFullString()).IsEqualTo(expected);
     }
 
@@ -60,7 +63,7 @@ public class MakeClassStaticCodeFixProviderTests
         await provider.RegisterCodeFixesAsync(new(document, diagnostic, (action, _) => actions.Add(action), CancellationToken.None));
         await Assert.That(actions).IsEmpty();
         var editor = await DocumentEditor.CreateAsync(document);
-        BatchEditRegistration.Register<MakeClassStaticCodeFixProvider>(editor, diagnostic);
+        BatchEditRegistration.Register<MakeClassStaticCodeFixProvider>(editor, diagnostic, CancellationToken.None);
         await Assert.That(editor.GetChangedRoot().ToFullString()).IsEqualTo(Source);
     }
 }

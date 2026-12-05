@@ -92,7 +92,7 @@ public class BatchEditFixAllProviderTests
         var editor = await DocumentEditor.CreateAsync(document);
         var diagnostic = Diagnostic.Create(Rule, editor.OriginalRoot.GetLocation());
         var provider = new BatchEditFixAllProvider(static (DocumentEditor _, Diagnostic _) => throw new InvalidOperationException("Registration failed"));
-        await Assert.That(() => provider.RegisterBatchEdit(editor, diagnostic)).Throws<InvalidOperationException>();
+        await Assert.That(() => provider.RegisterBatchEdit(editor, diagnostic, CancellationToken.None)).Throws<InvalidOperationException>();
     }
 
     /// <summary>Verifies Fix All resolves edit keys before removing duplicate targets.</summary>

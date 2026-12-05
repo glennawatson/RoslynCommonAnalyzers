@@ -49,7 +49,7 @@ public class IsCheckFollowedByCastAnalyzerUnitTest
         await Assert.That(actions).IsEmpty();
         await Assert.That(ReplaceNodeCodeFix.Apply(document, root, diagnostic, DeclarationPatternCodeFixProvider.TryRewrite)).IsSameReferenceAs(document);
         var editor = await DocumentEditor.CreateAsync(document);
-        BatchEditRegistration.Register<DeclarationPatternCodeFixProvider>(editor, diagnostic);
+        BatchEditRegistration.Register<DeclarationPatternCodeFixProvider>(editor, diagnostic, CancellationToken.None);
         await Assert.That(editor.GetChangedRoot().ToFullString()).IsEqualTo(source);
     }
 

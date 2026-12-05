@@ -50,8 +50,8 @@ public class Sst1491RedundantModifierCodeFixProviderTests
         var changed = operations.OfType<ApplyChangesOperation>().Single().ChangedSolution.GetDocument(document.Id)!;
         await Assert.That((await changed.GetTextAsync()).ToString()).IsEqualTo(expected);
         var editor = await DocumentEditor.CreateAsync(document);
-        BatchEditRegistration.Register<Sst1491RedundantModifierCodeFixProvider>(editor, diagnostic);
-        BatchEditRegistration.Register<Sst1491RedundantModifierCodeFixProvider>(editor, diagnostic);
+        BatchEditRegistration.Register<Sst1491RedundantModifierCodeFixProvider>(editor, diagnostic, CancellationToken.None);
+        BatchEditRegistration.Register<Sst1491RedundantModifierCodeFixProvider>(editor, diagnostic, CancellationToken.None);
         await Assert.That(editor.GetChangedRoot().ToFullString()).IsEqualTo(expected);
     }
 
@@ -75,7 +75,7 @@ public class Sst1491RedundantModifierCodeFixProviderTests
         await provider.RegisterCodeFixesAsync(new(document, diagnostic, (action, _) => actions.Add(action), CancellationToken.None));
         await Assert.That(actions).IsEmpty();
         var editor = await DocumentEditor.CreateAsync(document);
-        BatchEditRegistration.Register<Sst1491RedundantModifierCodeFixProvider>(editor, diagnostic);
+        BatchEditRegistration.Register<Sst1491RedundantModifierCodeFixProvider>(editor, diagnostic, CancellationToken.None);
         await Assert.That(editor.GetChangedRoot().ToFullString()).IsEqualTo(source);
     }
 }

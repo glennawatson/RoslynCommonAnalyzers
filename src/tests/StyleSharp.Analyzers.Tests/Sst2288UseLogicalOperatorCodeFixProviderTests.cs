@@ -42,7 +42,7 @@ public class Sst2288UseLogicalOperatorCodeFixProviderTests
         await provider.RegisterCodeFixesAsync(new(document, diagnostic, (action, _) => actions.Add(action), CancellationToken.None));
         await Assert.That(actions).IsEmpty();
         var editor = await DocumentEditor.CreateAsync(document);
-        BatchEditRegistration.Register<Sst2288UseLogicalOperatorCodeFixProvider>(editor, diagnostic);
+        BatchEditRegistration.Register<Sst2288UseLogicalOperatorCodeFixProvider>(editor, diagnostic, CancellationToken.None);
         await Assert.That(editor.GetChangedRoot().ToFullString()).IsEqualTo(source);
     }
 
@@ -82,7 +82,7 @@ public class Sst2288UseLogicalOperatorCodeFixProviderTests
         var compilation = (await changed.Project.GetCompilationAsync())!;
         await Assert.That(compilation.GetDiagnostics().Where(static diagnostic => diagnostic.Severity == DiagnosticSeverity.Error)).IsEmpty();
         var editor = await DocumentEditor.CreateAsync(document);
-        BatchEditRegistration.Register<Sst2288UseLogicalOperatorCodeFixProvider>(editor, diagnostic);
+        BatchEditRegistration.Register<Sst2288UseLogicalOperatorCodeFixProvider>(editor, diagnostic, CancellationToken.None);
         await Assert.That(editor.GetChangedRoot().NormalizeWhitespace().ToFullString()).IsEqualTo(expectedRoot);
     }
 
@@ -98,7 +98,7 @@ public class Sst2288UseLogicalOperatorCodeFixProviderTests
         var target = root.DescendantNodes().OfType<ConditionalExpressionSyntax>().Single();
         var diagnostic = Diagnostic.Create(ModernSyntaxRules.UseLogicalOperatorOverConditional, target.GetLocation());
         var editor = await DocumentEditor.CreateAsync(document);
-        BatchEditRegistration.Register<Sst2288UseLogicalOperatorCodeFixProvider>(editor, diagnostic);
+        BatchEditRegistration.Register<Sst2288UseLogicalOperatorCodeFixProvider>(editor, diagnostic, CancellationToken.None);
         await Assert.That(editor.GetChangedRoot().ToFullString()).IsEqualTo("class C { bool M(bool a, bool b) => a /*condition*/\n     && b; }");
     }
 }

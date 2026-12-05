@@ -135,4 +135,52 @@ public class SealAttributeTypesAnalyzerUnitTest
             {
             }
             """);
+
+    /// <summary>Verifies an attribute base that another attribute in the compilation derives from is not reported, while the leaf is.</summary>
+    /// <returns>A task that represents the asynchronous test operation.</returns>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    [Test]
+    public Task DerivedAttributeBaseIsCleanAsync() =>
+        VerifySealAttribute.VerifyCodeFixAsync(
+            """
+            public class Outer
+            {
+                public class BaseAttribute : System.Attribute
+                {
+                }
+
+                public class {|PSH1401:LeafAttribute|} : BaseAttribute
+                {
+                }
+            }
+            """,
+            """
+            public class Outer
+            {
+                public class BaseAttribute : System.Attribute
+                {
+                }
+
+                public sealed class LeafAttribute : BaseAttribute
+                {
+                }
+            }
+            """);
+
+    /// <summary>Verifies an attribute named as a generic constraint is not reported, since a sealed class is not a valid constraint.</summary>
+    /// <returns>A task that represents the asynchronous test operation.</returns>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    [Test]
+    public Task ConstraintTargetAttributeIsCleanAsync() =>
+        VerifySealAttribute.VerifyAnalyzerAsync(
+            """
+            public class MarkerAttribute : System.Attribute
+            {
+            }
+
+            public static class Lookup
+            {
+                public static T Find<T>() where T : MarkerAttribute => null;
+            }
+            """);
 }

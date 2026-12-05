@@ -52,11 +52,7 @@ public sealed class OpeningParenOnDeclarationLineCodeFixProvider : CodeFixProvid
     /// <returns>The updated document.</returns>
     internal static async Task<Document> FixAsync(Document document, TextSpan openingSpan, CancellationToken cancellationToken)
     {
-        var root = await document.GetSyntaxRootAsync(cancellationToken).ConfigureAwait(false);
-        if (root is null)
-        {
-            return document;
-        }
+        var root = await document.GetRequiredSyntaxRootAsync(cancellationToken).ConfigureAwait(false);
 
         var text = await document.GetTextAsync(cancellationToken).ConfigureAwait(false);
         return BuildChange(text, root, openingSpan) is not { } change ? document : document.WithText(text.WithChanges(change));

@@ -103,6 +103,11 @@ public class Sst1904ReadonlyLockFieldCodeFixUnitTest
     [Arguments("object gate = new();", "gate = new(); lock (gate) { }", "gate")]
     [Arguments("object gate = new();", "this.gate = new(); lock (gate) { }", "gate")]
     [Arguments("object gate = new();", "(gate) = new(); lock (gate) { }", "gate")]
+    [Arguments("object gate = new();", "System.Threading.Interlocked.CompareExchange(ref gate, new(), null); lock (gate) { }", "gate")]
+    [Arguments("object gate = new();", "Init(out gate); lock (gate) { }", "gate")]
+    [Arguments("object gate = new();", "Init(out this.gate); lock (gate) { }", "gate")]
+    [Arguments("object gate = new();", "Init(out (gate)); lock (gate) { }", "gate")]
+    [Arguments("object gate = new();", "ref object alias = ref gate; lock (gate) { }", "gate")]
     [Arguments("object Gate => new();", "lock (Gate) { }", "Gate")]
     [Arguments("", "lock (missing) { }", "missing")]
     public async Task InapplicableLockTargetIsUnchangedAsync(string members, string body, string target)
@@ -120,7 +125,7 @@ public class Sst1904ReadonlyLockFieldCodeFixUnitTest
         await provider.RegisterCodeFixesAsync(new(document, diagnostic, (action, _) => actions.Add(action), CancellationToken.None));
         await Assert.That(actions).IsEmpty();
         var editor = await DocumentEditor.CreateAsync(document);
-        BatchEditRegistration.Register<Sst1904ReadonlyLockFieldCodeFixProvider>(editor, diagnostic);
+        BatchEditRegistration.Register<Sst1904ReadonlyLockFieldCodeFixProvider>(editor, diagnostic, CancellationToken.None);
         await Assert.That(editor.GetChangedRoot().ToFullString()).IsEqualTo(root.ToFullString());
     }
 

@@ -18,6 +18,8 @@ internal static class ReadonlyMutableStructFieldBenchmarkSource
            internal struct Mutable
            {
                public int Value;
+
+               public void Increment() => Value++;
            }
 
            internal readonly struct Immutable
@@ -35,8 +37,12 @@ internal static class ReadonlyMutableStructFieldBenchmarkSource
     /// <param name="index">The synthetic field index.</param>
     /// <param name="violating">Whether to emit a reportable shape.</param>
     /// <returns>The generated field source.</returns>
+    /// <remarks>
+    /// A violating field is private and called through a non-readonly member, so the rule scans the type's
+    /// uses before it reports; a never-used private field would be proven copy-free and stay silent.
+    /// </remarks>
     private static string GenerateField(int index, bool violating) =>
         violating
-            ? $"private readonly Mutable _value{index};"
+            ? $"private readonly Mutable _value{index};\n    internal void Touch{index}() => _value{index}.Increment();"
             : $"private readonly Immutable _value{index};";
 }

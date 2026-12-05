@@ -15,8 +15,8 @@ namespace PerformanceSharp.Analyzers;
 /// members compare every instance field and auto-property through
 /// <c>EqualityComparer&lt;T&gt;.Default</c> and hash them with <c>HashCode.Combine</c>, so
 /// the equatable actions are offered only when <c>HashCode</c> exists and the member count
-/// fits one Combine call. Structs with pointer or fixed-buffer state, or with existing
-/// equality-shaped members, register no fixes.
+/// fits one Combine call. Partial structs, structs with pointer or fixed-buffer state, and
+/// structs with existing equality-shaped members register no fixes.
 /// </summary>
 [ExportCodeFixProvider(LanguageNames.CSharp, Name = nameof(Psh1005ValueTypeEqualityCodeFixProvider))]
 [Shared]
@@ -37,18 +37,17 @@ public sealed class Psh1005ValueTypeEqualityCodeFixProvider : CodeFixProvider
     /// <inheritdoc/>
     public override async Task RegisterCodeFixesAsync(CodeFixContext context)
     {
-        var root = await context.Document.GetSyntaxRootAsync(context.CancellationToken).ConfigureAwait(false);
-        var model = await context.Document.GetSemanticModelAsync(context.CancellationToken).ConfigureAwait(false);
-        if (root is null || model is null)
-        {
-            return;
-        }
+        var root = await context.Document.GetRequiredSyntaxRootAsync(context.CancellationToken).ConfigureAwait(false);
+        var model = await context.Document.GetRequiredSemanticModelAsync(context.CancellationToken).ConfigureAwait(false);
 
         foreach (var diagnostic in context.Diagnostics)
         {
             // The members are appended after the last one and before the closing brace, which is where the
             // directive closing a region over the tail sits — so they would land inside it.
+            // A partial struct keeps part of its state in other declarations, which the generated equality
+            // would miss, and the modifiers the rewrites add or reorder cannot be applied to one part alone.
             if (root.FindNode(diagnostic.Location.SourceSpan)?.FirstAncestorOrSelf<StructDeclarationSyntax>() is not { } declaration
+                || declaration.Modifiers.Any(SyntaxKind.PartialKeyword)
                 || DirectiveBoundaries.SeparateMembers(declaration)
                 || HasEqualityShapedMember(declaration)
                 || TryGetDataMembers(declaration) is not { } members)
@@ -76,7 +75,11 @@ public sealed class Psh1005ValueTypeEqualityCodeFixProvider : CodeFixProvider
         Diagnostic diagnostic)
     {
         var immutable = Psh1014ReadonlyStructAnalyzer.HasImmutableInstanceState(declaration);
-        if (declaration.SyntaxTree.Options is CSharpParseOptions { LanguageVersion: >= LanguageVersion.CSharp10 })
+
+        // Record conversion rebuilds the header without the primary constructor's parameter list, which would
+        // leave every use of those parameters in the body unbound.
+        if (declaration.ParameterList is null
+            && declaration.SyntaxTree.Options is CSharpParseOptions { LanguageVersion: >= LanguageVersion.CSharp10 })
         {
             var recordTitle = immutable ? "Convert to a readonly record struct" : "Convert to a record struct";
             context.RegisterCodeFix(

@@ -95,7 +95,9 @@ public sealed class Sst2288UseLogicalOperatorAnalyzer : DiagnosticAnalyzer
 
         // '&&' and '||' take two bool operands. The branch opposite the literal can be 'bool?' or 'null' and
         // still make a legal conditional, and the folded operator would then have nothing to apply.
-        if (context.SemanticModel.GetTypeInfo(other, context.CancellationToken).Type is not { SpecialType: SpecialType.System_Boolean })
+        // A bare 'default' takes its type from the other branch, so it has none once it is an operand.
+        if (ExpressionShapes.WalkDownParentheses(other).IsKind(SyntaxKind.DefaultLiteralExpression)
+            || context.SemanticModel.GetTypeInfo(other, context.CancellationToken).Type is not { SpecialType: SpecialType.System_Boolean })
         {
             return;
         }

@@ -35,7 +35,7 @@ public class Sst2416SignedRemainderTestCodeFixProviderTests
         var diagnostic = Diagnostic.Create(CorrectnessRules.SignedRemainderTest, target.GetLocation());
         using var container = new ContainerConfiguration().WithPart<Sst2416SignedRemainderTestCodeFixProvider>().CreateContainer();
         var editor = await DocumentEditor.CreateAsync(document);
-        BatchEditRegistration.Register<Sst2416SignedRemainderTestCodeFixProvider>(editor, diagnostic);
+        BatchEditRegistration.Register<Sst2416SignedRemainderTestCodeFixProvider>(editor, diagnostic, CancellationToken.None);
         var changed = editor.GetChangedRoot().DescendantNodes().OfType<MethodDeclarationSyntax>().Single(static method => method.Identifier.ValueText == "M").ExpressionBody!.Expression;
         await Assert.That(changed.ToString()).IsEqualTo(expected);
     }
@@ -71,7 +71,7 @@ public class Sst2416SignedRemainderTestCodeFixProviderTests
         await provider.RegisterCodeFixesAsync(new(document, diagnostic, (action, _) => actions.Add(action), CancellationToken.None));
         await Assert.That(actions.Count).IsEqualTo(expected is null ? 0 : 1);
         var editor = await DocumentEditor.CreateAsync(document);
-        BatchEditRegistration.Register<Sst2416SignedRemainderTestCodeFixProvider>(editor, diagnostic);
+        BatchEditRegistration.Register<Sst2416SignedRemainderTestCodeFixProvider>(editor, diagnostic, CancellationToken.None);
         var result = editor.GetChangedRoot().DescendantNodes().OfType<ArrowExpressionClauseSyntax>().Single().Expression;
         await Assert.That(result.ToString()).IsEqualTo(expected ?? expression);
         if (expected is null)

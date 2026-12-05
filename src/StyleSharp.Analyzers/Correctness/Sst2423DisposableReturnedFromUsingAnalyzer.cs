@@ -83,6 +83,7 @@ public sealed class Sst2423DisposableReturnedFromUsingAnalyzer : DiagnosticAnaly
     private static void CheckIdentifier(in SyntaxNodeAnalysisContext context, LazyCompilationValue<DisposableTypes?> types, IdentifierNameSyntax identifier)
     {
         if (context.SemanticModel.GetSymbolInfo(identifier, context.CancellationToken).Symbol is not ILocalSymbol { IsUsing: true } local
+            || ReturnsFromNestedFunction(context.Node, local)
             || types.Get() is not { } resolved
             || !resolved.ImplementsDisposable(local.Type))
         {
@@ -94,4 +95,17 @@ public sealed class Sst2423DisposableReturnedFromUsingAnalyzer : DiagnosticAnaly
             identifier.GetLocation(),
             local.Name));
     }
+
+    /// <summary>Returns whether the return exits a lambda or local function nested inside the local's scope.</summary>
+    /// <param name="returnStatement">The return or yield-return statement.</param>
+    /// <param name="local">The <c>using</c> local being returned.</param>
+    /// <returns><see langword="true"/> when the return leaves a callback, not the <c>using</c> scope.</returns>
+    /// <remarks>
+    /// A callback that captures the local hands it to whoever invoked the callback, while the owning scope is
+    /// still running. Whether that caller keeps it past the scope is not visible here, so it is not reported.
+    /// </remarks>
+    private static bool ReturnsFromNestedFunction(SyntaxNode returnStatement, ILocalSymbol local) =>
+        returnStatement.FirstAncestorOrSelf<SyntaxNode>(static current => current is AnonymousFunctionExpressionSyntax or LocalFunctionStatementSyntax or MemberDeclarationSyntax)
+            is (AnonymousFunctionExpressionSyntax or LocalFunctionStatementSyntax) and var function
+        && !function.Span.Contains(local.Locations[0].SourceSpan);
 }

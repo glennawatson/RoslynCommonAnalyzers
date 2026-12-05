@@ -62,6 +62,26 @@ public class Sst2316DisposeWithoutInterfaceAnalyzerUnitTest
             }
             """);
 
+    /// <summary>
+    /// Verifies a DisposeAsync returning Task is reported but not fixed, since adding IAsyncDisposable alone would not
+    /// compile until the return type is ValueTask.
+    /// </summary>
+    /// <returns>A task that represents the asynchronous test operation.</returns>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    [Test]
+    public Task DisposeAsyncReturningTaskIsReportedWithoutFixAsync()
+    {
+        const string Source = """
+            using System.Threading.Tasks;
+
+            public class C
+            {
+                public Task {|SST2316:DisposeAsync|}() => Task.CompletedTask;
+            }
+            """;
+        return VerifyDisposeInterface.VerifyCodeFixAsync(Source, Source);
+    }
+
     /// <summary>Verifies a ref struct with a pattern Dispose is not reported.</summary>
     /// <returns>A task that represents the asynchronous test operation.</returns>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]

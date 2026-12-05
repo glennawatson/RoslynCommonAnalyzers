@@ -55,6 +55,21 @@ public class Sst2332PrivateSetterOnlyWrittenDuringConstructionAnalyzerUnitTest
             }
             """);
 
+    /// <summary>Verifies a constructor that writes the property on another instance keeps the setter, because only <c>this</c> can be written when get-only.</summary>
+    /// <returns>A task representing the asynchronous operation.</returns>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    [Test]
+    public Task ConstructorWriteThroughAnotherInstanceIsCleanAsync() =>
+        VerifySetter.VerifyAnalyzerAsync(
+            """
+            public class Counter
+            {
+                public int Value { get; private set; }
+
+                public Counter(Counter other) => other.Value = 3;
+            }
+            """);
+
     /// <summary>Verifies a private setter written through <c>this</c> after construction is left alone.</summary>
     /// <returns>A task representing the asynchronous operation.</returns>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]

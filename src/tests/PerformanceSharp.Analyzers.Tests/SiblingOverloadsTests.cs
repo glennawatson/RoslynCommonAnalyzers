@@ -48,8 +48,10 @@ public class SiblingOverloadsTests
         var type = CreateType();
         var method = FindMember<IMethodSymbol>(type, BoundMethodDisplay);
 
-        await Assert.That(SiblingOverloads.IsSameShapeSibling(FindMember<ISymbol>(type, display), method, out var sibling)).IsEqualTo(expected);
+        var isSibling = SiblingOverloads.IsSameShapeSibling(FindMember<ISymbol>(type, display), method, method.Parameters.Length, out var sibling, out var parameters);
+        await Assert.That(isSibling).IsEqualTo(expected);
         await Assert.That(sibling is not null).IsEqualTo(expected);
+        await Assert.That(parameters.IsDefault).IsEqualTo(!expected);
     }
 
     /// <summary>Verifies parameter types must match everywhere except the named position.</summary>
@@ -68,7 +70,7 @@ public class SiblingOverloadsTests
         var type = CreateType();
         var method = FindMember<IMethodSymbol>(type, BoundMethodDisplay);
 
-        await Assert.That(SiblingOverloads.ParameterTypesMatchExcept(FindMember<IMethodSymbol>(type, display), method, index)).IsEqualTo(expected);
+        await Assert.That(SiblingOverloads.ParameterTypesMatchExcept(FindMember<IMethodSymbol>(type, display).Parameters, method.Parameters, index)).IsEqualTo(expected);
     }
 
     /// <summary>Compiles the overload set and returns its type.</summary>

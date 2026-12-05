@@ -47,7 +47,7 @@ public class Utf8SequenceEqualAnalyzerUnitTest
         await provider.RegisterCodeFixesAsync(new(document, diagnostic, (action, _) => actions.Add(action), CancellationToken.None));
         await Assert.That(actions).IsEmpty();
         var editor = await DocumentEditor.CreateAsync(document);
-        BatchEditRegistration.Register<Psh1210Utf8SequenceEqualCodeFixProvider>(editor, diagnostic);
+        BatchEditRegistration.Register<Psh1210Utf8SequenceEqualCodeFixProvider>(editor, diagnostic, CancellationToken.None);
         await Assert.That(editor.GetChangedRoot().ToFullString()).IsEqualTo(root.ToFullString());
     }
 
@@ -104,7 +104,7 @@ public class Utf8SequenceEqualAnalyzerUnitTest
         var compilation = (await changed.Project.GetCompilationAsync())!;
         await Assert.That(compilation.GetDiagnostics().Where(static diagnostic => diagnostic.Severity == DiagnosticSeverity.Error).ToArray()).IsEmpty();
         var editor = await DocumentEditor.CreateAsync(document);
-        BatchEditRegistration.Register<Psh1210Utf8SequenceEqualCodeFixProvider>(editor, diagnostic);
+        BatchEditRegistration.Register<Psh1210Utf8SequenceEqualCodeFixProvider>(editor, diagnostic, CancellationToken.None);
         await Assert.That(SyntaxFactory.AreEquivalent(editor.GetChangedRoot(), changedRoot)).IsTrue();
     }
 

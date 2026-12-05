@@ -424,6 +424,29 @@ public class NonConstantTimeSecretComparisonAnalyzerUnitTest
             }
             """);
 
+    /// <summary>Verifies a secret-named span compared with a UTF-8 literal marker is not reported, as with a string constant.</summary>
+    /// <param name="comparison">The comparison against the literal.</param>
+    /// <returns>A task that represents the asynchronous test operation.</returns>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    [Test]
+    [Arguments("token.SequenceEqual(\"T\"u8)")]
+    [Arguments("token.SequenceEqual((\"T\"u8))")]
+    [Arguments("System.MemoryExtensions.SequenceEqual(\"F\"u8, token)")]
+    public Task Utf8LiteralMarkerIsCleanAsync(string comparison) =>
+        VerifyAsync(
+            $$"""
+            using System;
+
+            public static class FitsCard
+            {
+                public static bool IsTrueCard(ReadOnlySpan<byte> card)
+                {
+                    var token = card.Trim((byte)' ');
+                    return {{comparison}};
+                }
+            }
+            """);
+
     /// <summary>Verifies a comparison is reported but not fixed without a compatible <c>FixedTimeEquals</c> overload.</summary>
     /// <param name="method">The optional method declared on the compatibility type.</param>
     /// <returns>A task that represents the asynchronous test operation.</returns>

@@ -34,8 +34,15 @@ public sealed class Sst1905AsyncVoidAnalyzer : DiagnosticAnalyzer
     /// <summary>The descriptors this analyzer reports, built once rather than on every access.</summary>
     private static readonly ImmutableArray<DiagnosticDescriptor> SupportedDiagnosticsValue = ImmutableArrays.Of(ConcurrencyRules.DoNotUseAsyncVoid);
 
+    /// <summary>The properties marking a member used as a method group, built once.</summary>
+    private static readonly ImmutableDictionary<string, string?> MethodGroupProperties =
+        ImmutableDictionary<string, string?>.Empty.Add(UsedAsMethodGroupKey, null);
+
     /// <inheritdoc/>
     public override ImmutableArray<DiagnosticDescriptor> SupportedDiagnostics => SupportedDiagnosticsValue;
+
+    /// <summary>Gets the property key the code fix reads to stay away from a member used as a method group.</summary>
+    internal static string UsedAsMethodGroupKey => "SST1905.UsedAsMethodGroup";
 
     /// <inheritdoc/>
     public override void Initialize(AnalysisContext context)
@@ -45,10 +52,7 @@ public sealed class Sst1905AsyncVoidAnalyzer : DiagnosticAnalyzer
 
         CompilationStateRegistration.RegisterSyntaxNodeActions(
             context,
-            static compilation => new LazyCompilationValue<INamedTypeSymbol?>(
-                compilation,
-                static target => target.GetTypeByMetadataName("System.EventArgs"),
-                runOnce: true),
+            static compilation => new AsyncVoidState(compilation),
             new(AnalyzeMethod, [SyntaxKind.MethodDeclaration]),
             new(AnalyzeLocalFunction, [SyntaxKind.LocalFunctionStatement]),
             new(AnalyzeLambda, [SyntaxKind.SimpleLambdaExpression, SyntaxKind.ParenthesizedLambdaExpression, SyntaxKind.AnonymousMethodExpression]));
@@ -56,29 +60,34 @@ public sealed class Sst1905AsyncVoidAnalyzer : DiagnosticAnalyzer
 
     /// <summary>Reports an <c>async void</c> method that is not an event handler or an inherited signature.</summary>
     /// <param name="context">The syntax node analysis context.</param>
-    /// <param name="eventArgs">The lazily resolved <c>System.EventArgs</c> type.</param>
-    private static void AnalyzeMethod(in SyntaxNodeAnalysisContext context, LazyCompilationValue<INamedTypeSymbol?> eventArgs)
+    /// <param name="state">The per-compilation state.</param>
+    private static void AnalyzeMethod(in SyntaxNodeAnalysisContext context, AsyncVoidState state)
     {
         var method = (MethodDeclarationSyntax)context.Node;
-        if (!method.Modifiers.Any(SyntaxKind.AsyncKeyword) || !IsVoid(method.ReturnType))
+        if (!AsyncVoidMethodGroupIndex.IsAsyncVoid(method))
         {
             return;
         }
 
         if (context.SemanticModel.GetDeclaredSymbol(method, context.CancellationToken) is not { } symbol
-            || IsEventHandlerShape(symbol, eventArgs)
+            || IsEventHandlerShape(symbol, state.EventArgs)
             || IsInheritedSignature(symbol))
         {
             return;
         }
 
-        Report(context, GetAsyncKeyword(method.Modifiers), "method");
+        // A private method can only be named inside its type's declarations; any other can be named from any tree.
+        var name = method.Identifier.ValueText;
+        var usedAsValue = symbol.DeclaredAccessibility == Accessibility.Private
+            ? state.MethodGroups.IsUsedAsValueWithin(name, symbol.ContainingType.DeclaringSyntaxReferences, context.CancellationToken)
+            : state.MethodGroups.IsUsedAsValue(name, context.CancellationToken);
+        Report(context, GetAsyncKeyword(method.Modifiers), "method", usedAsValue);
     }
 
     /// <summary>Reports an <c>async void</c> local function that is not an event handler.</summary>
     /// <param name="context">The syntax node analysis context.</param>
-    /// <param name="eventArgs">The lazily resolved <c>System.EventArgs</c> type.</param>
-    private static void AnalyzeLocalFunction(in SyntaxNodeAnalysisContext context, LazyCompilationValue<INamedTypeSymbol?> eventArgs)
+    /// <param name="state">The per-compilation state.</param>
+    private static void AnalyzeLocalFunction(in SyntaxNodeAnalysisContext context, AsyncVoidState state)
     {
         var localFunction = (LocalFunctionStatementSyntax)context.Node;
         if (!localFunction.Modifiers.Any(SyntaxKind.AsyncKeyword) || !IsVoid(localFunction.ReturnType))
@@ -87,18 +96,23 @@ public sealed class Sst1905AsyncVoidAnalyzer : DiagnosticAnalyzer
         }
 
         if (context.SemanticModel.GetDeclaredSymbol(localFunction, context.CancellationToken) is IMethodSymbol symbol
-            && IsEventHandlerShape(symbol, eventArgs))
+            && IsEventHandlerShape(symbol, state.EventArgs))
         {
             return;
         }
 
-        Report(context, GetAsyncKeyword(localFunction.Modifiers), "local function");
+        // A local function can only be named inside the body that declares it.
+        Report(
+            context,
+            GetAsyncKeyword(localFunction.Modifiers),
+            "local function",
+            MethodGroupUses.IsUsedAsValue(localFunction.Parent!, localFunction.Identifier.ValueText));
     }
 
     /// <summary>Reports an <c>async void</c> lambda or anonymous method whose converted delegate is not an event handler.</summary>
     /// <param name="context">The syntax node analysis context.</param>
-    /// <param name="eventArgs">The lazily resolved <c>System.EventArgs</c> type.</param>
-    private static void AnalyzeLambda(in SyntaxNodeAnalysisContext context, LazyCompilationValue<INamedTypeSymbol?> eventArgs)
+    /// <param name="state">The per-compilation state.</param>
+    private static void AnalyzeLambda(in SyntaxNodeAnalysisContext context, AsyncVoidState state)
     {
         var function = (AnonymousFunctionExpressionSyntax)context.Node;
         if (function.AsyncKeyword.IsKind(SyntaxKind.None))
@@ -110,12 +124,12 @@ public sealed class Sst1905AsyncVoidAnalyzer : DiagnosticAnalyzer
         // void, a Func<Task>-shaped target returns a Task and is correct.
         if (context.SemanticModel.GetSymbolInfo(function, context.CancellationToken).Symbol is not IMethodSymbol symbol
             || !symbol.ReturnsVoid
-            || IsEventHandlerShape(symbol, eventArgs))
+            || IsEventHandlerShape(symbol, state.EventArgs))
         {
             return;
         }
 
-        Report(context, function.AsyncKeyword, "lambda");
+        Report(context, function.AsyncKeyword, "lambda", usedAsValue: false);
     }
 
     /// <summary>Returns whether a return type is spelled as <c>void</c>.</summary>
@@ -167,7 +181,26 @@ public sealed class Sst1905AsyncVoidAnalyzer : DiagnosticAnalyzer
     /// <param name="context">The syntax node analysis context.</param>
     /// <param name="asyncKeyword">The <c>async</c> token to point at.</param>
     /// <param name="kind">The member kind, for the message.</param>
+    /// <param name="usedAsValue">Whether the member is used as a method group, so its return type must not change.</param>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    private static void Report(in SyntaxNodeAnalysisContext context, SyntaxToken asyncKeyword, string kind) =>
-        context.ReportDiagnostic(DiagnosticHelper.Create(ConcurrencyRules.DoNotUseAsyncVoid, asyncKeyword.GetLocation(), kind));
+    private static void Report(in SyntaxNodeAnalysisContext context, SyntaxToken asyncKeyword, string kind, bool usedAsValue) =>
+        context.ReportDiagnostic(Diagnostic.Create(
+            ConcurrencyRules.DoNotUseAsyncVoid,
+            asyncKeyword.GetLocation(),
+            usedAsValue ? MethodGroupProperties : null,
+            kind));
+
+    /// <summary>The per-compilation state: the <c>EventArgs</c> lookup and the method group index, each built on first use.</summary>
+    /// <param name="compilation">The compilation being analyzed.</param>
+    private sealed class AsyncVoidState(Compilation compilation)
+    {
+        /// <summary>Gets the lazily resolved <c>System.EventArgs</c> type.</summary>
+        public LazyCompilationValue<INamedTypeSymbol?> EventArgs { get; } = new(
+            compilation,
+            static target => target.GetTypeByMetadataName("System.EventArgs"),
+            runOnce: true);
+
+        /// <summary>Gets where <c>async void</c> method names are used as values.</summary>
+        public AsyncVoidMethodGroupIndex MethodGroups { get; } = new(compilation);
+    }
 }

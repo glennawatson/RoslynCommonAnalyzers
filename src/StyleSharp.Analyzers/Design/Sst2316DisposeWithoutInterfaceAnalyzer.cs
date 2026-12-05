@@ -38,8 +38,19 @@ public sealed class Sst2316DisposeWithoutInterfaceAnalyzer : DiagnosticAnalyzer
     /// <summary>The asynchronous disposal method name.</summary>
     private const string DisposeAsyncName = "DisposeAsync";
 
+    /// <summary>The asynchronous disposal interface name.</summary>
+    private const string AsyncDisposableName = "IAsyncDisposable";
+
     /// <summary>The descriptors this analyzer reports, built once rather than on every access.</summary>
     private static readonly ImmutableArray<DiagnosticDescriptor> SupportedDiagnosticsValue = ImmutableArrays.Of(DesignRules.DisposeWithoutInterface);
+
+    /// <summary>The properties telling the code fix to add <c>IDisposable</c>, built once.</summary>
+    private static readonly ImmutableDictionary<string, string?> SyncFixProperties =
+        ImmutableDictionary<string, string?>.Empty.Add(InterfaceKey, nameof(IDisposable));
+
+    /// <summary>The properties telling the code fix to add <c>IAsyncDisposable</c>, built once.</summary>
+    private static readonly ImmutableDictionary<string, string?> AsyncFixProperties =
+        ImmutableDictionary<string, string?>.Empty.Add(InterfaceKey, AsyncDisposableName);
 
     /// <inheritdoc/>
     public override ImmutableArray<DiagnosticDescriptor> SupportedDiagnostics => SupportedDiagnosticsValue;
@@ -67,7 +78,7 @@ public sealed class Sst2316DisposeWithoutInterfaceAnalyzer : DiagnosticAnalyzer
 
         var disposeMembers = type.GetMembers(DisposeName);
         var disposeAsyncMembers = type.GetMembers(DisposeAsyncName);
-        if ((disposeMembers.IsEmpty && disposeAsyncMembers.IsEmpty) || IsDuckTypedEnumerator(type))
+        if (disposeMembers.IsEmpty && disposeAsyncMembers.IsEmpty)
         {
             return;
         }
@@ -93,21 +104,61 @@ public sealed class Sst2316DisposeWithoutInterfaceAnalyzer : DiagnosticAnalyzer
             return;
         }
 
-        if (dispose is not null && !types.ImplementsSyncDisposable(type))
+        if (dispose is null || types.ImplementsSyncDisposable(type))
         {
-            Report(context, dispose, type, DisposeName, nameof(IDisposable));
+            ReportAsyncOrphan(context, type, disposeAsync, types);
             return;
         }
 
+        // foreach disposes a duck-typed enumerator by pattern, so its Dispose needs no interface.
+        if (IsDuckTypedEnumerator(type))
+        {
+            return;
+        }
+
+        Report(context, dispose, type, DisposeName, nameof(IDisposable), SyncFixProperties);
+    }
+
+    /// <summary>Reports an orphaned <c>DisposeAsync</c> when the type does not implement <c>IAsyncDisposable</c>.</summary>
+    /// <param name="context">The symbol analysis context.</param>
+    /// <param name="type">The type being analyzed.</param>
+    /// <param name="disposeAsync">The public <c>DisposeAsync</c> method, if any.</param>
+    /// <param name="types">The resolved disposal interfaces.</param>
+    private static void ReportAsyncOrphan(in SymbolAnalysisContext context, INamedTypeSymbol type, IMethodSymbol? disposeAsync, in DisposableTypes types)
+    {
         if (types.AsyncDisposable is null
             || disposeAsync is null
-            || types.ImplementsAsyncDisposable(type))
+            || types.ImplementsAsyncDisposable(type)
+            || IsDuckTypedEnumerator(type))
         {
             return;
         }
 
-        Report(context, disposeAsync, type, DisposeAsyncName, "IAsyncDisposable");
+        // A DisposeAsync returning Task is still the orphaned cleanup method, but IAsyncDisposable needs ValueTask,
+        // so adding the interface alone would not compile (CS0738) and no fix is offered.
+        Report(
+            context,
+            disposeAsync,
+            type,
+            DisposeAsyncName,
+            AsyncDisposableName,
+            IsNonGenericValueTask(disposeAsync.ReturnType) ? AsyncFixProperties : ImmutableDictionary<string, string?>.Empty);
     }
+
+    /// <summary>Returns whether a return type is <c>System.Threading.Tasks.ValueTask</c>.</summary>
+    /// <param name="type">The method's return type.</param>
+    /// <returns><see langword="true"/> for the non-generic <c>ValueTask</c>.</returns>
+    private static bool IsNonGenericValueTask(ITypeSymbol type) =>
+        type is INamedTypeSymbol
+        {
+            Name: "ValueTask",
+            Arity: 0,
+            ContainingNamespace:
+            {
+                Name: "Tasks",
+                ContainingNamespace: { Name: "Threading", ContainingNamespace: { Name: "System", ContainingNamespace.IsGlobalNamespace: true } },
+            },
+        };
 
     /// <summary>Finds a public parameterless <c>void Dispose()</c> declared on the type.</summary>
     /// <param name="members">The members named <c>Dispose</c>.</param>
@@ -144,26 +195,42 @@ public sealed class Sst2316DisposeWithoutInterfaceAnalyzer : DiagnosticAnalyzer
     /// <summary>Returns whether the type has the duck-typed enumerator shape <c>foreach</c> disposes by pattern.</summary>
     /// <param name="type">The type to inspect.</param>
     /// <returns><see langword="true"/> when the type has both a public <c>MoveNext()</c> and a public <c>Current</c>.</returns>
-    private static bool IsDuckTypedEnumerator(INamedTypeSymbol type)
+    private static bool IsDuckTypedEnumerator(INamedTypeSymbol type) =>
+        HasPublicMoveNext(type) && HasPublicCurrent(type);
+
+    /// <summary>Returns whether the type declares a public parameterless <c>bool MoveNext()</c>.</summary>
+    /// <param name="type">The type to inspect.</param>
+    /// <returns><see langword="true"/> when such a method exists.</returns>
+    private static bool HasPublicMoveNext(INamedTypeSymbol type)
     {
-        var hasMoveNext = false;
-        var hasCurrent = false;
-        var members = type.GetMembers();
+        var members = type.GetMembers("MoveNext");
         for (var i = 0; i < members.Length; i++)
         {
-            var member = members[i];
-            if (member is IMethodSymbol { Name: "MoveNext", Parameters.Length: 0, DeclaredAccessibility: Accessibility.Public } method
+            if (members[i] is IMethodSymbol { Parameters.Length: 0, DeclaredAccessibility: Accessibility.Public } method
                 && method.ReturnType.SpecialType == SpecialType.System_Boolean)
             {
-                hasMoveNext = true;
-            }
-            else if (member is IPropertySymbol { Name: "Current", DeclaredAccessibility: Accessibility.Public })
-            {
-                hasCurrent = true;
+                return true;
             }
         }
 
-        return hasMoveNext && hasCurrent;
+        return false;
+    }
+
+    /// <summary>Returns whether the type declares a public <c>Current</c> property.</summary>
+    /// <param name="type">The type to inspect.</param>
+    /// <returns><see langword="true"/> when such a property exists.</returns>
+    private static bool HasPublicCurrent(INamedTypeSymbol type)
+    {
+        var members = type.GetMembers("Current");
+        for (var i = 0; i < members.Length; i++)
+        {
+            if (members[i] is IPropertySymbol { DeclaredAccessibility: Accessibility.Public })
+            {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /// <summary>Reports SST2316 at the orphaned disposal method.</summary>
@@ -172,14 +239,20 @@ public sealed class Sst2316DisposeWithoutInterfaceAnalyzer : DiagnosticAnalyzer
     /// <param name="type">The declaring type.</param>
     /// <param name="methodName">The disposal method name.</param>
     /// <param name="interfaceName">The interface the method should sign up to.</param>
-    private static void Report(in SymbolAnalysisContext context, IMethodSymbol method, INamedTypeSymbol type, string methodName, string interfaceName)
+    /// <param name="properties">The interface for the code fix to add, or no properties when adding the interface alone would not compile.</param>
+    private static void Report(
+        in SymbolAnalysisContext context,
+        IMethodSymbol method,
+        INamedTypeSymbol type,
+        string methodName,
+        string interfaceName,
+        ImmutableDictionary<string, string?> properties)
     {
         if (method.Locations is not [var location, ..])
         {
             return;
         }
 
-        var properties = ImmutableDictionary<string, string?>.Empty.Add(InterfaceKey, interfaceName);
         context.ReportDiagnostic(Diagnostic.Create(DesignRules.DisposeWithoutInterface, location, properties, type.Name, methodName, interfaceName));
     }
 }

@@ -33,11 +33,7 @@ internal static class TypeDeclarationValueCodeFix
         Func<SyntaxNode, Diagnostic, TypeDeclarationFix?> resolve,
         Func<TypeDeclarationSyntax, string, TypeDeclarationSyntax> rewrite)
     {
-        var root = await context.Document.GetSyntaxRootAsync(context.CancellationToken).ConfigureAwait(false);
-        if (root is null)
-        {
-            return;
-        }
+        var root = await context.Document.GetRequiredSyntaxRootAsync(context.CancellationToken).ConfigureAwait(false);
 
         foreach (var diagnostic in context.Diagnostics)
         {

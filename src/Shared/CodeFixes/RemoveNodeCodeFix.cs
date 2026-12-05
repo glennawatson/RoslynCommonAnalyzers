@@ -40,11 +40,7 @@ internal static class RemoveNodeCodeFix
     /// <returns>A task that represents the asynchronous operation.</returns>
     internal static async Task RegisterAsync(CodeFixContext context, string title, string equivalenceKey, Func<SyntaxNode, Diagnostic, NodeRemoval?> trySelect)
     {
-        var root = await context.Document.GetSyntaxRootAsync(context.CancellationToken).ConfigureAwait(false);
-        if (root is null)
-        {
-            return;
-        }
+        var root = await context.Document.GetRequiredSyntaxRootAsync(context.CancellationToken).ConfigureAwait(false);
 
         foreach (var diagnostic in context.Diagnostics)
         {
@@ -65,12 +61,8 @@ internal static class RemoveNodeCodeFix
     /// <returns>A task that represents the asynchronous operation.</returns>
     internal static async Task RegisterAsync(CodeFixContext context, string title, string equivalenceKey, Func<SyntaxNode, SemanticModel, Diagnostic, NodeRemoval?> trySelect)
     {
-        var root = await context.Document.GetSyntaxRootAsync(context.CancellationToken).ConfigureAwait(false);
-        var model = await context.Document.GetSemanticModelAsync(context.CancellationToken).ConfigureAwait(false);
-        if (root is null || model is null)
-        {
-            return;
-        }
+        var root = await context.Document.GetRequiredSyntaxRootAsync(context.CancellationToken).ConfigureAwait(false);
+        var model = await context.Document.GetRequiredSemanticModelAsync(context.CancellationToken).ConfigureAwait(false);
 
         foreach (var diagnostic in context.Diagnostics)
         {

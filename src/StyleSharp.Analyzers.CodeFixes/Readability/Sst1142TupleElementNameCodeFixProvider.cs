@@ -21,12 +21,8 @@ public sealed class Sst1142TupleElementNameCodeFixProvider : CodeFixProvider
     /// <inheritdoc/>
     public override async Task RegisterCodeFixesAsync(CodeFixContext context)
     {
-        var root = await context.Document.GetSyntaxRootAsync(context.CancellationToken).ConfigureAwait(false);
-        var semanticModel = await context.Document.GetSemanticModelAsync(context.CancellationToken).ConfigureAwait(false);
-        if (root is null || semanticModel is null)
-        {
-            return;
-        }
+        var root = await context.Document.GetRequiredSyntaxRootAsync(context.CancellationToken).ConfigureAwait(false);
+        var semanticModel = await context.Document.GetRequiredSemanticModelAsync(context.CancellationToken).ConfigureAwait(false);
 
         foreach (var diagnostic in context.Diagnostics)
         {
@@ -55,11 +51,7 @@ public sealed class Sst1142TupleElementNameCodeFixProvider : CodeFixProvider
     /// <returns>A task that represents the asynchronous operation.</returns>
     internal static async Task RegisterEditsAsync(DocumentEditor editor, Diagnostic diagnostic, CancellationToken cancellationToken)
     {
-        var semanticModel = await editor.OriginalDocument.GetSemanticModelAsync(cancellationToken).ConfigureAwait(false);
-        if (semanticModel is null)
-        {
-            return;
-        }
+        var semanticModel = await editor.OriginalDocument.GetRequiredSemanticModelAsync(cancellationToken).ConfigureAwait(false);
 
         if (editor.OriginalRoot
             .FindNode(diagnostic.Location.SourceSpan, getInnermostNodeForTie: true)

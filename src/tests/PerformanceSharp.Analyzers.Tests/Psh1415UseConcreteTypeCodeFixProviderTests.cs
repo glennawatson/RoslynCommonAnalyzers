@@ -41,7 +41,7 @@ public class Psh1415UseConcreteTypeCodeFixProviderTests
         await provider.RegisterCodeFixesAsync(new(document, diagnostic, (action, _) => actions.Add(action), CancellationToken.None));
         await Assert.That(actions.Count).IsEqualTo(expected is null ? 0 : 1);
         var editor = await DocumentEditor.CreateAsync(document);
-        BatchEditRegistration.Register<Psh1415UseConcreteTypeCodeFixProvider>(editor, diagnostic);
+        BatchEditRegistration.Register<Psh1415UseConcreteTypeCodeFixProvider>(editor, diagnostic, CancellationToken.None);
         var changed = ReplaceNodeCodeFix.Apply(document, root, model, diagnostic, Psh1415UseConcreteTypeCodeFixProvider.TryRewrite);
         await Assert.That((await changed.GetTextAsync()).ToString()).IsEqualTo(editor.GetChangedRoot().ToFullString());
         if (expected is null)
@@ -79,7 +79,7 @@ public class Psh1415UseConcreteTypeCodeFixProviderTests
         await provider.RegisterCodeFixesAsync(new(document, diagnostic, (action, _) => actions.Add(action), CancellationToken.None));
         await Assert.That(actions).IsEmpty();
         var editor = await DocumentEditor.CreateAsync(document);
-        BatchEditRegistration.Register<Psh1415UseConcreteTypeCodeFixProvider>(editor, diagnostic);
+        BatchEditRegistration.Register<Psh1415UseConcreteTypeCodeFixProvider>(editor, diagnostic, CancellationToken.None);
         await Assert.That(editor.GetChangedRoot().ToFullString()).IsEqualTo(root.ToFullString());
     }
 }

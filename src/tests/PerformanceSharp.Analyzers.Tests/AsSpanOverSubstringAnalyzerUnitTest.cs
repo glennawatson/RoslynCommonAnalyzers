@@ -111,6 +111,21 @@ public class AsSpanOverSubstringAnalyzerUnitTest
             }
             """);
 
+    /// <summary>Verifies a span overload that returns a different type than the string overload stays clean.</summary>
+    /// <returns>A task that represents the asynchronous test operation.</returns>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    [Test]
+    public Task SpanOverloadWithDifferentReturnTypeIsCleanAsync() =>
+        VerifyAsync(
+            """
+            using System.IO;
+
+            public class C
+            {
+                public string M(string path) => Path.GetFileName(path.Substring(1));
+            }
+            """);
+
     /// <summary>Verifies a Substring outside an argument position stays clean.</summary>
     /// <returns>A task that represents the asynchronous test operation.</returns>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]

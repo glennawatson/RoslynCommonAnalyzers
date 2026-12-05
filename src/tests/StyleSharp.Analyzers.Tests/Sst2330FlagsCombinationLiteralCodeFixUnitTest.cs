@@ -119,7 +119,7 @@ public class Sst2330FlagsCombinationLiteralCodeFixUnitTest
         await provider.RegisterCodeFixesAsync(new(document, diagnostic, (action, _) => actions.Add(action), CancellationToken.None));
         await Assert.That(actions.Count).IsEqualTo(expected is null ? 0 : 1);
         var editor = await DocumentEditor.CreateAsync(document);
-        BatchEditRegistration.Register<Sst2330FlagsCombinationLiteralCodeFixProvider>(editor, diagnostic);
+        BatchEditRegistration.Register<Sst2330FlagsCombinationLiteralCodeFixProvider>(editor, diagnostic, CancellationToken.None);
         var expectedSource = $"enum Access {{ A = 1, B = 2, Both = {expected ?? expression} }}";
         await Assert.That(editor.GetChangedRoot().ToFullString()).IsEqualTo(expectedSource);
         if (actions.Count == 0)

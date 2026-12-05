@@ -11,7 +11,8 @@ namespace StyleSharp.Analyzers;
 /// <remarks>
 /// Only the single-value form has an interop counterpart, so the two-argument converter form
 /// (<c>[DefaultValue(typeof(T), "...")]</c>) is left for the author, and the fix is withheld when the stored
-/// value cannot be the parameter's default. The rewrite keeps the source's suffix choice
+/// value cannot be the parameter's default or the parameter already has a <c>= value</c> default, which the
+/// compiler does not allow alongside <c>[DefaultParameterValue]</c> (CS1745). The rewrite keeps the source's suffix choice
 /// (<c>DefaultParameterValue</c> vs <c>DefaultParameterValueAttribute</c>) and qualifies the name with
 /// <c>global::System.Runtime.InteropServices</c> when that namespace is not already imported. It never adds
 /// <c>[Optional]</c>; the author decides whether the parameter should actually become optional.
@@ -67,7 +68,7 @@ public sealed class Sst2460DefaultValueOnParameterCodeFixProvider : CodeFixProvi
         var argument = argumentList.Arguments[0];
         return argument is { NameEquals: null, NameColon: null }
             && model.Compilation.GetTypeByMetadataName(Sst2460DefaultValueOnParameterAnalyzer.DefaultParameterValueMetadataName)is { }
-            && attribute.FirstAncestorOrSelf<ParameterSyntax>()is { } parameter
+            && attribute.FirstAncestorOrSelf<ParameterSyntax>()is { Default: null } parameter
             && model.GetDeclaredSymbol(parameter)is IParameterSymbol parameterSymbol
             && model.ClassifyConversion(argument.Expression, parameterSymbol.Type).IsImplicit;
     }
@@ -88,7 +89,7 @@ public sealed class Sst2460DefaultValueOnParameterCodeFixProvider : CodeFixProvi
         var argument = argumentList.Arguments[0];
         if (argument is not { NameEquals: null, NameColon: null }
             || model.Compilation.GetTypeByMetadataName(Sst2460DefaultValueOnParameterAnalyzer.DefaultParameterValueMetadataName) is not { } interopAttribute
-            || attribute.FirstAncestorOrSelf<ParameterSyntax>() is not { } parameter
+            || attribute.FirstAncestorOrSelf<ParameterSyntax>() is not { Default: null } parameter
             || model.GetDeclaredSymbol(parameter) is not IParameterSymbol parameterSymbol
             || !model.ClassifyConversion(argument.Expression, parameterSymbol.Type).IsImplicit)
         {

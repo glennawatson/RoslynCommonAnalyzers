@@ -44,7 +44,7 @@ public class ModernSyntaxStyleCodeFixProviderTests
         await Assert.That(actions.Count).IsEqualTo(0);
         await Assert.That(ReplaceNodeCodeFix.Apply(document, root, diagnostic, ModernSyntaxStyleCodeFixProvider.TryRewrite)).IsSameReferenceAs(document);
         var editor = await DocumentEditor.CreateAsync(document);
-        BatchEditRegistration.Register<ModernSyntaxStyleCodeFixProvider>(editor, diagnostic);
+        BatchEditRegistration.Register<ModernSyntaxStyleCodeFixProvider>(editor, diagnostic, CancellationToken.None);
         await Assert.That(editor.GetChangedRoot().ToFullString()).IsEqualTo(root.ToFullString());
     }
 

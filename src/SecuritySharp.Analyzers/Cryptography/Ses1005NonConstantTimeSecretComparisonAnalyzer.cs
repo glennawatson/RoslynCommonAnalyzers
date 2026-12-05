@@ -224,6 +224,13 @@ public sealed class Ses1005NonConstantTimeSecretComparisonAnalyzer : DiagnosticA
     /// <returns><see langword="true"/> when the comparison is the attacker-versus-secret shape.</returns>
     private static bool IsGuardedComparison(in SyntaxNodeAnalysisContext context, ExpressionSyntax left, ExpressionSyntax right)
     {
+        // A UTF-8 literal such as "T"u8 is as fixed as a string constant, but it is a span, so the compiler
+        // reports no constant value for it.
+        if (IsUtf8Literal(left) || IsUtf8Literal(right))
+        {
+            return false;
+        }
+
         if (!IsSecretComparableType(context.SemanticModel.GetTypeInfo(left, context.CancellationToken).Type)
             || !IsSecretComparableType(context.SemanticModel.GetTypeInfo(right, context.CancellationToken).Type))
         {
@@ -234,6 +241,19 @@ public sealed class Ses1005NonConstantTimeSecretComparisonAnalyzer : DiagnosticA
         // not a comparison of two runtime secrets, and has no constant-time equivalent.
         return !context.SemanticModel.GetConstantValue(left, context.CancellationToken).HasValue
             && !context.SemanticModel.GetConstantValue(right, context.CancellationToken).HasValue;
+    }
+
+    /// <summary>Returns whether an operand is a UTF-8 string literal, possibly parenthesized.</summary>
+    /// <param name="expression">The comparison operand.</param>
+    /// <returns><see langword="true"/> for <c>"T"u8</c> and <c>("T"u8)</c>.</returns>
+    private static bool IsUtf8Literal(ExpressionSyntax expression)
+    {
+        while (expression is ParenthesizedExpressionSyntax parenthesized)
+        {
+            expression = parenthesized.Expression;
+        }
+
+        return expression.IsKind(SyntaxKind.Utf8StringLiteralExpression);
     }
 
     /// <summary>Returns whether the receiver or any argument is named like a secret, as a cheap prefilter.</summary>

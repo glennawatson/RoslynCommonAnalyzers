@@ -24,12 +24,8 @@ public sealed class Sst1121BuiltInTypeAliasCodeFixProvider : CodeFixProvider
     /// <inheritdoc/>
     public override async Task RegisterCodeFixesAsync(CodeFixContext context)
     {
-        var root = await context.Document.GetSyntaxRootAsync(context.CancellationToken).ConfigureAwait(false);
-        var model = await context.Document.GetSemanticModelAsync(context.CancellationToken).ConfigureAwait(false);
-        if (root is null || model is null)
-        {
-            return;
-        }
+        var root = await context.Document.GetRequiredSyntaxRootAsync(context.CancellationToken).ConfigureAwait(false);
+        var model = await context.Document.GetRequiredSemanticModelAsync(context.CancellationToken).ConfigureAwait(false);
 
         var node = root.FindNode(context.Span);
         var qualifiedName = node switch
@@ -68,11 +64,7 @@ public sealed class Sst1121BuiltInTypeAliasCodeFixProvider : CodeFixProvider
     /// <returns>A task that represents the asynchronous operation.</returns>
     internal static async Task RegisterEditsAsync(DocumentEditor editor, Diagnostic diagnostic, CancellationToken cancellationToken)
     {
-        var model = await editor.OriginalDocument.GetSemanticModelAsync(cancellationToken).ConfigureAwait(false);
-        if (model is null)
-        {
-            return;
-        }
+        var model = await editor.OriginalDocument.GetRequiredSemanticModelAsync(cancellationToken).ConfigureAwait(false);
 
         var node = editor.OriginalRoot.FindNode(diagnostic.Location.SourceSpan);
         if (model.GetSymbolInfo(node, cancellationToken).Symbol is not INamedTypeSymbol type

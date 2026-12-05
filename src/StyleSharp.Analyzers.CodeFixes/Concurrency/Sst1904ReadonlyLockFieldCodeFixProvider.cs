@@ -89,6 +89,29 @@ public sealed class Sst1904ReadonlyLockFieldCodeFixProvider : CodeFixProvider
         }
 
         var state = new SymbolReferenceSearch(field, model, cancellationToken);
+
+        // A readonly field cannot be passed by ref or out (CS0192), or returned or bound by ref, outside a constructor.
+        var byRef = !DescendantTraversalHelper.VisitDescendants(
+            typeDeclaration,
+            ref state,
+            static (ArgumentSyntax argument, ref SymbolReferenceSearch current) =>
+                !(argument.RefKindKeyword.Kind() is SyntaxKind.RefKeyword or SyntaxKind.OutKeyword
+                    && IsTheField(argument.Expression, ref current)));
+        if (byRef)
+        {
+            return true;
+        }
+
+        byRef = !DescendantTraversalHelper.VisitDescendants(
+            typeDeclaration,
+            ref state,
+            static (RefExpressionSyntax refExpression, ref SymbolReferenceSearch current) =>
+                !IsTheField(refExpression.Expression, ref current));
+        if (byRef)
+        {
+            return true;
+        }
+
         return !DescendantTraversalHelper.VisitDescendants(
             typeDeclaration,
             ref state,
@@ -110,6 +133,28 @@ public sealed class Sst1904ReadonlyLockFieldCodeFixProvider : CodeFixProvider
                 return assignment.FirstAncestorOrSelf<ConstructorDeclarationSyntax>() is not null
                     || !SymbolEqualityComparer.Default.Equals(current.Model.GetSymbolInfo(assignment.Left, current.CancellationToken).Symbol, current.Symbol);
             });
+    }
+
+    /// <summary>Returns whether an expression names the field, ignoring parentheses and a <c>this.</c> style qualifier.</summary>
+    /// <param name="expression">The expression to test.</param>
+    /// <param name="current">The search state holding the field and the semantic model.</param>
+    /// <returns><see langword="true"/> when the expression binds to the field.</returns>
+    private static bool IsTheField(ExpressionSyntax expression, ref SymbolReferenceSearch current)
+    {
+        while (expression is ParenthesizedExpressionSyntax parenthesized)
+        {
+            expression = parenthesized.Expression;
+        }
+
+        var name = expression switch
+        {
+            IdentifierNameSyntax identifier => identifier.Identifier.ValueText,
+            MemberAccessExpressionSyntax access => access.Name.Identifier.ValueText,
+            _ => null,
+        };
+
+        return name == current.Symbol.Name
+            && SymbolEqualityComparer.Default.Equals(current.Model.GetSymbolInfo(expression, current.CancellationToken).Symbol, current.Symbol);
     }
 
     /// <summary>Inserts <c>readonly</c> into a field declaration's modifiers.</summary>

@@ -75,6 +75,29 @@ public class Sst1141UseTupleSyntaxCodeFixProviderTests
         await Assert.That(directRoot.DescendantNodes().OfType<FieldDeclarationSyntax>().Single().Declaration.Type).IsTypeOf<TupleTypeSyntax>();
     }
 
+    /// <summary>Checks a value tuple created with <c>new</c> is not offered a fix, because <c>new (int, string)(...)</c> does not compile.</summary>
+    /// <param name="creation">The creation expression.</param>
+    /// <returns>A task representing the asynchronous test.</returns>
+    [Test]
+    [Arguments("new System.ValueTuple<int, string>(1, \"a\")")]
+    [Arguments("new ValueTuple<int, string>(1, \"a\")")]
+    public async Task CreatedValueTupleOffersNoFixAsync(string creation)
+    {
+        using var workspace = new AdhocWorkspace();
+        var document = workspace.AddProject("CreatedTuple", LanguageNames.CSharp).WithMetadataReferences(RuntimeMetadataReferences.Platform)
+            .AddDocument("Created.cs", $"using System; class C {{ object M() => {creation}; }}");
+        var root = (await document.GetSyntaxRootAsync())!;
+        var generic = root.DescendantNodes().OfType<GenericNameSyntax>().Single();
+        var diagnostic = Diagnostic.Create(ReadabilityRules.UseTupleSyntax, generic.GetLocation());
+        using var container = new ContainerConfiguration().WithPart<Sst1141UseTupleSyntaxCodeFixProvider>().CreateContainer();
+        var provider = container.GetExport<CodeFixProvider>();
+        var actions = new List<CodeAction>();
+
+        await provider.RegisterCodeFixesAsync(new(document, diagnostic, (action, _) => actions.Add(action), CancellationToken.None));
+
+        await Assert.That(actions).IsEmpty();
+    }
+
     /// <summary>Checks duplicate diagnostics select one replacement for the same tuple span.</summary>
     /// <returns>A task representing the asynchronous test.</returns>
     [Test]

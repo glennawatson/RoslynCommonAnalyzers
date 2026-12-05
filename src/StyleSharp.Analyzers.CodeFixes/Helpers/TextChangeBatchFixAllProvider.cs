@@ -35,12 +35,8 @@ internal sealed class TextChangeBatchFixAllProvider : DocumentBasedFixAllProvide
             return document;
         }
 
-        var root = await document.GetSyntaxRootAsync(fixAllContext.CancellationToken).ConfigureAwait(false);
+        var root = await document.GetRequiredSyntaxRootAsync(fixAllContext.CancellationToken).ConfigureAwait(false);
         var text = await document.GetTextAsync(fixAllContext.CancellationToken).ConfigureAwait(false);
-        if (root is null)
-        {
-            return document;
-        }
 
         var changes = new List<TextChange>(diagnostics.Length);
         foreach (var diagnostic in BatchEditFixAllProvider.UniqueDiagnostics(diagnostics))

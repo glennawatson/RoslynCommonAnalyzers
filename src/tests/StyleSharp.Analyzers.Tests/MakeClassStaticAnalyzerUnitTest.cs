@@ -230,4 +230,24 @@ public class MakeClassStaticAnalyzerUnitTest
                 public static int Value;
             }
             """);
+
+    /// <summary>Verifies a class with a protected member is not reported, since a static class cannot contain one (CS1057).</summary>
+    /// <param name="member">A static-compatible member declared with a protected accessibility.</param>
+    /// <returns>A task that represents the asynchronous test operation.</returns>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    [Test]
+    [Arguments("protected static int Value;")]
+    [Arguments("protected internal static void Run() { }")]
+    [Arguments("private protected const int Limit = 1;")]
+    [Arguments("protected sealed class Nested { }")]
+    public Task ProtectedMemberIsCleanAsync(string member) =>
+        VerifyMakeStatic.VerifyAnalyzerAsync(
+            $$"""
+            public class Helpers
+            {
+                public static int Shared;
+
+                {{member}}
+            }
+            """);
 }

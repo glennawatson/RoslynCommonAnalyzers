@@ -61,7 +61,7 @@ public class Sst1467UseForeachOverManualEnumeratorCodeFixProviderTests
         var applied = Sst1467UseForeachOverManualEnumeratorCodeFixProvider.Apply(document, root, diagnostic);
         await Assert.That((await applied.GetSyntaxRootAsync())!.NormalizeWhitespace().ToFullString()).IsEqualTo(expectedRoot);
         var editor = await DocumentEditor.CreateAsync(document);
-        BatchEditRegistration.Register<Sst1467UseForeachOverManualEnumeratorCodeFixProvider>(editor, diagnostic);
+        BatchEditRegistration.Register<Sst1467UseForeachOverManualEnumeratorCodeFixProvider>(editor, diagnostic, CancellationToken.None);
         await Assert.That(editor.GetChangedRoot().NormalizeWhitespace().ToFullString()).IsEqualTo(expectedRoot);
     }
 
@@ -95,7 +95,7 @@ public class Sst1467UseForeachOverManualEnumeratorCodeFixProviderTests
         await Assert.That(actions).IsEmpty();
         await Assert.That(Sst1467UseForeachOverManualEnumeratorCodeFixProvider.Apply(document, root, diagnostic)).IsSameReferenceAs(document);
         var editor = await DocumentEditor.CreateAsync(document);
-        BatchEditRegistration.Register<Sst1467UseForeachOverManualEnumeratorCodeFixProvider>(editor, diagnostic);
+        BatchEditRegistration.Register<Sst1467UseForeachOverManualEnumeratorCodeFixProvider>(editor, diagnostic, CancellationToken.None);
         await Assert.That(editor.GetChangedRoot().ToFullString()).IsEqualTo(source);
     }
 
@@ -124,7 +124,7 @@ public class Sst1467UseForeachOverManualEnumeratorCodeFixProviderTests
         var expectedRoot = SyntaxFactory.ParseCompilationUnit(Expected).NormalizeWhitespace().ToFullString();
         await Assert.That((await changed.GetSyntaxRootAsync())!.NormalizeWhitespace().ToFullString()).IsEqualTo(expectedRoot);
         var editor = await DocumentEditor.CreateAsync(document);
-        BatchEditRegistration.Register<Sst1467UseForeachOverManualEnumeratorCodeFixProvider>(editor, diagnostic);
+        BatchEditRegistration.Register<Sst1467UseForeachOverManualEnumeratorCodeFixProvider>(editor, diagnostic, CancellationToken.None);
         await Assert.That(editor.GetChangedRoot().NormalizeWhitespace().ToFullString()).IsEqualTo(expectedRoot);
         await Assert.That(provider.FixableDiagnosticIds).Contains("SST1467");
         await Assert.That(provider.GetFixAllProvider()).IsTypeOf<BatchEditFixAllProvider>();
@@ -149,7 +149,7 @@ public class Sst1467UseForeachOverManualEnumeratorCodeFixProviderTests
         var diagnostic = Diagnostic.Create(MaintainabilityRules.UseForeachOverManualEnumerator, loop.WhileKeyword.GetLocation());
         editor.ReplaceNode(loop, (current, _) => current.CopyAnnotationsTo(SyntaxFactory.ParseStatement(replacement)));
         using var container = new ContainerConfiguration().WithPart<Sst1467UseForeachOverManualEnumeratorCodeFixProvider>().CreateContainer();
-        BatchEditRegistration.Register<Sst1467UseForeachOverManualEnumeratorCodeFixProvider>(editor, diagnostic);
+        BatchEditRegistration.Register<Sst1467UseForeachOverManualEnumeratorCodeFixProvider>(editor, diagnostic, CancellationToken.None);
         var expected = SyntaxFactory.ParseCompilationUnit($"class C {{ void M() {{ {replacement} }} }}").NormalizeWhitespace().ToFullString();
         await Assert.That(editor.GetChangedRoot().NormalizeWhitespace().ToFullString()).IsEqualTo(expected);
     }

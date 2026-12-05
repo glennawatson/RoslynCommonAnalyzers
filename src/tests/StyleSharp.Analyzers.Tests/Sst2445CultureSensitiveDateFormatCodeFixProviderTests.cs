@@ -87,7 +87,7 @@ public class Sst2445CultureSensitiveDateFormatCodeFixProviderTests
         var format = invocation.ArgumentList.Arguments[0].Expression;
         var providerExpressionNode = invocation.ArgumentList.Arguments[1].Expression;
         var properties = ImmutableDictionary<string, string?>.Empty.Add(ShapeKey, "Invocation")
-            .Add(ProviderSpanKey, FormattableString.Invariant($"{providerExpressionNode.SpanStart}:{providerExpressionNode.Span.Length}"));
+            .Add(ProviderSpanKey, string.Create(CultureInfo.InvariantCulture, $"{providerExpressionNode.SpanStart}:{providerExpressionNode.Span.Length}"));
         var diagnostic = Diagnostic.Create(CorrectnessRules.CultureSensitiveDateFormat, format.GetLocation(), properties);
         using var container = new ContainerConfiguration().WithPart<Sst2445CultureSensitiveDateFormatCodeFixProvider>().CreateContainer();
         var provider = container.GetExport<CodeFixProvider>();
@@ -127,8 +127,8 @@ public class Sst2445CultureSensitiveDateFormatCodeFixProviderTests
             var format = invocation.ArgumentList.Arguments[0].Expression;
             var providerExpression = invocation.ArgumentList.Arguments[1].Expression;
             var span = signedComponents
-                ? FormattableString.Invariant($" {positiveSign}{providerExpression.SpanStart} : {positiveSign}{providerExpression.Span.Length} ")
-                : FormattableString.Invariant($"{providerExpression.SpanStart}:{providerExpression.Span.Length}");
+                ? string.Create(CultureInfo.InvariantCulture, $" {positiveSign}{providerExpression.SpanStart} : {positiveSign}{providerExpression.Span.Length} ")
+                : string.Create(CultureInfo.InvariantCulture, $"{providerExpression.SpanStart}:{providerExpression.Span.Length}");
             var properties = ImmutableDictionary<string, string?>.Empty.Add(ShapeKey, "Invocation").Add(ProviderSpanKey, span);
             var diagnostic = Diagnostic.Create(CorrectnessRules.CultureSensitiveDateFormat, format.GetLocation(), properties);
             using var container = new ContainerConfiguration().WithPart<Sst2445CultureSensitiveDateFormatCodeFixProvider>().CreateContainer();

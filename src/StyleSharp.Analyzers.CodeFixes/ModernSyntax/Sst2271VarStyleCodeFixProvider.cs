@@ -26,11 +26,7 @@ public sealed class Sst2271VarStyleCodeFixProvider : CodeFixProvider
     /// <inheritdoc/>
     public override async Task RegisterCodeFixesAsync(CodeFixContext context)
     {
-        var root = await context.Document.GetSyntaxRootAsync(context.CancellationToken).ConfigureAwait(false);
-        if (root is null)
-        {
-            return;
-        }
+        var root = await context.Document.GetRequiredSyntaxRootAsync(context.CancellationToken).ConfigureAwait(false);
 
         SemanticModel? model = null;
         foreach (var diagnostic in context.Diagnostics)
@@ -43,7 +39,7 @@ public sealed class Sst2271VarStyleCodeFixProvider : CodeFixProvider
             TypeSyntax? explicitType = null;
             if (typeSyntax.IsVar)
             {
-                model ??= await context.Document.GetSemanticModelAsync(context.CancellationToken).ConfigureAwait(false);
+                model ??= await context.Document.GetRequiredSemanticModelAsync(context.CancellationToken).ConfigureAwait(false);
                 if (model is null || TryGetExplicitType(model, typeSyntax) is not { } candidate)
                 {
                     continue;

@@ -70,7 +70,7 @@ public class LinqChainCodeFixProviderTests
         var changedRoot = (await changed.GetSyntaxRootAsync())!;
         await Assert.That(changedRoot.DescendantNodes().OfType<ArrowExpressionClauseSyntax>().Single().Expression.NormalizeWhitespace().ToFullString()).IsEqualTo(expected);
         var editor = await DocumentEditor.CreateAsync(document);
-        BatchEditRegistration.Register<LinqChainCodeFixProvider>(editor, diagnostic);
+        BatchEditRegistration.Register<LinqChainCodeFixProvider>(editor, diagnostic, CancellationToken.None);
         await Assert.That(editor.GetChangedRoot().ToFullString()).IsEqualTo(changedRoot.ToFullString());
         if (actions.Count == 0)
         {

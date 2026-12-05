@@ -36,6 +36,20 @@ internal static class UseForOverWhileBenchmarkSource
                    return total;
                }
 
+               public int BodyLocalStep(int total, int blockSize)
+               {
+                   var blocks = 0;
+                   var first = 0;
+                   while (first < total)
+                   {
+                       var step = System.Math.Min(total - first, blockSize);
+                       blocks++;
+                       first += step;
+                   }
+
+                   return blocks;
+               }
+
                public int JumpingCounter(int count)
                {
                    var total = 0;

@@ -40,7 +40,7 @@ public class PreferTypeofAssemblyCodeFixUnitTest
 
         await provider.RegisterCodeFixesAsync(context);
         var editor = await DocumentEditor.CreateAsync(document, cancellationToken);
-        BatchEditRegistration.Register<Psh1404PreferTypeofAssemblyCodeFixProvider>(editor, diagnostic);
+        BatchEditRegistration.Register<Psh1404PreferTypeofAssemblyCodeFixProvider>(editor, diagnostic, CancellationToken.None);
 
         await Assert.That(actions).IsEmpty();
         await Assert.That(editor.GetChangedRoot().ToFullString()).IsEqualTo(source);

@@ -180,7 +180,9 @@ public sealed class RecordAnalyzer : DiagnosticAnalyzer
     /// </remarks>
     private static void CheckReadonlyStruct(in SyntaxNodeAnalysisContext context, RecordDeclarationSyntax record)
     {
+        // Another part of a partial record struct may hold a settable member that this part cannot see.
         if (ModifierListHelper.Contains(record.Modifiers, SyntaxKind.ReadOnlyKeyword)
+            || ModifierListHelper.Contains(record.Modifiers, SyntaxKind.PartialKeyword)
             || HasWritableInstanceMember(record)
             || IsMutatedPositionalRecord(context, record))
         {

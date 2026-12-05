@@ -160,6 +160,26 @@ public class SplitConcatenatedAppendAnalyzerUnitTest
         await VerifyNet90Async(Source, Source);
     }
 
+    /// <summary>Verifies a concatenation with a literal null part is not reported, since appending a bare null is ambiguous.</summary>
+    /// <param name="expression">The concatenation passed to Append.</param>
+    /// <returns>A task that represents the asynchronous test operation.</returns>
+    [Test]
+    [Arguments("name + null")]
+    [Arguments("null + name")]
+    [Arguments("name + (null)")]
+    [Arguments("name + \"x\" + null")]
+    public async Task NullLiteralPartIsCleanAsync(string expression)
+    {
+        var source = $$"""
+                       public class C
+                       {
+                           public void M(System.Text.StringBuilder builder, string name)
+                               => builder.Append({{expression}});
+                       }
+                       """;
+        await VerifyNet90Async(source, source);
+    }
+
     /// <summary>Verifies a plain single-value append is not reported.</summary>
     /// <returns>A task that represents the asynchronous test operation.</returns>
     [Test]

@@ -11,6 +11,7 @@ using Microsoft.CodeAnalysis.CodeActions;
 using Microsoft.CodeAnalysis.CodeFixes;
 using Microsoft.CodeAnalysis.Editing;
 using Microsoft.CodeAnalysis.Text;
+using RoslynCommon.Analyzers.Tests;
 
 namespace StyleSharp.Analyzers.Tests;
 
@@ -131,6 +132,24 @@ public class LanguageStyleCodeFixProviderTests
         await Assert.That(SyntaxFactory.AreEquivalent(changedRoot, SyntaxFactory.ParseCompilationUnit($"class C {{ object M() {{ {expected} }} }}"))).IsTrue();
     }
 
+    /// <summary>Checks the <c>nameof</c> the SST1199 fix builds binds as <c>nameof</c> without being parsed again.</summary>
+    /// <returns>The assertion task.</returns>
+    [Test]
+    public async Task NameofReplacementBindsWithoutReparsingAsync()
+    {
+        using var workspace = new AdhocWorkspace();
+        var document = workspace.AddProject("LanguageStyle", LanguageNames.CSharp)
+            .WithMetadataReferences(RuntimeMetadataReferences.Platform)
+            .AddDocument("Nameof.cs", "class C { string M() => typeof(C).Name; }");
+        var root = (await document.GetSyntaxRootAsync())!;
+
+        var changed = LanguageStyleCodeFixProvider.Apply(document, root, CreateDiagnostic(root, "SST1199", "typeof(C).Name"));
+
+        var model = (await changed.GetSemanticModelAsync())!;
+        var invocation = (await changed.GetSyntaxRootAsync())!.DescendantNodes().OfType<Microsoft.CodeAnalysis.CSharp.Syntax.InvocationExpressionSyntax>().Single();
+        await Assert.That(model.GetConstantValue(invocation).Value).IsEqualTo("C");
+    }
+
     /// <summary>Verifies initializer fixes preserve intervening directives by refusing to move statements across them.</summary>
     /// <param name="id">The initializer diagnostic.</param>
     /// <param name="following">The absorbed statement.</param>
@@ -161,7 +180,7 @@ public class LanguageStyleCodeFixProviderTests
         var changedRoot = (await changed.GetSyntaxRootAsync())!;
         await Assert.That(changedRoot.ToFullString()).IsEqualTo(source);
         var editor = await DocumentEditor.CreateAsync(document);
-        BatchEditRegistration.Register<LanguageStyleCodeFixProvider>(editor, diagnostic);
+        BatchEditRegistration.Register<LanguageStyleCodeFixProvider>(editor, diagnostic, CancellationToken.None);
         await Assert.That(editor.GetChangedRoot().ToFullString()).IsEqualTo(source);
     }
 
@@ -192,7 +211,7 @@ public class LanguageStyleCodeFixProviderTests
         await provider.RegisterCodeFixesAsync(new(document, diagnostic, (action, _) => actions.Add(action), CancellationToken.None));
         await Assert.That(actions.Count).IsEqualTo(1);
         var editor = await DocumentEditor.CreateAsync(document);
-        BatchEditRegistration.Register<LanguageStyleCodeFixProvider>(editor, diagnostic);
+        BatchEditRegistration.Register<LanguageStyleCodeFixProvider>(editor, diagnostic, CancellationToken.None);
         await Assert.That(editor.GetChangedRoot().ToFullString()).IsEqualTo(expected);
     }
 
@@ -226,7 +245,7 @@ public class LanguageStyleCodeFixProviderTests
         await Assert.That(actions.Count).IsEqualTo(0);
         await Assert.That(LanguageStyleCodeFixProvider.Apply(document, root, diagnostic)).IsSameReferenceAs(document);
         var editor = await DocumentEditor.CreateAsync(document);
-        BatchEditRegistration.Register<LanguageStyleCodeFixProvider>(editor, diagnostic);
+        BatchEditRegistration.Register<LanguageStyleCodeFixProvider>(editor, diagnostic, CancellationToken.None);
         await Assert.That(editor.GetChangedRoot().ToFullString()).IsEqualTo(root.ToFullString());
     }
 }

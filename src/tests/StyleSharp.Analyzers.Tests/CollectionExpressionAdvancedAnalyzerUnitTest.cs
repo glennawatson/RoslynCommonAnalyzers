@@ -201,6 +201,51 @@ public class CollectionExpressionAdvancedAnalyzerUnitTest
         await test.RunAsync(CancellationToken.None);
     }
 
+    /// <summary>Verifies statements before a builder sequence survive the fix.</summary>
+    /// <returns>A task representing the asynchronous operation.</returns>
+    [Test]
+    public async Task BuilderSequenceFixKeepsPrecedingStatementsAsync()
+    {
+        const string Source = """
+                              using System.Collections.Immutable;
+
+                              public sealed class C
+                              {
+                                  public ImmutableArray<int> Values()
+                                  {
+                                      Before();
+                                      {|SST2104:var builder = ImmutableArray.CreateBuilder<int>();|}
+                                      builder.Add(1);
+                                      builder.Add(2);
+                                      return builder.ToImmutable();
+                                  }
+
+                                  private static void Before()
+                                  {
+                                  }
+                              }
+                              """;
+        const string FixedSource = """
+                                   using System.Collections.Immutable;
+
+                                   public sealed class C
+                                   {
+                                       public ImmutableArray<int> Values()
+                                       {
+                                           Before();
+                                           return [1, 2];
+                                       }
+
+                                       private static void Before()
+                                       {
+                                       }
+                                   }
+                                   """;
+        var test = new VerifyBuilderExpression.Test { ReferenceAssemblies = ReferenceAssemblies.Net.Net80, TestCode = Source, FixedCode = FixedSource };
+
+        await test.RunAsync(CancellationToken.None);
+    }
+
     /// <summary>Verifies targetless and non-builder cases stay clean.</summary>
     /// <returns>A task representing the asynchronous operation.</returns>
     [Test]

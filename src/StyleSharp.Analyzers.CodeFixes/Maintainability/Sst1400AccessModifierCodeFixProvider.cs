@@ -2,6 +2,7 @@
 // Glenn Watson and Contributors licenses this file to you under the MIT license.
 // See the LICENSE file in the project root for full license information.
 
+using System.Runtime.CompilerServices;
 using Microsoft.CodeAnalysis.Editing;
 
 namespace StyleSharp.Analyzers;
@@ -25,11 +26,7 @@ public sealed class Sst1400AccessModifierCodeFixProvider : CodeFixProvider
     /// <inheritdoc/>
     public override async Task RegisterCodeFixesAsync(CodeFixContext context)
     {
-        var root = await context.Document.GetSyntaxRootAsync(context.CancellationToken).ConfigureAwait(false);
-        if (root is null)
-        {
-            return;
-        }
+        var root = await context.Document.GetRequiredSyntaxRootAsync(context.CancellationToken).ConfigureAwait(false);
 
         foreach (var diagnostic in context.Diagnostics)
         {
@@ -38,10 +35,19 @@ public sealed class Sst1400AccessModifierCodeFixProvider : CodeFixProvider
                 continue;
             }
 
+            // Another part of a partial type may already declare the accessibility this part leaves implicit.
+            if (AsPartialType(member) is { } partialType)
+            {
+                var model = await context.Document.GetRequiredSemanticModelAsync(context.CancellationToken).ConfigureAwait(false);
+                accessibility = EffectiveAccessibility(partialType, model, context.CancellationToken);
+                modifier = SyntaxFacts.GetText(accessibility);
+            }
+
+            var chosen = accessibility;
             context.RegisterCodeFix(
                 CodeAction.Create(
                     $"Add '{modifier}' modifier",
-                    _ => AddAsync(context.Document, root, member, accessibility),
+                    _ => AddAsync(context.Document, root, member, chosen),
                     equivalenceKey: nameof(Sst1400AccessModifierCodeFixProvider)),
                 diagnostic);
         }
@@ -50,11 +56,17 @@ public sealed class Sst1400AccessModifierCodeFixProvider : CodeFixProvider
     /// <summary>Registers the edits that fix one diagnostic against the editor's original root.</summary>
     /// <param name="editor">The shared document editor.</param>
     /// <param name="diagnostic">The diagnostic to fix.</param>
-    internal static void RegisterBatchEdits(DocumentEditor editor, Diagnostic diagnostic)
+    /// <param name="cancellationToken">A token that cancels the operation.</param>
+    internal static void RegisterBatchEdits(DocumentEditor editor, Diagnostic diagnostic, CancellationToken cancellationToken)
     {
         if (!TryGetTarget(editor.OriginalRoot, diagnostic, out var member, out _, out var accessibility))
         {
             return;
+        }
+
+        if (AsPartialType(member) is { } partialType)
+        {
+            accessibility = EffectiveAccessibility(partialType, editor.SemanticModel, cancellationToken);
         }
 
         editor.ReplaceNode(member, (current, generator) => generator.WithAccessibility(current, accessibility));
@@ -110,4 +122,19 @@ public sealed class Sst1400AccessModifierCodeFixProvider : CodeFixProvider
         accessibility = string.Equals(modifier, "internal", StringComparison.Ordinal) ? Accessibility.Internal : Accessibility.Private;
         return true;
     }
+
+    /// <summary>Returns a member as a type declared in more than one part.</summary>
+    /// <param name="member">The member the diagnostic resolved to.</param>
+    /// <returns>The <c>partial</c> type declaration, or <see langword="null"/> for any other member.</returns>
+    private static TypeDeclarationSyntax? AsPartialType(MemberDeclarationSyntax member) =>
+        member is TypeDeclarationSyntax type && type.Modifiers.Any(SyntaxKind.PartialKeyword) ? type : null;
+
+    /// <summary>Gets the accessibility a partial type has across all its parts.</summary>
+    /// <param name="type">The partial type declaration that omits an access modifier.</param>
+    /// <param name="model">The semantic model of the declaration's tree.</param>
+    /// <param name="cancellationToken">A token that cancels symbol resolution.</param>
+    /// <returns>The accessibility another part declares, or the type's default when no part declares one.</returns>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    private static Accessibility EffectiveAccessibility(TypeDeclarationSyntax type, SemanticModel model, CancellationToken cancellationToken) =>
+        model.GetDeclaredSymbol(type, cancellationToken)!.DeclaredAccessibility;
 }

@@ -6,7 +6,8 @@ namespace StyleSharp.Analyzers;
 
 /// <summary>
 /// Replaces the null argument of an event raise with the value subscribers expect (SST2436): a null sender
-/// becomes <c>this</c>, and a null args becomes <c>EventArgs.Empty</c>.
+/// becomes the object that owns the event (<c>this</c>, or the receiver it was raised through), and a null args
+/// becomes <c>EventArgs.Empty</c>.
 /// </summary>
 /// <remarks>
 /// The args fix is only offered when the delegate's event-args parameter is exactly <see cref="EventArgs"/>:
@@ -53,7 +54,12 @@ public sealed class Sst2436NullEventRaiseCodeFixProvider : CodeFixProvider
         ExpressionSyntax replacement;
         if (index == 0)
         {
-            replacement = SyntaxFactory.ThisExpression();
+            if (SenderFor(argument) is not { } sender)
+            {
+                return null;
+            }
+
+            replacement = sender;
         }
         else if (index == 1 && ArgsParameterIsExactlyEventArgs(argument, model))
         {
@@ -75,8 +81,56 @@ public sealed class Sst2436NullEventRaiseCodeFixProvider : CodeFixProvider
     /// <param name="root">The syntax root.</param>
     /// <param name="diagnostic">The diagnostic to resolve.</param>
     /// <returns>The title.</returns>
-    private static string TitleFor(SyntaxNode root, Diagnostic diagnostic) =>
-        FindArgument(root, diagnostic).Index == 0 ? "Pass 'this' as the sender" : "Pass 'EventArgs.Empty' as the event args";
+    private static string TitleFor(SyntaxNode root, Diagnostic diagnostic)
+    {
+        var (argument, index) = FindArgument(root, diagnostic);
+        return index == 0 && argument is not null && SenderFor(argument) is { } sender
+            ? $"Pass '{sender}' as the sender"
+            : "Pass 'EventArgs.Empty' as the event args";
+    }
+
+    /// <summary>Builds the sender for a raise: the object that owns the raised event.</summary>
+    /// <param name="argument">The reported sender argument.</param>
+    /// <returns>
+    /// <c>this</c> for an event read without a receiver or through <c>this</c>, a copy of a simple receiver such as
+    /// <c>target</c> or <c>owner.Child</c>, or <see langword="null"/> when the receiver has side effects.
+    /// </returns>
+    /// <remarks>
+    /// <c>this</c> is only right when the event belongs to the current instance: an event raised through another
+    /// object belongs to that object, and a static method has no <c>this</c> at all.
+    /// </remarks>
+    private static ExpressionSyntax? SenderFor(ArgumentSyntax argument)
+    {
+        // FindArgument only returns an argument whose parent is an argument list.
+        if (argument.Parent!.Parent is not InvocationExpressionSyntax invocation)
+        {
+            return null;
+        }
+
+        var eventExpression = invocation.Expression switch
+        {
+            MemberAccessExpressionSyntax access => access.Expression,
+            MemberBindingExpressionSyntax when invocation.Parent is ConditionalAccessExpressionSyntax conditional => conditional.Expression,
+            _ => null,
+        };
+
+        return eventExpression switch
+        {
+            IdentifierNameSyntax => SyntaxFactory.ThisExpression(),
+            MemberAccessExpressionSyntax { Expression: var owner } when IsSimpleReceiver(owner) => owner.WithoutTrivia(),
+            _ => null,
+        };
+    }
+
+    /// <summary>Returns whether a receiver can be repeated without changing what the code does.</summary>
+    /// <param name="expression">The receiver.</param>
+    /// <returns><see langword="true"/> for <c>this</c>, a name, or a chain of member accesses on one.</returns>
+    private static bool IsSimpleReceiver(ExpressionSyntax expression) => expression switch
+    {
+        ThisExpressionSyntax or IdentifierNameSyntax => true,
+        MemberAccessExpressionSyntax { RawKind: (int)SyntaxKind.SimpleMemberAccessExpression } access => IsSimpleReceiver(access.Expression),
+        _ => false,
+    };
 
     /// <summary>Resolves the reported null to its argument and position in the call.</summary>
     /// <param name="root">The syntax root.</param>

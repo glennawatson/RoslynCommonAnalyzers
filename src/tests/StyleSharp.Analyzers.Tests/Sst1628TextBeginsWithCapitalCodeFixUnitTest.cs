@@ -43,7 +43,7 @@ public class Sst1628TextBeginsWithCapitalCodeFixUnitTest
         await provider.RegisterCodeFixesAsync(new(document, diagnostic, (action, _) => actions.Add(action), CancellationToken.None));
         await Assert.That(actions).IsEmpty();
         var editor = await DocumentEditor.CreateAsync(document);
-        BatchEditRegistration.Register<Sst1628TextBeginsWithCapitalCodeFixProvider>(editor, diagnostic);
+        BatchEditRegistration.Register<Sst1628TextBeginsWithCapitalCodeFixProvider>(editor, diagnostic, CancellationToken.None);
         await Assert.That(editor.GetChangedRoot().ToFullString()).IsEqualTo(root.ToFullString());
     }
 

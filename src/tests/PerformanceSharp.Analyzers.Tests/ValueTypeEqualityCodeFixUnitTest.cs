@@ -73,6 +73,8 @@ public class ValueTypeEqualityCodeFixUnitTest
     [Arguments("unsafe struct C { public int* Value { get; set; } }")]
     [Arguments("unsafe struct C { public delegate*<void> Value { get; set; } }")]
     [Arguments("struct C {\n#region State\npublic int Value;\n#endregion\n}")]
+    [Arguments("partial struct C { public int X { get; } }\npartial struct C { public int Y { get; } }")]
+    [Arguments("public partial struct C { public int X { get; } }")]
     public async Task UnsupportedDeclarationOffersNoFixAsync(string source)
     {
         using var workspace = new AdhocWorkspace();
@@ -98,6 +100,7 @@ public class ValueTypeEqualityCodeFixUnitTest
     [Arguments(LanguageVersion.CSharp10, "struct C { public int A, B, C1, D, E, F, G, H; }", true, "Record,Equatable")]
     [Arguments(LanguageVersion.CSharp10, "struct C { public int A, B, C1, D, E, F, G, H, I; }", true, "Record")]
     [Arguments(LanguageVersion.CSharp10, "struct C { }", false, "Record")]
+    [Arguments(LanguageVersion.Preview, "struct C(int a) { public int Value => a; }", true, "EquatableReadonly,Equatable")]
     [Arguments(LanguageVersion.CSharp9, "struct C { }", false, "")]
     public async Task AvailableActionsRespectCapabilitiesAsync(LanguageVersion version, string source, bool includeFramework, string expected)
     {

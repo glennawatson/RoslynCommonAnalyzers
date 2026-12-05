@@ -46,7 +46,7 @@ public class Sst1464UnwrapElseAfterJumpCodeFixProviderTests
         await Assert.That(actions).IsEmpty();
         await Assert.That(Sst1464UnwrapElseAfterJumpCodeFixProvider.Apply(document, root, diagnostic)).IsSameReferenceAs(document);
         var editor = await DocumentEditor.CreateAsync(document);
-        BatchEditRegistration.Register<Sst1464UnwrapElseAfterJumpCodeFixProvider>(editor, diagnostic);
+        BatchEditRegistration.Register<Sst1464UnwrapElseAfterJumpCodeFixProvider>(editor, diagnostic, CancellationToken.None);
         await Assert.That(editor.GetChangedRoot().ToFullString()).IsEqualTo(root.ToFullString());
     }
 
@@ -69,7 +69,7 @@ public class Sst1464UnwrapElseAfterJumpCodeFixProviderTests
         var editor = await DocumentEditor.CreateAsync(document);
         var updatedBlock = (BlockSyntax)SyntaxFactory.ParseStatement(replacement);
         editor.ReplaceNode(block, (current, _) => current.CopyAnnotationsTo(updatedBlock));
-        BatchEditRegistration.Register<Sst1464UnwrapElseAfterJumpCodeFixProvider>(editor, diagnostic);
+        BatchEditRegistration.Register<Sst1464UnwrapElseAfterJumpCodeFixProvider>(editor, diagnostic, CancellationToken.None);
         var changedBlock = editor.GetChangedRoot().DescendantNodes().OfType<MethodDeclarationSyntax>().Single().Body!;
         await Assert.That(changedBlock.ToFullString()).IsEqualTo(replacement);
     }
@@ -94,7 +94,7 @@ public class Sst1464UnwrapElseAfterJumpCodeFixProviderTests
         await Assert.That(SyntaxFactory.AreEquivalent((await changed.GetSyntaxRootAsync())!, expectedRoot, ignoreChildNode: static _ => false)).IsTrue();
         using var container = new ContainerConfiguration().WithPart<Sst1464UnwrapElseAfterJumpCodeFixProvider>().CreateContainer();
         var editor = await DocumentEditor.CreateAsync(document);
-        BatchEditRegistration.Register<Sst1464UnwrapElseAfterJumpCodeFixProvider>(editor, diagnostic);
+        BatchEditRegistration.Register<Sst1464UnwrapElseAfterJumpCodeFixProvider>(editor, diagnostic, CancellationToken.None);
         await Assert.That(SyntaxFactory.AreEquivalent(editor.GetChangedRoot(), expectedRoot, ignoreChildNode: static _ => false)).IsTrue();
     }
 }

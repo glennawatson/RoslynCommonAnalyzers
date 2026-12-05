@@ -31,11 +31,7 @@ public sealed class ModernSyntaxValueCodeFixProvider : CodeFixProvider
     /// <inheritdoc/>
     public override async Task RegisterCodeFixesAsync(CodeFixContext context)
     {
-        var root = await context.Document.GetSyntaxRootAsync(context.CancellationToken).ConfigureAwait(false);
-        if (root is null)
-        {
-            return;
-        }
+        var root = await context.Document.GetRequiredSyntaxRootAsync(context.CancellationToken).ConfigureAwait(false);
 
         SemanticModel? model = null;
         foreach (var diagnostic in context.Diagnostics)
@@ -48,7 +44,7 @@ public sealed class ModernSyntaxValueCodeFixProvider : CodeFixProvider
 
             if (diagnostic.Id == ModernSyntaxRules.MakeIgnoredExpressionValueExplicit.Id)
             {
-                model ??= await context.Document.GetSemanticModelAsync(context.CancellationToken).ConfigureAwait(false);
+                model ??= await context.Document.GetRequiredSemanticModelAsync(context.CancellationToken).ConfigureAwait(false);
             }
 
             if (!CanCreateEdit(root, model, diagnostic, context.CancellationToken))
@@ -522,7 +518,7 @@ public sealed class ModernSyntaxValueCodeFixProvider : CodeFixProvider
         return SyntaxFactory.ExpressionStatement(
             SyntaxFactory.AssignmentExpression(
                 SyntaxKind.SimpleAssignmentExpression,
-                SyntaxFactory.IdentifierName(SyntaxFactory.Identifier(statement.GetLeadingTrivia(), "_", SyntaxFactory.TriviaList(SyntaxFactory.ElasticMarker))),
+                DiscardName.Create(statement.GetLeadingTrivia(), SyntaxFactory.TriviaList(SyntaxFactory.ElasticMarker)),
                 statement.Expression.WithoutTrivia()),
             SyntaxFactory.Token(SyntaxFactory.TriviaList(SyntaxFactory.ElasticMarker), SyntaxKind.SemicolonToken, statement.GetTrailingTrivia()));
     }
@@ -1089,15 +1085,11 @@ public sealed class ModernSyntaxValueCodeFixProvider : CodeFixProvider
                 return document;
             }
 
-            var root = await document.GetSyntaxRootAsync(fixAllContext.CancellationToken).ConfigureAwait(false);
-            if (root is null)
-            {
-                return document;
-            }
+            var root = await document.GetRequiredSyntaxRootAsync(fixAllContext.CancellationToken).ConfigureAwait(false);
 
             if (AllDiagnosticsAreIgnoredValue(diagnostics))
             {
-                var model = await document.GetSemanticModelAsync(fixAllContext.CancellationToken).ConfigureAwait(false);
+                var model = await document.GetRequiredSemanticModelAsync(fixAllContext.CancellationToken).ConfigureAwait(false);
                 return FixIgnoredValues(document, root, model, diagnostics, fixAllContext.CancellationToken);
             }
 
@@ -1105,7 +1097,7 @@ public sealed class ModernSyntaxValueCodeFixProvider : CodeFixProvider
             var unique = BatchEdits.CollectUniqueDiagnostics(editor.OriginalRoot, diagnostics);
             for (var i = 0; i < unique.Count; i++)
             {
-                BatchEdits.RegisterBatchEdit(editor, unique[i]);
+                BatchEdits.RegisterBatchEdit(editor, unique[i], fixAllContext.CancellationToken);
             }
 
             return editor.GetChangedDocument();

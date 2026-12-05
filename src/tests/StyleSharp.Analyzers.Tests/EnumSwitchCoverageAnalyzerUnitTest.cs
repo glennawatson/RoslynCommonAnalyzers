@@ -139,6 +139,87 @@ public class EnumSwitchCoverageAnalyzerUnitTest
         await test.RunAsync(CancellationToken.None);
     }
 
+    /// <summary>Verifies a case label that casts a number to the enum counts as covering the value it has.</summary>
+    /// <returns>A task representing the asynchronous operation.</returns>
+    [Test]
+    public async Task CastLabelCoversTheValueItNamesAsync()
+    {
+        const string Source = """
+                              public enum Color
+                              {
+                                  Red,
+                                  Blue
+                              }
+
+                              public sealed class C
+                              {
+                                  public int M(Color color)
+                                  {
+                                      {|SST2205:switch|} (color)
+                                      {
+                                          case (Color)0:
+                                              return 1;
+                                      }
+
+                                      return 0;
+                                  }
+                              }
+                              """;
+        const string FixedSource = """
+                                   public enum Color
+                                   {
+                                       Red,
+                                       Blue
+                                   }
+
+                                   public sealed class C
+                                   {
+                                       public int M(Color color)
+                                       {
+                                           switch (color)
+                                           {
+                                               case (Color)0:
+                                                   return 1;
+                                               case Color.Blue:
+                                                   break;
+                                           }
+
+                                           return 0;
+                                       }
+                                   }
+                                   """;
+        var test = new VerifyEnumSwitchCoverage.Test { ReferenceAssemblies = ReferenceAssemblies.Net.Net80, TestCode = Source, FixedCode = FixedSource };
+
+        await test.RunAsync(CancellationToken.None);
+    }
+
+    /// <summary>Verifies a switch expression whose arms name every value through an <c>or</c> pattern is clean.</summary>
+    /// <returns>A task representing the asynchronous operation.</returns>
+    [Test]
+    public async Task OrPatternArmsCoverEveryValueAsync()
+    {
+        const string Source = """
+                              public enum Color
+                              {
+                                  Red,
+                                  Green,
+                                  Blue
+                              }
+
+                              public sealed class C
+                              {
+                                  public string M(Color color) => color switch
+                                  {
+                                      Color.Red or Color.Green => "a",
+                                      (Color.Blue) => "b"
+                                  };
+                              }
+                              """;
+        var test = new VerifyEnumSwitchCoverage.Test { ReferenceAssemblies = ReferenceAssemblies.Net.Net80, TestCode = Source };
+
+        await test.RunAsync(CancellationToken.None);
+    }
+
     /// <summary>Verifies a value named only under a guard gains a catch-all rather than a second label.</summary>
     /// <returns>A task representing the asynchronous operation.</returns>
     [Test]

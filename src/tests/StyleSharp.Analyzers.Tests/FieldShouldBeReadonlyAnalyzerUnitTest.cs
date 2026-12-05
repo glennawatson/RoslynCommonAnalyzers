@@ -4,6 +4,7 @@
 
 using System.Runtime.CompilerServices;
 using Microsoft.CodeAnalysis.Testing;
+using RoslynCommon.Analyzers.Tests;
 using VerifyReadonlyField = StyleSharp.Analyzers.Tests.CSharpCodeFixVerifier<
     StyleSharp.Analyzers.Sst1424FieldShouldBeReadonlyAnalyzer,
     StyleSharp.Analyzers.Sst1424FieldShouldBeReadonlyCodeFixProvider>;
@@ -29,8 +30,42 @@ public class FieldShouldBeReadonlyAnalyzerUnitTest
     [Arguments("class C { private int value; class Nested { Nested(C owner) { owner.value = 1; } } }")]
     [Arguments("class C { private int[] {|SST1424:values|}; }")]
     [Arguments("class C<T> { private T {|SST1424:value|}; }")]
+    [Arguments("class C { private int {|SST1424:value|} = 1; int Read() => value; void Set(int value) { value = 2; } }")]
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public Task FieldEligibilityControlsReadonlySuggestionAsync(string source) => VerifyReadonlyField.VerifyAnalyzerAsync(source);
+
+    /// <summary>Verifies the element field of an inline array, written through its span, is not reported (#180).</summary>
+    /// <param name="cancellationToken">A token that cancels the test.</param>
+    /// <returns>A task representing the asynchronous test.</returns>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    [Test]
+    public Task InlineArrayElementFieldIsNotReportedAsync(CancellationToken cancellationToken) =>
+        new VerifyReadonlyField.Test
+        {
+            ReferenceAssemblies = AnalyzerFrameworks.Net80,
+            TestCode = """
+                       #nullable enable
+                       using System;
+                       using System.Runtime.CompilerServices;
+
+                       internal ref struct ReferenceChain
+                       {
+                           private Slots _slots;
+
+                           internal void TryAdd(string target)
+                           {
+                               Span<string?> slots = _slots;
+                               slots[0] = target;
+                           }
+
+                           [InlineArray(4)]
+                           private struct Slots
+                           {
+                               private string? _first;
+                           }
+                       }
+                       """,
+        }.RunAsync(cancellationToken);
 
     /// <summary>Verifies namespace fields and unresolved struct members do not produce unsafe suggestions.</summary>
     /// <param name="source">Malformed source with a candidate field.</param>

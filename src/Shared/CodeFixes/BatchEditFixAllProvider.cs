@@ -11,14 +11,18 @@ namespace RoslynCommon.Analyzers.CodeFixes;
 internal sealed class BatchEditFixAllProvider : DocumentBasedFixAllProvider
 {
     /// <summary>Registers one diagnostic's edits against the editor's original root.</summary>
-    private readonly Action<DocumentEditor, Diagnostic> _registerEdits;
+    private readonly Action<DocumentEditor, Diagnostic, CancellationToken> _registerEdits;
 
     /// <summary>Resolves the span a diagnostic's edit replaces, or <see langword="null"/> to key edits by the diagnostic's own span.</summary>
     private readonly TryFunc<SyntaxNode, Diagnostic, TextSpan>? _tryGetEditSpan;
 
     /// <summary>Initializes a new instance of the <see cref="BatchEditFixAllProvider"/> class.</summary>
     /// <param name="registerEdits">Registers one diagnostic's edits against the editor's original root.</param>
-    internal BatchEditFixAllProvider(Action<DocumentEditor, Diagnostic> registerEdits) => _registerEdits = registerEdits;
+    internal BatchEditFixAllProvider(Action<DocumentEditor, Diagnostic> registerEdits) => _registerEdits = (editor, diagnostic, _) => registerEdits(editor, diagnostic);
+
+    /// <summary>Initializes a new instance of the <see cref="BatchEditFixAllProvider"/> class for edits that query the semantic model.</summary>
+    /// <param name="registerEdits">Registers one diagnostic's edits against the editor's original root, honouring the fix-all token.</param>
+    internal BatchEditFixAllProvider(Action<DocumentEditor, Diagnostic, CancellationToken> registerEdits) => _registerEdits = registerEdits;
 
     /// <summary>Initializes a new instance of the <see cref="BatchEditFixAllProvider"/> class that deduplicates by resolved edit span.</summary>
     /// <param name="registerEdits">Registers one diagnostic's edits against the editor's original root.</param>
@@ -123,11 +127,12 @@ internal sealed class BatchEditFixAllProvider : DocumentBasedFixAllProvider
     /// <summary>Registers one diagnostic's edits, skipping a target an earlier edit already consumed.</summary>
     /// <param name="editor">The shared document editor.</param>
     /// <param name="diagnostic">The diagnostic to fix.</param>
-    internal void RegisterBatchEdit(DocumentEditor editor, Diagnostic diagnostic)
+    /// <param name="cancellationToken">A token that cancels the operation.</param>
+    internal void RegisterBatchEdit(DocumentEditor editor, Diagnostic diagnostic, CancellationToken cancellationToken)
     {
         try
         {
-            _registerEdits(editor, diagnostic);
+            _registerEdits(editor, diagnostic, cancellationToken);
         }
         catch (InvalidOperationException exception) when (IsDuplicateEditTarget(exception))
         {
@@ -147,7 +152,7 @@ internal sealed class BatchEditFixAllProvider : DocumentBasedFixAllProvider
         var orderedDiagnostics = GetOrderedDiagnostics(editor.OriginalRoot, diagnostics);
         for (var i = 0; i < orderedDiagnostics.Count; i++)
         {
-            RegisterBatchEdit(editor, orderedDiagnostics[i]);
+            RegisterBatchEdit(editor, orderedDiagnostics[i], fixAllContext.CancellationToken);
         }
 
         try
@@ -198,7 +203,7 @@ internal sealed class BatchEditFixAllProvider : DocumentBasedFixAllProvider
             var editor = await DocumentEditor.CreateAsync(document, cancellationToken).ConfigureAwait(false);
             for (var j = 0; j < accepted.Count; j++)
             {
-                RegisterBatchEdit(editor, accepted[j]);
+                RegisterBatchEdit(editor, accepted[j], cancellationToken);
             }
 
             try

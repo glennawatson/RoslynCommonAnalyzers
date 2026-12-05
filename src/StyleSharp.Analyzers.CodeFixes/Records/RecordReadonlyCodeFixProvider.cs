@@ -37,9 +37,9 @@ public sealed class RecordReadonlyCodeFixProvider : CodeFixProvider
     /// <returns>The updated document.</returns>
     internal static async Task<Document> AddReadonlyAsync(Document document, RecordDeclarationSyntax record, CancellationToken cancellationToken)
     {
-        var root = await document.GetSyntaxRootAsync(cancellationToken).ConfigureAwait(false);
+        var root = await document.GetRequiredSyntaxRootAsync(cancellationToken).ConfigureAwait(false);
         var updated = AddReadonly(record, SyntaxGenerator.GetGenerator(document));
-        return document.WithSyntaxRoot(root!.ReplaceNode(record, updated));
+        return document.WithSyntaxRoot(root.ReplaceNode(record, updated));
     }
 
     /// <summary>Adds the readonly modifier to a record struct declaration, keeping canonical modifier order.</summary>

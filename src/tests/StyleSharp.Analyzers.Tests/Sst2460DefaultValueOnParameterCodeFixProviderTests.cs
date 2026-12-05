@@ -31,6 +31,7 @@ public sealed class Sst2460DefaultValueOnParameterCodeFixProviderTests
     [Arguments("class C { void M([DefaultValue(\"one\")] int value) { } }", true)]
     [Arguments("class C { void M<T>([DefaultValue(1)] T value) { } }", true)]
     [Arguments("class C { void M([DefaultValue(null)] int value) { } }", true)]
+    [Arguments("class C { void M([DefaultValue(\"x\")] string text = \"x\") { } }", true)]
     public async Task InapplicableDefaultDoesNotRegisterOrRewriteAsync(string source, bool hasInteropAttribute)
     {
         using var workspace = new AdhocWorkspace();
@@ -50,7 +51,7 @@ public sealed class Sst2460DefaultValueOnParameterCodeFixProviderTests
         await provider.RegisterCodeFixesAsync(new(document, diagnostic, (action, _) => actions.Add(action), CancellationToken.None));
         await Assert.That(actions).IsEmpty();
         var editor = await DocumentEditor.CreateAsync(document);
-        BatchEditRegistration.Register<Sst2460DefaultValueOnParameterCodeFixProvider>(editor, diagnostic);
+        BatchEditRegistration.Register<Sst2460DefaultValueOnParameterCodeFixProvider>(editor, diagnostic, CancellationToken.None);
         await Assert.That(editor.GetChangedRoot().ToFullString()).IsEqualTo(source);
     }
 
@@ -78,7 +79,7 @@ public sealed class Sst2460DefaultValueOnParameterCodeFixProviderTests
         await provider.RegisterCodeFixesAsync(new(document, diagnostic, (action, _) => actions.Add(action), CancellationToken.None));
         await Assert.That(actions.Count).IsEqualTo(1);
         var editor = await DocumentEditor.CreateAsync(document);
-        BatchEditRegistration.Register<Sst2460DefaultValueOnParameterCodeFixProvider>(editor, diagnostic);
+        BatchEditRegistration.Register<Sst2460DefaultValueOnParameterCodeFixProvider>(editor, diagnostic, CancellationToken.None);
         var expected = $"using DefaultAlias = System.ComponentModel; using System.Runtime.InteropServices; class C {{ void M([{replacementName}(1)] int value) {{ }} }}";
         await Assert.That(editor.GetChangedRoot().ToFullString()).IsEqualTo(expected);
     }

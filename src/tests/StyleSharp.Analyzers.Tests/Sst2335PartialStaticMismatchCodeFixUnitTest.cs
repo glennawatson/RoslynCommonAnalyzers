@@ -97,7 +97,7 @@ public class Sst2335PartialStaticMismatchCodeFixUnitTest
         var changed = operations.OfType<ApplyChangesOperation>().Single().ChangedSolution.GetDocument(document.Id)!;
         await Assert.That((await changed.GetTextAsync()).ToString()).IsEqualTo(expected);
         var editor = await DocumentEditor.CreateAsync(document);
-        BatchEditRegistration.Register<Sst2335PartialStaticMismatchCodeFixProvider>(editor, diagnostic);
+        BatchEditRegistration.Register<Sst2335PartialStaticMismatchCodeFixProvider>(editor, diagnostic, CancellationToken.None);
         await Assert.That(editor.GetChangedRoot().ToFullString()).IsEqualTo(expected);
     }
 
@@ -117,7 +117,7 @@ public class Sst2335PartialStaticMismatchCodeFixUnitTest
         await provider.RegisterCodeFixesAsync(new(document, diagnostic, (action, _) => actions.Add(action), CancellationToken.None));
         await Assert.That(actions).IsEmpty();
         var editor = await DocumentEditor.CreateAsync(document);
-        BatchEditRegistration.Register<Sst2335PartialStaticMismatchCodeFixProvider>(editor, diagnostic);
+        BatchEditRegistration.Register<Sst2335PartialStaticMismatchCodeFixProvider>(editor, diagnostic, CancellationToken.None);
         await Assert.That(editor.GetChangedRoot().ToFullString()).IsEqualTo(Source);
     }
 

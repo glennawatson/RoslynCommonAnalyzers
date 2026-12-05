@@ -38,7 +38,7 @@ public class Sst2201PreferSwitchExpressionCodeFixProviderTests
         await Assert.That(actions.Count).IsEqualTo(actionCount);
         await Assert.That(ReplaceNodeCodeFix.Apply(document, root, diagnostic, Sst2201PreferSwitchExpressionCodeFixProvider.TryRewrite)).IsSameReferenceAs(document);
         var editor = await DocumentEditor.CreateAsync(document);
-        BatchEditRegistration.Register<Sst2201PreferSwitchExpressionCodeFixProvider>(editor, diagnostic);
+        BatchEditRegistration.Register<Sst2201PreferSwitchExpressionCodeFixProvider>(editor, diagnostic, CancellationToken.None);
         await Assert.That(editor.GetChangedRoot().ToFullString()).IsEqualTo(root.ToFullString());
     }
 
@@ -59,7 +59,7 @@ public class Sst2201PreferSwitchExpressionCodeFixProviderTests
         await Assert.That(SyntaxFactory.AreEquivalent((await changed.GetSyntaxRootAsync())!, expected, ignoreChildNode: static _ => false)).IsTrue();
         using var container = new ContainerConfiguration().WithPart<Sst2201PreferSwitchExpressionCodeFixProvider>().CreateContainer();
         var editor = await DocumentEditor.CreateAsync(document);
-        BatchEditRegistration.Register<Sst2201PreferSwitchExpressionCodeFixProvider>(editor, diagnostic);
+        BatchEditRegistration.Register<Sst2201PreferSwitchExpressionCodeFixProvider>(editor, diagnostic, CancellationToken.None);
         await Assert.That(SyntaxFactory.AreEquivalent(editor.GetChangedRoot(), expected, ignoreChildNode: static _ => false)).IsTrue();
     }
 }

@@ -82,7 +82,10 @@ public sealed class ModernSyntaxStyleAnalyzer : DiagnosticAnalyzer
 
         // TryGetTargetType only succeeds with a non-null target, so an unresolved created type compares unequal.
         var createdType = model.GetTypeInfo(objectCreation, cancellationToken).Type;
-        return SymbolEqualityComparer.Default.Equals(createdType, targetType);
+
+        // A target-typed 'new' aimed at Nullable<T> creates the underlying T, so 'new Nullable<T>(x)' cannot become 'new(x)'.
+        return createdType is not { OriginalDefinition.SpecialType: SpecialType.System_Nullable_T }
+            && SymbolEqualityComparer.Default.Equals(createdType, targetType);
     }
 
     /// <summary>Reports array/string accesses that can use the index-from-end operator.</summary>

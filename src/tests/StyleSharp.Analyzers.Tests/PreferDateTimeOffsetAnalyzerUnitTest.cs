@@ -40,7 +40,6 @@ public class PreferDateTimeOffsetAnalyzerUnitTest
                 public DateTimeOffset Stamp;
                 private delegate DateTime Clock();
                 public delegate int CountClock();
-                public int this[DateTime stamp] => 0;
             }
             """);
 

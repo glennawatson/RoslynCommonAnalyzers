@@ -573,6 +573,155 @@ public partial class PreferConstOverStaticReadonlyAnalyzerUnitTest
             }
             """);
 
+    /// <summary>Verifies a field used in a way a <c>const</c> cannot satisfy is not reported.</summary>
+    /// <param name="use">A member that uses the field <c>Value</c> by reference or writes it.</param>
+    /// <returns>A task that represents the asynchronous test operation.</returns>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    [Test]
+    [Arguments("public ref readonly int Get() => ref Value;")]
+    [Arguments("public ref readonly int Get() => ref C.Value;")]
+    [Arguments("public int Get() { ref readonly int alias = ref Value; return alias; }")]
+    [Arguments("public void Get() => Read(in Value);")]
+    [Arguments("static C() { Value = 2; }")]
+    [Arguments("static C() { C.Value = 2; }")]
+    [Arguments("static C() { Value++; }")]
+    public Task FieldUsedByReferenceOrWrittenIsCleanAsync(string use) =>
+        VerifyPreferConst.VerifyAnalyzerAsync(
+            $$"""
+            public class C
+            {
+                private static readonly int Value = 1;
+
+                {{use}}
+
+                private static void Read(in int value) { }
+            }
+            """);
+
+    /// <summary>Verifies a use by reference in another part of a partial type is seen.</summary>
+    /// <returns>A task that represents the asynchronous test operation.</returns>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    [Test]
+    public Task FieldUsedByReferenceInOtherPartIsCleanAsync() =>
+        VerifyPreferConst.VerifyAnalyzerAsync(
+            """
+            public partial class C
+            {
+                private static readonly int Value = 1;
+            }
+
+            public partial class C
+            {
+                public ref readonly int Get() => ref Value;
+            }
+            """);
+
+    /// <summary>Verifies a field only read across the parts of a partial type is reported.</summary>
+    /// <returns>A task that represents the asynchronous test operation.</returns>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    [Test]
+    public Task FieldOnlyReadInOtherPartIsReportedAsync() =>
+        VerifyPreferConst.VerifyAnalyzerAsync(
+            """
+            public partial class C
+            {
+                private static readonly int {|PSH1402:Value|} = 1;
+            }
+
+            public partial class C
+            {
+                public int Get() => Value;
+            }
+            """);
+
+    /// <summary>Verifies each of several candidate fields in one type is judged by its own uses.</summary>
+    /// <returns>A task that represents the asynchronous test operation.</returns>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    [Test]
+    public Task SeveralFieldsAreJudgedSeparatelyAsync() =>
+        VerifyPreferConst.VerifyAnalyzerAsync(
+            """
+            public class C
+            {
+                private static readonly int Written = 1;
+                private static readonly int {|PSH1402:Read|} = 2;
+                private static readonly int Aliased = 3;
+                private static readonly string {|PSH1402:Name|} = "n";
+
+                static C() { Written = 4; }
+
+                public ref readonly int Get() => ref Aliased;
+
+                public int Sum() => Read + Written + Name.Length;
+            }
+            """);
+
+    /// <summary>Verifies the walk stops once every candidate field has been seen written.</summary>
+    /// <returns>A task that represents the asynchronous test operation.</returns>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    [Test]
+    public Task SeveralFieldsAllWrittenAreCleanAsync() =>
+        VerifyPreferConst.VerifyAnalyzerAsync(
+            """
+            public class C
+            {
+                private static readonly int First = 1;
+                private static readonly int Second = 2;
+
+                static C()
+                {
+                    First = 3;
+                    Second = 4;
+                }
+
+                public int Sum() => First + Second;
+            }
+            """);
+
+    /// <summary>Verifies several candidate fields of a partial type are checked against every part.</summary>
+    /// <returns>A task that represents the asynchronous test operation.</returns>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    [Test]
+    public Task SeveralFieldsAcrossPartsAreJudgedSeparatelyAsync() =>
+        VerifyPreferConst.VerifyAnalyzerAsync(
+            """
+            public partial class C
+            {
+                private static readonly int Aliased = 1;
+                private static readonly int {|PSH1402:Read|} = 2;
+            }
+
+            public partial class C
+            {
+                public ref readonly int Get() => ref Aliased;
+
+                public int Value() => Read;
+            }
+            """);
+
+    /// <summary>Verifies a field read by name and through its type is still reported.</summary>
+    /// <returns>A task that represents the asynchronous test operation.</returns>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    [Test]
+    public Task FieldReadThroughQualifiedNameIsReportedAsync() =>
+        VerifyPreferConst.VerifyCodeFixAsync(
+            """
+            public class C
+            {
+                private static readonly int {|PSH1402:Value|} = 1;
+
+                public int Get() => Value + C.Value;
+            }
+            """,
+            """
+            public class C
+            {
+                private const int Value = 1;
+
+                public int Get() => Value + C.Value;
+            }
+            """);
+
     /// <summary>Compiles executable regression sources against shared host references.</summary>
     /// <param name="source">The source under test.</param>
     /// <returns>The library compilation.</returns>

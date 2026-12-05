@@ -39,7 +39,7 @@ public class Sst2495RedundantFlagsOperandCodeFixProviderTests
         await provider.RegisterCodeFixesAsync(new(document, diagnostic, (action, _) => actions.Add(action), CancellationToken.None));
         await Assert.That(actions.Count).IsEqualTo(expected is null ? 0 : 1);
         var editor = await DocumentEditor.CreateAsync(document);
-        BatchEditRegistration.Register<Sst2495RedundantFlagsOperandCodeFixProvider>(editor, diagnostic);
+        BatchEditRegistration.Register<Sst2495RedundantFlagsOperandCodeFixProvider>(editor, diagnostic, CancellationToken.None);
         var expectedSource = $"enum F {{ A = 1, Both = 3 }} class C {{ F M() => {expected ?? expression}; }}";
         await Assert.That(editor.GetChangedRoot().ToFullString()).IsEqualTo(expectedSource);
         if (actions.Count == 0)

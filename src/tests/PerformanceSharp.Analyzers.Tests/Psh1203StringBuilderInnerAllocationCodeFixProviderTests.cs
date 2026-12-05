@@ -56,7 +56,7 @@ public class Psh1203StringBuilderInnerAllocationCodeFixProviderTests
         await provider.RegisterCodeFixesAsync(new(document, diagnostic, (action, _) => actions.Add(action), CancellationToken.None));
         await Assert.That(actions.Count).IsEqualTo(expected is null ? 0 : 1);
         var editor = await DocumentEditor.CreateAsync(document);
-        BatchEditRegistration.Register<Psh1203StringBuilderInnerAllocationCodeFixProvider>(editor, diagnostic);
+        BatchEditRegistration.Register<Psh1203StringBuilderInnerAllocationCodeFixProvider>(editor, diagnostic, CancellationToken.None);
         var changed = TargetCodeFix.Apply(document, root, invocation, Psh1203StringBuilderInnerAllocationCodeFixProvider.Rewrite);
         await Assert.That((await changed.GetTextAsync()).ToString()).IsEqualTo(editor.GetChangedRoot().ToFullString());
         var result = editor.GetChangedRoot().DescendantNodes().OfType<ExpressionStatementSyntax>().Single().Expression;
@@ -79,7 +79,7 @@ public class Psh1203StringBuilderInnerAllocationCodeFixProviderTests
         await provider.RegisterCodeFixesAsync(new(document, diagnostic, (action, _) => actions.Add(action), CancellationToken.None));
         await Assert.That(actions).IsEmpty();
         var editor = await DocumentEditor.CreateAsync(document);
-        BatchEditRegistration.Register<Psh1203StringBuilderInnerAllocationCodeFixProvider>(editor, diagnostic);
+        BatchEditRegistration.Register<Psh1203StringBuilderInnerAllocationCodeFixProvider>(editor, diagnostic, CancellationToken.None);
         await Assert.That(editor.GetChangedRoot().ToFullString()).IsEqualTo(Source);
     }
 }

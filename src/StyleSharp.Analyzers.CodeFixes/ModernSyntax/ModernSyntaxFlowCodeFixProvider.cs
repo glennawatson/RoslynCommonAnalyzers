@@ -43,10 +43,8 @@ public sealed class ModernSyntaxFlowCodeFixProvider : CodeFixProvider
         Diagnostic diagnostic,
         CancellationToken cancellationToken)
     {
-        var model = await document.GetSemanticModelAsync(cancellationToken).ConfigureAwait(false);
-        return model is null
-            ? document
-            : diagnostic.Id switch
+        var model = await document.GetRequiredSemanticModelAsync(cancellationToken).ConfigureAwait(false);
+        return diagnostic.Id switch
         {
             "SST2207" => ApplyThrowExpression(document, root, diagnostic, model, cancellationToken),
             "SST2208" => ApplyInlineOutDeclaration(document, root, diagnostic, model, cancellationToken),

@@ -51,7 +51,7 @@ public class Psh1127ClearOverFillDefaultCodeFixProviderTests
             Diagnostic.Create(CollectionRules.ClearOverFillDefault, invocation.GetLocation()),
             Psh1127ClearOverFillDefaultCodeFixProvider.TryRewrite)).IsSameReferenceAs(document);
         var editor = await DocumentEditor.CreateAsync(document);
-        BatchEditRegistration.Register<Psh1127ClearOverFillDefaultCodeFixProvider>(editor, diagnostic);
+        BatchEditRegistration.Register<Psh1127ClearOverFillDefaultCodeFixProvider>(editor, diagnostic, CancellationToken.None);
         await Assert.That(editor.GetChangedRoot().ToFullString()).IsEqualTo(source);
     }
 
@@ -102,7 +102,7 @@ public class Psh1127ClearOverFillDefaultCodeFixProviderTests
         await provider.RegisterCodeFixesAsync(new(document, diagnostic, (action, _) => actions.Add(action), CancellationToken.None));
         await Assert.That(actions.Count).IsEqualTo(replacement is null ? 0 : 1);
         var editor = await DocumentEditor.CreateAsync(document);
-        BatchEditRegistration.Register<Psh1127ClearOverFillDefaultCodeFixProvider>(editor, diagnostic);
+        BatchEditRegistration.Register<Psh1127ClearOverFillDefaultCodeFixProvider>(editor, diagnostic, CancellationToken.None);
         var expected = SyntaxFactory.ParseExpression(replacement ?? expression).NormalizeWhitespace().ToFullString();
         var changedNode = editor.GetChangedRoot().DescendantNodes().OfType<MethodDeclarationSyntax>().Single(static method => method.Identifier.ValueText == "M").ExpressionBody!.Expression;
         await Assert.That(changedNode.NormalizeWhitespace().ToFullString()).IsEqualTo(expected);

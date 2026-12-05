@@ -64,11 +64,7 @@ public sealed class Sst2334MissingDebuggerDisplayCodeFixProvider : CodeFixProvid
     /// <returns>The updated document.</returns>
     private static async Task<Document> AddDebuggerDisplayAsync(Document document, TypeDeclarationSyntax declaration, CancellationToken cancellationToken)
     {
-        var root = await document.GetSyntaxRootAsync(cancellationToken).ConfigureAwait(false);
-        if (root is null)
-        {
-            return document;
-        }
+        var root = await document.GetRequiredSyntaxRootAsync(cancellationToken).ConfigureAwait(false);
 
         var leading = declaration.GetLeadingTrivia();
         var indent = CodeFixTriviaHelper.IndentTrivia(leading);

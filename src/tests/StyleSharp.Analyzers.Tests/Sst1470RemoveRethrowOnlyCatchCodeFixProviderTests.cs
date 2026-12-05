@@ -56,7 +56,7 @@ public class Sst1470RemoveRethrowOnlyCatchCodeFixProviderTests
         var expectedRoot = SyntaxFactory.ParseCompilationUnit(expected).NormalizeWhitespace().ToFullString();
         await Assert.That((await changed.GetSyntaxRootAsync())!.NormalizeWhitespace().ToFullString()).IsEqualTo(expectedRoot);
         var editor = await DocumentEditor.CreateAsync(document);
-        BatchEditRegistration.Register<Sst1470RemoveRethrowOnlyCatchCodeFixProvider>(editor, diagnostic);
+        BatchEditRegistration.Register<Sst1470RemoveRethrowOnlyCatchCodeFixProvider>(editor, diagnostic, CancellationToken.None);
         await Assert.That(editor.GetChangedRoot().NormalizeWhitespace().ToFullString()).IsEqualTo(expectedRoot);
     }
 
@@ -82,7 +82,7 @@ public class Sst1470RemoveRethrowOnlyCatchCodeFixProviderTests
         await provider.RegisterCodeFixesAsync(new(document, diagnostic, (action, _) => actions.Add(action), CancellationToken.None));
         await Assert.That(actions).IsEmpty();
         var editor = await DocumentEditor.CreateAsync(document);
-        BatchEditRegistration.Register<Sst1470RemoveRethrowOnlyCatchCodeFixProvider>(editor, diagnostic);
+        BatchEditRegistration.Register<Sst1470RemoveRethrowOnlyCatchCodeFixProvider>(editor, diagnostic, CancellationToken.None);
         await Assert.That(editor.GetChangedRoot().ToFullString()).IsEqualTo(source);
     }
 
@@ -115,7 +115,7 @@ public class Sst1470RemoveRethrowOnlyCatchCodeFixProviderTests
         var diagnostic = Diagnostic.Create(MaintainabilityRules.RemoveRethrowOnlyCatch, clause.GetLocation());
         var editor = await DocumentEditor.CreateAsync(document);
         using var container = new ContainerConfiguration().WithPart<Sst1470RemoveRethrowOnlyCatchCodeFixProvider>().CreateContainer();
-        BatchEditRegistration.Register<Sst1470RemoveRethrowOnlyCatchCodeFixProvider>(editor, diagnostic);
+        BatchEditRegistration.Register<Sst1470RemoveRethrowOnlyCatchCodeFixProvider>(editor, diagnostic, CancellationToken.None);
         await Assert.That(editor.GetChangedRoot().ToFullString()).IsEqualTo(Source);
     }
 
@@ -138,7 +138,7 @@ public class Sst1470RemoveRethrowOnlyCatchCodeFixProviderTests
         var diagnostic = Diagnostic.Create(MaintainabilityRules.RemoveRethrowOnlyCatch, clause.GetLocation());
         var editor = await DocumentEditor.CreateAsync(document);
         using var container = new ContainerConfiguration().WithPart<Sst1470RemoveRethrowOnlyCatchCodeFixProvider>().CreateContainer();
-        BatchEditRegistration.Register<Sst1470RemoveRethrowOnlyCatchCodeFixProvider>(editor, diagnostic);
+        BatchEditRegistration.Register<Sst1470RemoveRethrowOnlyCatchCodeFixProvider>(editor, diagnostic, CancellationToken.None);
         await Assert.That(editor.GetChangedRoot().NormalizeWhitespace().ToFullString()).IsEqualTo(SyntaxFactory.ParseCompilationUnit(expected).NormalizeWhitespace().ToFullString());
     }
 
@@ -156,8 +156,8 @@ public class Sst1470RemoveRethrowOnlyCatchCodeFixProviderTests
         var clause = root.DescendantNodes().OfType<CatchClauseSyntax>().Single();
         var diagnostic = Diagnostic.Create(MaintainabilityRules.RemoveRethrowOnlyCatch, clause.GetLocation());
         var editor = await DocumentEditor.CreateAsync(document);
-        BatchEditRegistration.Register<Sst1470RemoveRethrowOnlyCatchCodeFixProvider>(editor, diagnostic);
-        BatchEditRegistration.Register<Sst1470RemoveRethrowOnlyCatchCodeFixProvider>(editor, diagnostic);
+        BatchEditRegistration.Register<Sst1470RemoveRethrowOnlyCatchCodeFixProvider>(editor, diagnostic, CancellationToken.None);
+        BatchEditRegistration.Register<Sst1470RemoveRethrowOnlyCatchCodeFixProvider>(editor, diagnostic, CancellationToken.None);
         await Assert.That(editor.GetChangedRoot().NormalizeWhitespace().ToFullString()).IsEqualTo(SyntaxFactory.ParseCompilationUnit(Expected).NormalizeWhitespace().ToFullString());
     }
 }

@@ -136,7 +136,7 @@ public class UseGuidEmptyAnalyzerUnitTest
         await Assert.That(edit is not null).IsEqualTo(expected is not null);
         await Assert.That(edit?.Replacement.ToString()).IsEqualTo(expected);
         var editor = await DocumentEditor.CreateAsync(document);
-        BatchEditRegistration.Register<Sst2012UseGuidEmptyCodeFixProvider>(editor, diagnostic);
+        BatchEditRegistration.Register<Sst2012UseGuidEmptyCodeFixProvider>(editor, diagnostic, CancellationToken.None);
         var expectedSource = $"namespace System {{ public struct Guid {{ {members} }} }} class C {{ object M() => {expected ?? expression}; }}";
         await Assert.That(editor.GetChangedRoot().ToFullString()).IsEqualTo(expectedSource);
     }
@@ -178,7 +178,7 @@ public class UseGuidEmptyAnalyzerUnitTest
         await provider.RegisterCodeFixesAsync(new(document, diagnostic, (action, _) => actions.Add(action), CancellationToken.None));
         await Assert.That(actions).IsEmpty();
         var editor = await DocumentEditor.CreateAsync(document);
-        BatchEditRegistration.Register<Sst2012UseGuidEmptyCodeFixProvider>(editor, diagnostic);
+        BatchEditRegistration.Register<Sst2012UseGuidEmptyCodeFixProvider>(editor, diagnostic, CancellationToken.None);
         await Assert.That(editor.GetChangedRoot().ToFullString()).IsEqualTo(Source);
     }
 

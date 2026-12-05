@@ -46,7 +46,7 @@ public class Sst1168ConversionOperatorDeclarationParameterMustBeOnUniqueLinesCod
         await Assert.That(parameters[0].GetLocation().GetLineSpan().StartLinePosition.Line < parameters[1].GetLocation().GetLineSpan().StartLinePosition.Line).IsTrue();
         var direct = await Sst1168ConversionOperatorDeclarationParameterMustBeOnUniqueLinesCodeFixProvider.Fix.FixAsync(document, root, conversion);
         var editor = await DocumentEditor.CreateAsync(document);
-        BatchEditRegistration.Register<Sst1168ConversionOperatorDeclarationParameterMustBeOnUniqueLinesCodeFixProvider>(editor, diagnostic);
+        BatchEditRegistration.Register<Sst1168ConversionOperatorDeclarationParameterMustBeOnUniqueLinesCodeFixProvider>(editor, diagnostic, CancellationToken.None);
         await Assert.That(editor.GetChangedRoot().ToFullString()).IsEqualTo((await direct.GetTextAsync()).ToString());
     }
 
@@ -67,7 +67,7 @@ public class Sst1168ConversionOperatorDeclarationParameterMustBeOnUniqueLinesCod
         await provider.RegisterCodeFixesAsync(new(document, diagnostic, (action, _) => actions.Add(action), CancellationToken.None));
         await Assert.That(actions).IsEmpty();
         var editor = await DocumentEditor.CreateAsync(document);
-        BatchEditRegistration.Register<Sst1168ConversionOperatorDeclarationParameterMustBeOnUniqueLinesCodeFixProvider>(editor, diagnostic);
+        BatchEditRegistration.Register<Sst1168ConversionOperatorDeclarationParameterMustBeOnUniqueLinesCodeFixProvider>(editor, diagnostic, CancellationToken.None);
         await Assert.That(editor.GetChangedRoot().ToFullString()).IsEqualTo(Source);
     }
 }

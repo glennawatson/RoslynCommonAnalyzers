@@ -144,10 +144,11 @@ public sealed class ModernSyntaxValueAnalyzer : DiagnosticAnalyzer
         if (initializer.NameEquals is { } nameEquals)
         {
             name = nameEquals.Name.Identifier.ValueText;
-            return !string.IsNullOrEmpty(name);
+            return !string.IsNullOrEmpty(name) && IsAllowedElementName(initializer, name);
         }
 
-        if (ExpressionSimplificationAnalyzer.InferredName(initializer.Expression) is not { } inferred)
+        if (ExpressionSimplificationAnalyzer.InferredName(initializer.Expression) is not { } inferred
+            || !IsAllowedElementName(initializer, inferred))
         {
             return false;
         }
@@ -227,6 +228,24 @@ public sealed class ModernSyntaxValueAnalyzer : DiagnosticAnalyzer
         target = left;
         value = right;
         return true;
+    }
+
+    /// <summary>Returns whether a name can label the tuple element that takes the initializer's place.</summary>
+    /// <param name="initializer">The anonymous object member.</param>
+    /// <param name="name">The member name.</param>
+    /// <returns>
+    /// <see langword="false"/> for a name a tuple reserves: <c>ItemN</c> anywhere but position N, and the names of the
+    /// tuple's own members. Either one would fail to compile or read a different element.
+    /// </returns>
+    private static bool IsAllowedElementName(AnonymousObjectMemberDeclaratorSyntax initializer, string name)
+    {
+        if (name is "Rest" or "ToString" or "GetHashCode" or "Equals" or "CompareTo" or "Deconstruct")
+        {
+            return false;
+        }
+
+        return !TupleHelpers.TryGetItemPosition(name, out var position)
+            || ((AnonymousObjectCreationExpressionSyntax)initializer.Parent!).Initializers.IndexOf(initializer) + 1 == position;
     }
 
     /// <summary>Returns whether an expression is usable as an interpolation format.</summary>

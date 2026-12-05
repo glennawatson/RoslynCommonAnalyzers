@@ -151,6 +151,7 @@ public sealed class Sst1420TrivialAutoPropertyAnalyzer : DiagnosticAnalyzer
                 out var field)
             || ((property.AccessorList is not { Accessors.Count: > 1 } || variable?.Initializer is not null)
                 && !LanguageVersions.IsAtLeast(property, LanguageVersion.CSharp6))
+            || !HasPropertyType(context.SemanticModel, property, field!, context.CancellationToken)
             || !HasOnlyTrivialAccessors(
                 context.SemanticModel,
                 property,
@@ -163,6 +164,25 @@ public sealed class Sst1420TrivialAutoPropertyAnalyzer : DiagnosticAnalyzer
 
         context.ReportDiagnostic(Diagnostic.Create(MaintainabilityRules.PreferAutoProperty, property.Identifier.GetLocation()));
     }
+
+    /// <summary>Returns whether the backing field has exactly the property's type.</summary>
+    /// <param name="model">The semantic model.</param>
+    /// <param name="property">The property declaration.</param>
+    /// <param name="field">The backing-field symbol.</param>
+    /// <param name="cancellationToken">A token that cancels the operation.</param>
+    /// <returns><see langword="true"/> when an auto-property's own backing field could hold the same value.</returns>
+    /// <remarks>
+    /// A field of another type reaches the property through a conversion, such as an array exposed as a
+    /// <c>ReadOnlySpan&lt;T&gt;</c>. The auto-property would store the converted value instead, which changes
+    /// the type of the storage and, for a ref-like property outside an instance <c>ref struct</c>, does not compile.
+    /// </remarks>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    private static bool HasPropertyType(
+        SemanticModel model,
+        PropertyDeclarationSyntax property,
+        IFieldSymbol field,
+        CancellationToken cancellationToken) =>
+        SymbolEqualityComparer.Default.Equals(model.GetTypeInfo(property.Type, cancellationToken).Type, field.Type);
 
     /// <summary>Returns the field name targeted by one trivial accessor.</summary>
     /// <param name="accessor">The accessor to inspect.</param>

@@ -21,12 +21,8 @@ internal static class BackingFieldPropertyCodeFix
         Func<SemanticModel, PropertyDeclarationSyntax, CancellationToken, string?> resolveFieldName,
         Func<Document, SyntaxNode, SemanticModel, PropertyDeclarationSyntax, string, CancellationToken, Task<Document>> apply)
     {
-        var root = await context.Document.GetSyntaxRootAsync(context.CancellationToken).ConfigureAwait(false);
-        var model = await context.Document.GetSemanticModelAsync(context.CancellationToken).ConfigureAwait(false);
-        if (root is null || model is null)
-        {
-            return;
-        }
+        var root = await context.Document.GetRequiredSyntaxRootAsync(context.CancellationToken).ConfigureAwait(false);
+        var model = await context.Document.GetRequiredSemanticModelAsync(context.CancellationToken).ConfigureAwait(false);
 
         for (var i = 0; i < context.Diagnostics.Length; i++)
         {

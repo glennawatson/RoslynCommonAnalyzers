@@ -105,7 +105,7 @@ public class Sst2491AwaitableReturnedFromTeardownCodeFixProviderTests
         var expectedRoot = SyntaxFactory.ParseCompilationUnit(Imports + expected).NormalizeWhitespace().ToFullString();
         await Assert.That((await changed.GetSyntaxRootAsync())!.NormalizeWhitespace().ToFullString()).IsEqualTo(expectedRoot);
         var editor = await DocumentEditor.CreateAsync(document);
-        BatchEditRegistration.Register<Sst2491AwaitableReturnedFromTeardownCodeFixProvider>(editor, diagnostic);
+        BatchEditRegistration.Register<Sst2491AwaitableReturnedFromTeardownCodeFixProvider>(editor, diagnostic, CancellationToken.None);
         await Assert.That(editor.GetChangedRoot().NormalizeWhitespace().ToFullString()).IsEqualTo(expectedRoot);
     }
 
@@ -153,7 +153,7 @@ public class Sst2491AwaitableReturnedFromTeardownCodeFixProviderTests
             : default;
         await Assert.That(span).IsEqualTo(expectedSpan);
         var editor = await DocumentEditor.CreateAsync(document);
-        BatchEditRegistration.Register<Sst2491AwaitableReturnedFromTeardownCodeFixProvider>(editor, diagnostic);
+        BatchEditRegistration.Register<Sst2491AwaitableReturnedFromTeardownCodeFixProvider>(editor, diagnostic, CancellationToken.None);
         await Assert.That(editor.GetChangedRoot().ToFullString()).IsEqualTo(source);
     }
 }

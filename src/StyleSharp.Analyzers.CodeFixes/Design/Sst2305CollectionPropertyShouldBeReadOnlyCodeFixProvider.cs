@@ -28,11 +28,7 @@ public sealed class Sst2305CollectionPropertyShouldBeReadOnlyCodeFixProvider : C
     /// <inheritdoc/>
     public override async Task RegisterCodeFixesAsync(CodeFixContext context)
     {
-        var root = await context.Document.GetSyntaxRootAsync(context.CancellationToken).ConfigureAwait(false);
-        if (root is null)
-        {
-            return;
-        }
+        var root = await context.Document.GetRequiredSyntaxRootAsync(context.CancellationToken).ConfigureAwait(false);
 
         foreach (var diagnostic in context.Diagnostics)
         {
@@ -82,7 +78,7 @@ public sealed class Sst2305CollectionPropertyShouldBeReadOnlyCodeFixProvider : C
     {
         if (root.FindToken(diagnostic.Location.SourceSpan.Start).Parent is not PropertyDeclarationSyntax property
             || Sst2305CollectionPropertyShouldBeReadOnlyAnalyzer.FindRemovableSetter(property) is null
-            || await document.GetSemanticModelAsync(cancellationToken).ConfigureAwait(false) is not { } model
+            || await document.GetRequiredSemanticModelAsync(cancellationToken).ConfigureAwait(false) is not { } model
             || model.GetDeclaredSymbol(property, cancellationToken) is not { } symbol)
         {
             return false;
@@ -93,8 +89,8 @@ public sealed class Sst2305CollectionPropertyShouldBeReadOnlyCodeFixProvider : C
         {
             foreach (var location in reference.Locations)
             {
-                var referenceRoot = await location.Document.GetSyntaxRootAsync(cancellationToken).ConfigureAwait(false);
-                if (referenceRoot is null || IsWrite(referenceRoot.FindNode(location.Location.SourceSpan, getInnermostNodeForTie: true)))
+                var referenceRoot = await location.Document.GetRequiredSyntaxRootAsync(cancellationToken).ConfigureAwait(false);
+                if (IsWrite(referenceRoot.FindNode(location.Location.SourceSpan, getInnermostNodeForTie: true)))
                 {
                     return false;
                 }

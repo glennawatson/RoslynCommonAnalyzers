@@ -39,11 +39,7 @@ internal static class TargetCodeFix
         Func<TTarget, SyntaxNode> rewrite)
         where TTarget : SyntaxNode
     {
-        var root = await context.Document.GetSyntaxRootAsync(context.CancellationToken).ConfigureAwait(false);
-        if (root is null)
-        {
-            return;
-        }
+        var root = await context.Document.GetRequiredSyntaxRootAsync(context.CancellationToken).ConfigureAwait(false);
 
         foreach (var diagnostic in context.Diagnostics)
         {
@@ -77,12 +73,8 @@ internal static class TargetCodeFix
         Func<TTarget, SyntaxNode> rewrite)
         where TTarget : SyntaxNode
     {
-        var root = await context.Document.GetSyntaxRootAsync(context.CancellationToken).ConfigureAwait(false);
-        var model = await context.Document.GetSemanticModelAsync(context.CancellationToken).ConfigureAwait(false);
-        if (root is null || model is null)
-        {
-            return;
-        }
+        var root = await context.Document.GetRequiredSyntaxRootAsync(context.CancellationToken).ConfigureAwait(false);
+        var model = await context.Document.GetRequiredSemanticModelAsync(context.CancellationToken).ConfigureAwait(false);
 
         foreach (var diagnostic in context.Diagnostics)
         {
@@ -113,11 +105,7 @@ internal static class TargetCodeFix
         Func<Document, SyntaxNode, TTarget, Document> apply)
         where TTarget : class
     {
-        var root = await context.Document.GetSyntaxRootAsync(context.CancellationToken).ConfigureAwait(false);
-        if (root is null)
-        {
-            return;
-        }
+        var root = await context.Document.GetRequiredSyntaxRootAsync(context.CancellationToken).ConfigureAwait(false);
 
         foreach (var diagnostic in context.Diagnostics)
         {
@@ -148,11 +136,7 @@ internal static class TargetCodeFix
         Func<Document, TTarget, CancellationToken, Task<Document>> apply)
         where TTarget : class
     {
-        var root = await context.Document.GetSyntaxRootAsync(context.CancellationToken).ConfigureAwait(false);
-        if (root is null)
-        {
-            return;
-        }
+        var root = await context.Document.GetRequiredSyntaxRootAsync(context.CancellationToken).ConfigureAwait(false);
 
         foreach (var diagnostic in context.Diagnostics)
         {
@@ -182,11 +166,7 @@ internal static class TargetCodeFix
         TryFunc<SyntaxNode, Diagnostic, TTarget> tryResolve,
         Func<Document, SyntaxNode, TTarget, Document> apply)
     {
-        var root = await context.Document.GetSyntaxRootAsync(context.CancellationToken).ConfigureAwait(false);
-        if (root is null)
-        {
-            return;
-        }
+        var root = await context.Document.GetRequiredSyntaxRootAsync(context.CancellationToken).ConfigureAwait(false);
 
         foreach (var diagnostic in context.Diagnostics)
         {
@@ -216,11 +196,7 @@ internal static class TargetCodeFix
         TryFunc<SyntaxNode, Diagnostic, TTarget> tryResolve,
         Func<Document, TTarget, CancellationToken, Task<Document>> apply)
     {
-        var root = await context.Document.GetSyntaxRootAsync(context.CancellationToken).ConfigureAwait(false);
-        if (root is null)
-        {
-            return;
-        }
+        var root = await context.Document.GetRequiredSyntaxRootAsync(context.CancellationToken).ConfigureAwait(false);
 
         foreach (var diagnostic in context.Diagnostics)
         {
@@ -251,11 +227,7 @@ internal static class TargetCodeFix
         Func<Document, SyntaxNode, TTarget, Document> apply)
         where TTarget : class
     {
-        var root = await context.Document.GetSyntaxRootAsync(context.CancellationToken).ConfigureAwait(false);
-        if (root is null)
-        {
-            return;
-        }
+        var root = await context.Document.GetRequiredSyntaxRootAsync(context.CancellationToken).ConfigureAwait(false);
 
         foreach (var diagnostic in context.Diagnostics)
         {
@@ -286,11 +258,7 @@ internal static class TargetCodeFix
         Func<Document, SyntaxNode, TTarget, Document> apply)
         where TTarget : class
     {
-        var root = await context.Document.GetSyntaxRootAsync(context.CancellationToken).ConfigureAwait(false);
-        if (root is null)
-        {
-            return;
-        }
+        var root = await context.Document.GetRequiredSyntaxRootAsync(context.CancellationToken).ConfigureAwait(false);
 
         foreach (var diagnostic in context.Diagnostics)
         {
@@ -320,12 +288,8 @@ internal static class TargetCodeFix
         TryFunc<SyntaxNode, SemanticModel, Diagnostic, CancellationToken, TTarget> tryResolve,
         Func<Document, SyntaxNode, TTarget, Document> apply)
     {
-        var root = await context.Document.GetSyntaxRootAsync(context.CancellationToken).ConfigureAwait(false);
-        var model = await context.Document.GetSemanticModelAsync(context.CancellationToken).ConfigureAwait(false);
-        if (root is null || model is null)
-        {
-            return;
-        }
+        var root = await context.Document.GetRequiredSyntaxRootAsync(context.CancellationToken).ConfigureAwait(false);
+        var model = await context.Document.GetRequiredSemanticModelAsync(context.CancellationToken).ConfigureAwait(false);
 
         foreach (var diagnostic in context.Diagnostics)
         {
@@ -354,11 +318,7 @@ internal static class TargetCodeFix
         Func<SyntaxNode, Diagnostic, bool> canFix,
         Func<Document, SyntaxNode, Diagnostic, Document> apply)
     {
-        var root = await context.Document.GetSyntaxRootAsync(context.CancellationToken).ConfigureAwait(false);
-        if (root is null)
-        {
-            return;
-        }
+        var root = await context.Document.GetRequiredSyntaxRootAsync(context.CancellationToken).ConfigureAwait(false);
 
         foreach (var diagnostic in context.Diagnostics)
         {
@@ -387,11 +347,7 @@ internal static class TargetCodeFix
         Func<SyntaxNode, Diagnostic, bool> canFix,
         Func<Document, Diagnostic, CancellationToken, Task<Document>> apply)
     {
-        var root = await context.Document.GetSyntaxRootAsync(context.CancellationToken).ConfigureAwait(false);
-        if (root is null)
-        {
-            return;
-        }
+        var root = await context.Document.GetRequiredSyntaxRootAsync(context.CancellationToken).ConfigureAwait(false);
 
         foreach (var diagnostic in context.Diagnostics)
         {
@@ -420,11 +376,7 @@ internal static class TargetCodeFix
         Func<SyntaxNode, Diagnostic, bool> canFix,
         Func<Document, SyntaxNode, Diagnostic, Document> apply)
     {
-        var root = await context.Document.GetSyntaxRootAsync(context.CancellationToken).ConfigureAwait(false);
-        if (root is null)
-        {
-            return;
-        }
+        var root = await context.Document.GetRequiredSyntaxRootAsync(context.CancellationToken).ConfigureAwait(false);
 
         foreach (var diagnostic in context.Diagnostics)
         {
@@ -453,11 +405,7 @@ internal static class TargetCodeFix
         Func<SyntaxNode, Diagnostic, bool> canFix,
         Func<Document, SyntaxNode, Diagnostic, CancellationToken, Task<Document>> apply)
     {
-        var root = await context.Document.GetSyntaxRootAsync(context.CancellationToken).ConfigureAwait(false);
-        if (root is null)
-        {
-            return;
-        }
+        var root = await context.Document.GetRequiredSyntaxRootAsync(context.CancellationToken).ConfigureAwait(false);
 
         foreach (var diagnostic in context.Diagnostics)
         {

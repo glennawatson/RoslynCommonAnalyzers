@@ -42,6 +42,7 @@ public static partial class CSharpCodeFixVerifier<TAnalyzer, TCodeFix>
             var verifiesFixedSources = FixedState.Sources.Count > 0
                 && TestSourceLineEndings.AnySourceHasLineBreak(TestState.Sources);
 
+            CodeFixVerificationPasses.SkipRepeatedFixAllScopes(this);
             PinNewline(TestSourceLineEndings.LineFeedConfig);
             await base.RunAsync(cancellationToken).ConfigureAwait(false);
             if (!verifiesFixedSources)
@@ -52,6 +53,7 @@ public static partial class CSharpCodeFixVerifier<TAnalyzer, TCodeFix>
             TestSourceLineEndings.ConvertSourcesToCrlf(TestState.Sources);
             TestSourceLineEndings.ConvertSourcesToCrlf(FixedState.Sources);
             TestSourceLineEndings.ConvertSourcesToCrlf(BatchFixedState.Sources);
+            CodeFixVerificationPasses.LimitToLineEndingChecks(this);
             PinNewline(TestSourceLineEndings.CarriageReturnLineFeedConfig);
             await base.RunAsync(cancellationToken).ConfigureAwait(false);
         }

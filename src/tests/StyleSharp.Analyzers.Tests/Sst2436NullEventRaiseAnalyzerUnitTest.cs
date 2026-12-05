@@ -202,6 +202,33 @@ public class Sst2436NullEventRaiseAnalyzerUnitTest
             }
             """);
 
+    /// <summary>
+    /// Verifies an instance event raised through another object gets that object as its sender, including from a
+    /// static method where <c>this</c> does not exist (CS0026). Found by the fuzz tests.
+    /// </summary>
+    /// <param name="raise">The member that raises the event.</param>
+    /// <param name="fixedRaise">The member after the fix; the same text when no fix is offered.</param>
+    /// <returns>A task representing the asynchronous operation.</returns>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    [Test]
+    [Arguments(
+        "public static void Fire(C target) => target.Changed?.Invoke({|SST2436:null|}, EventArgs.Empty);",
+        "public static void Fire(C target) => target.Changed?.Invoke(target, EventArgs.Empty);")]
+    [Arguments(
+        "public void Fire() => this.Child!.Changed?.Invoke({|SST2436:null|}, EventArgs.Empty);",
+        "public void Fire() => this.Child!.Changed?.Invoke({|SST2436:null|}, EventArgs.Empty);")]
+    [Arguments(
+        "public void Fire() => this.Owner.Fired.Invoke({|SST2436:null|}, EventArgs.Empty);",
+        "public void Fire() => this.Owner.Fired.Invoke(this.Owner, EventArgs.Empty);")]
+    [Arguments(
+        "public void Fire() => this.Changed?.Invoke({|SST2436:null|}, EventArgs.Empty);",
+        "public void Fire() => this.Changed?.Invoke(this, EventArgs.Empty);")]
+    public async Task SenderIsTheEventOwnerAsync(string raise, string fixedRaise)
+    {
+        var test = new VerifyNullEventRaise.Test { TestCode = WithRaise(raise), FixedCode = WithRaise(fixedRaise) };
+        await test.RunAsync(CancellationToken.None);
+    }
+
     /// <summary>Verifies a derived event-args type is reported without offering an incompatible empty instance.</summary>
     /// <returns>A task representing the asynchronous operation.</returns>
     [Test]
@@ -298,4 +325,22 @@ public class Sst2436NullEventRaiseAnalyzerUnitTest
         var diagnostics = await compilation.WithAnalyzers([new Sst2436NullEventRaiseAnalyzer()]).GetAnalyzerDiagnosticsAsync();
         await Assert.That(diagnostics).IsEmpty();
     }
+
+    /// <summary>Wraps a raising member in a nullable-enabled class with <c>Changed</c> and <c>Fired</c> events, a nullable <c>Child</c> and an <c>Owner</c>.</summary>
+    /// <param name="raise">The raising member.</param>
+    /// <returns>The source.</returns>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    private static string WithRaise(string raise) =>
+        $$"""
+        #nullable enable
+        using System;
+        public class C
+        {
+            public C? Child { get; set; }
+            public C Owner => this;
+            public event EventHandler? Changed;
+            public event EventHandler Fired = delegate { };
+            {{raise}}
+        }
+        """;
 }

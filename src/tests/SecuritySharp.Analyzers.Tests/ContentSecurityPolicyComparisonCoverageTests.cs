@@ -1,0 +1,114 @@
+// Copyright (c) Glenn Watson and Contributors. All rights reserved.
+// Glenn Watson and Contributors licenses this file to you under the MIT license.
+// See the LICENSE file in the project root for full license information.
+
+using System.Runtime.CompilerServices;
+using RoslynCommon.Analyzers.Tests;
+using AnalyzeCsp = SecuritySharp.Analyzers.Tests.CSharpAnalyzerVerifier<
+    SecuritySharp.Analyzers.Ses1515PermissiveContentSecurityPolicyAnalyzer>;
+
+namespace SecuritySharp.Analyzers.Tests;
+
+/// <summary>Coverage tests for assertion namespace recognition in <see cref="ContentSecurityPolicyComparison"/>.</summary>
+public sealed class ContentSecurityPolicyComparisonCoverageTests
+{
+    /// <summary>Assertion look-alikes declared in the namespaces the rule recognizes.</summary>
+    private const string AssertionStubs = """
+
+        namespace Xunit
+        {
+            public static class Assert
+            {
+                public static void Equal(string expected, string actual)
+                {
+                }
+            }
+        }
+
+        namespace Shouldly
+        {
+            public static class ShouldlyExtensions
+            {
+                public static void ShouldBe(this string actual, string expected)
+                {
+                }
+            }
+        }
+
+        namespace Microsoft.VisualStudio.TestTools.UnitTesting
+        {
+            public static class Assert
+            {
+                public static void AreEqual(string expected, string actual)
+                {
+                }
+            }
+        }
+
+        namespace NUnit.Framework
+        {
+            public static class Assert
+            {
+                public static void AreEqual(string expected, string actual)
+                {
+                }
+            }
+        }
+
+        namespace Mine.Xunit
+        {
+            public static class Assert
+            {
+                public static void Equal(string expected, string actual)
+                {
+                }
+            }
+        }
+
+        namespace Mine
+        {
+            public static class AssertionExtensions
+            {
+                public static void Should(this string actual)
+                {
+                }
+            }
+        }
+        """;
+
+    /// <summary>
+    /// Verifies policy text compared through a recognized assertion namespace is treated as reference text, and is
+    /// reported when the consumer is not a recognized comparison.
+    /// </summary>
+    /// <param name="statement">A consumer of the policy literal, with diagnostic markup where it is reported.</param>
+    /// <returns>A task that represents the asynchronous test operation.</returns>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    [Test]
+    [Arguments("Xunit.Assert.Equal(\"script-src 'unsafe-inline'\", policy);")]
+    [Arguments("Shouldly.ShouldlyExtensions.ShouldBe(policy, \"script-src 'unsafe-inline'\");")]
+    [Arguments("Microsoft.VisualStudio.TestTools.UnitTesting.Assert.AreEqual(\"script-src 'unsafe-inline'\", policy);")]
+    [Arguments("NUnit.Framework.Assert.AreEqual(\"script-src 'unsafe-inline'\", policy);")]
+    [Arguments("Mine.Xunit.Assert.Equal({|SES1515:\"script-src 'unsafe-inline'\"|}, policy);")]
+    [Arguments("{|CS0103:Equal|}({|SES1515:\"script-src 'unsafe-inline'\"|}, policy);")]
+    [Arguments("var copy = {|SES1515:\"script-src 'unsafe-inline'\"|}; _ = copy;")]
+    [Arguments("_ = string.Concat({|SES1515:\"script-src 'unsafe-inline'\"|}, policy);")]
+    [Arguments("Mine.AssertionExtensions.Should({|SES1515:\"script-src 'unsafe-inline'\"|});")]
+    public Task OnlyRecognizedComparisonsAreReferenceTextAsync(string statement) =>
+        VerifyAsync(
+            $$"""
+            class C
+            {
+                public void M(string policy) { {{statement}} }
+            }
+            """);
+
+    /// <summary>Runs an analyzer-only verification with the assertion look-alikes appended.</summary>
+    /// <param name="source">The source with diagnostic markup.</param>
+    /// <returns>A task that represents the asynchronous test operation.</returns>
+    private static async Task VerifyAsync(string source)
+    {
+        var test = new AnalyzeCsp.Test { ReferenceAssemblies = AnalyzerFrameworks.Net90, TestCode = source + AssertionStubs };
+
+        await test.RunAsync(CancellationToken.None);
+    }
+}

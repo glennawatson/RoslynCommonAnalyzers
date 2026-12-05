@@ -43,8 +43,8 @@ public sealed class ModifierOrderCodeFixProvider : CodeFixProvider
     /// <returns>The updated document.</returns>
     internal static async Task<Document> ReorderAsync(Document document, SyntaxNode node, CancellationToken cancellationToken)
     {
-        var root = await document.GetSyntaxRootAsync(cancellationToken).ConfigureAwait(false);
-        return document.WithSyntaxRoot(Reorder(root!, ModifierOrdering.Modifiers(node)));
+        var root = await document.GetRequiredSyntaxRootAsync(cancellationToken).ConfigureAwait(false);
+        return document.WithSyntaxRoot(Reorder(root, ModifierOrdering.Modifiers(node)));
     }
 
     /// <summary>Resolves a diagnostic to the node that holds the reported modifiers, when there are at least two to reorder.</summary>

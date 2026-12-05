@@ -40,7 +40,7 @@ public class Sst2273PreferGuardClauseCodeFixProviderTests
         await provider.RegisterCodeFixesAsync(new(document, diagnostic, (action, _) => actions.Add(action), CancellationToken.None));
         await Assert.That(actions).IsEmpty();
         var editor = await DocumentEditor.CreateAsync(document);
-        BatchEditRegistration.Register<Sst2273PreferGuardClauseCodeFixProvider>(editor, diagnostic);
+        BatchEditRegistration.Register<Sst2273PreferGuardClauseCodeFixProvider>(editor, diagnostic, CancellationToken.None);
         await Assert.That(editor.GetChangedRoot().ToFullString()).IsEqualTo(root.ToFullString());
     }
 
@@ -96,7 +96,7 @@ public class Sst2273PreferGuardClauseCodeFixProviderTests
             options: new(version));
         await Assert.That(SyntaxFactory.AreEquivalent(changedRoot, expectedRoot)).IsTrue();
         var editor = await DocumentEditor.CreateAsync(document);
-        BatchEditRegistration.Register<Sst2273PreferGuardClauseCodeFixProvider>(editor, diagnostic);
+        BatchEditRegistration.Register<Sst2273PreferGuardClauseCodeFixProvider>(editor, diagnostic, CancellationToken.None);
         await Assert.That(SyntaxFactory.AreEquivalent(editor.GetChangedRoot(), expectedRoot)).IsTrue();
     }
 }

@@ -65,11 +65,7 @@ public sealed class Sst1498PrivateMemberUsedOnlyByNestedTypeCodeFixProvider : Co
     /// <inheritdoc/>
     public override async Task RegisterCodeFixesAsync(CodeFixContext context)
     {
-        var root = await context.Document.GetSyntaxRootAsync(context.CancellationToken).ConfigureAwait(false);
-        if (root is null)
-        {
-            return;
-        }
+        var root = await context.Document.GetRequiredSyntaxRootAsync(context.CancellationToken).ConfigureAwait(false);
 
         foreach (var diagnostic in context.Diagnostics)
         {
@@ -260,7 +256,7 @@ public sealed class Sst1498PrivateMemberUsedOnlyByNestedTypeCodeFixProvider : Co
             return null;
         }
 
-        if (await document.GetSemanticModelAsync(cancellationToken).ConfigureAwait(false) is not { } model
+        if (await document.GetRequiredSemanticModelAsync(cancellationToken).ConfigureAwait(false) is not { } model
             || NestedTypeOnlyMembers.Collect(model, outer, cancellationToken) is not { } reported)
         {
             return null;

@@ -41,8 +41,8 @@ public sealed class AccessorOrderCodeFixProvider : CodeFixProvider
     internal static async Task<Document> ReorderAsync(Document document, AccessorListSyntax list, CancellationToken cancellationToken)
     {
         var newList = Reorder(list);
-        var root = await document.GetSyntaxRootAsync(cancellationToken).ConfigureAwait(false);
-        return document.WithSyntaxRoot(root!.ReplaceNode(list, newList));
+        var root = await document.GetRequiredSyntaxRootAsync(cancellationToken).ConfigureAwait(false);
+        return document.WithSyntaxRoot(root.ReplaceNode(list, newList));
     }
 
     /// <summary>Resolves a diagnostic to the accessor list it was reported in.</summary>

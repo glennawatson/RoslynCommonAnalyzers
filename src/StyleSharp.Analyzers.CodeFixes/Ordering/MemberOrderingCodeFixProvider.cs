@@ -37,8 +37,8 @@ public sealed class MemberOrderingCodeFixProvider : CodeFixProvider
     /// <inheritdoc/>
     public override async Task RegisterCodeFixesAsync(CodeFixContext context)
     {
-        var root = await context.Document.GetSyntaxRootAsync(context.CancellationToken).ConfigureAwait(false);
-        if (root is null || DirectiveBoundaries.AnyConditional(root))
+        var root = await context.Document.GetRequiredSyntaxRootAsync(context.CancellationToken).ConfigureAwait(false);
+        if (DirectiveBoundaries.AnyConditional(root))
         {
             return;
         }
@@ -76,8 +76,8 @@ public sealed class MemberOrderingCodeFixProvider : CodeFixProvider
         var members = type.Members;
         var flaggedIndex = members.IndexOf(member);
 
-        var model = await document.GetSemanticModelAsync(cancellationToken).ConfigureAwait(false);
-        var marker = model is null ? null : MemberOrder.ResolveUnionMarker(model.Compilation);
+        var model = await document.GetRequiredSemanticModelAsync(cancellationToken).ConfigureAwait(false);
+        var marker = MemberOrder.ResolveUnionMarker(model.Compilation);
 
         if (RankOf(member, model, marker, cancellationToken) is not { } order)
         {
@@ -91,8 +91,8 @@ public sealed class MemberOrderingCodeFixProvider : CodeFixProvider
         }
 
         var reordered = ReorderMembers(members, flaggedIndex, target);
-        var root = await document.GetSyntaxRootAsync(cancellationToken).ConfigureAwait(false);
-        var newRoot = root!.ReplaceNode(type, type.WithMembers(reordered));
+        var root = await document.GetRequiredSyntaxRootAsync(cancellationToken).ConfigureAwait(false);
+        var newRoot = root.ReplaceNode(type, type.WithMembers(reordered));
         return document.WithSyntaxRoot(newRoot);
     }
 

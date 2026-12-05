@@ -36,11 +36,7 @@ public sealed class Sst1493MethodReturnsConstantCodeFixProvider : CodeFixProvide
     /// <inheritdoc/>
     public override async Task RegisterCodeFixesAsync(CodeFixContext context)
     {
-        var root = await context.Document.GetSyntaxRootAsync(context.CancellationToken).ConfigureAwait(false);
-        if (root is null)
-        {
-            return;
-        }
+        var root = await context.Document.GetRequiredSyntaxRootAsync(context.CancellationToken).ConfigureAwait(false);
 
         foreach (var diagnostic in context.Diagnostics)
         {
@@ -164,15 +160,23 @@ public sealed class Sst1493MethodReturnsConstantCodeFixProvider : CodeFixProvide
         MethodDeclarationSyntax method,
         CancellationToken cancellationToken)
     {
-        if (Sst1493MethodReturnsConstantAnalyzer.TryGetConstantBody(method) is null)
+        // A stale diagnostic can point at a method the rule would no longer report, such as one with parameters.
+        if (Sst1493MethodReturnsConstantAnalyzer.TryGetConstantBody(method) is not { } value
+            || !Sst1493MethodReturnsConstantAnalyzer.IsExposableAsValue(method))
         {
             return null;
         }
 
-        var model = await document.GetSemanticModelAsync(cancellationToken).ConfigureAwait(false);
+        var model = await document.GetRequiredSemanticModelAsync(cancellationToken).ConfigureAwait(false);
+
+        // A name that is not a compile-time constant would not survive the move to a property.
+        if (!model.GetConstantValue(value, cancellationToken).HasValue)
+        {
+            return null;
+        }
 
         // An overload would collide with the property's name, so the whole type must know the name once.
-        if (model?.GetDeclaredSymbol(method, cancellationToken) is not { ContainingType: { } containingType } symbol
+        if (model.GetDeclaredSymbol(method, cancellationToken) is not { ContainingType: { } containingType } symbol
             || containingType.GetMembers(symbol.Name).Length > 1)
         {
             return null;
@@ -247,7 +251,7 @@ public sealed class Sst1493MethodReturnsConstantCodeFixProvider : CodeFixProvide
     /// <returns>The new entry, or <see langword="null"/> when the document has no syntax root.</returns>
     private static async Task<DocumentCallSites?> AddAsync(List<DocumentCallSites> byDocument, Document document, CancellationToken cancellationToken)
     {
-        if (await document.GetSyntaxRootAsync(cancellationToken).ConfigureAwait(false) is not { } root)
+        if (await document.GetRequiredSyntaxRootAsync(cancellationToken).ConfigureAwait(false) is not { } root)
         {
             return null;
         }

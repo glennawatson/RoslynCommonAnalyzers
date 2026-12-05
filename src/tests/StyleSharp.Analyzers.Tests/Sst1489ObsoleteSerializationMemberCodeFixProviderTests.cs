@@ -47,7 +47,7 @@ public class Sst1489ObsoleteSerializationMemberCodeFixProviderTests
         var expectedRoot = SyntaxFactory.ParseCompilationUnit(Expected).NormalizeWhitespace().ToFullString();
         await Assert.That((await changed.GetSyntaxRootAsync())!.NormalizeWhitespace().ToFullString()).IsEqualTo(expectedRoot);
         var editor = await DocumentEditor.CreateAsync(document);
-        BatchEditRegistration.Register<Sst1489ObsoleteSerializationMemberCodeFixProvider>(editor, diagnostic);
+        BatchEditRegistration.Register<Sst1489ObsoleteSerializationMemberCodeFixProvider>(editor, diagnostic, CancellationToken.None);
         await Assert.That(editor.GetChangedRoot().NormalizeWhitespace().ToFullString()).IsEqualTo(expectedRoot);
     }
 
@@ -73,7 +73,7 @@ public class Sst1489ObsoleteSerializationMemberCodeFixProviderTests
         await provider.RegisterCodeFixesAsync(new(document, diagnostic, (action, _) => actions.Add(action), CancellationToken.None));
         await Assert.That(actions).IsEmpty();
         var editor = await DocumentEditor.CreateAsync(document);
-        BatchEditRegistration.Register<Sst1489ObsoleteSerializationMemberCodeFixProvider>(editor, diagnostic);
+        BatchEditRegistration.Register<Sst1489ObsoleteSerializationMemberCodeFixProvider>(editor, diagnostic, CancellationToken.None);
         await Assert.That(editor.GetChangedRoot().ToFullString()).IsEqualTo(source);
     }
 

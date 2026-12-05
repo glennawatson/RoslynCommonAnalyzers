@@ -45,7 +45,7 @@ public sealed class ModernSyntaxReadabilityCodeFixProvider : CodeFixProvider
             }
 
             var cancellationToken = context.CancellationToken;
-            var model = await context.Document.GetSemanticModelAsync(cancellationToken).ConfigureAwait(false);
+            var model = await context.Document.GetRequiredSemanticModelAsync(cancellationToken).ConfigureAwait(false);
             canCreateEdit = (root, candidate) => CanCreateEdit(root, candidate) && CanUseTupleSwap(root, model, candidate, cancellationToken);
             break;
         }

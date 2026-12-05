@@ -1,0 +1,84 @@
+// Copyright (c) Glenn Watson and Contributors. All rights reserved.
+// Glenn Watson and Contributors licenses this file to you under the MIT license.
+// See the LICENSE file in the project root for full license information.
+
+using System.Runtime.CompilerServices;
+using RoslynCommon.Analyzers.Tests;
+using Verify = PerformanceSharp.Analyzers.Tests.CSharpAnalyzerVerifier<
+    PerformanceSharp.Analyzers.Psh1311RemovePassThroughStateMachineAnalyzer>;
+
+namespace PerformanceSharp.Analyzers.Tests;
+
+/// <summary>Coverage tests for the return-type and body shapes <see cref="Psh1311RemovePassThroughStateMachineAnalyzer"/> handles.</summary>
+public class Psh1311RemovePassThroughStateMachineAnalyzerCoverageTests
+{
+    /// <summary>Verifies value-task methods, flag-driven ConfigureAwait and branching bodies are not pass-through shapes.</summary>
+    /// <returns>A task that represents the asynchronous test operation.</returns>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    [Test]
+    public Task NonPassThroughShapesAreCleanAsync() => RunAsync(
+            """
+            using System.Threading.Tasks;
+
+            public class C
+            {
+                private static Task Work() => Task.CompletedTask;
+
+                private static ValueTask Pooled() => default;
+
+                public async ValueTask FromValueTaskStatement()
+                {
+                    await Pooled();
+                }
+
+                public async ValueTask FromValueTaskArrow() => await Pooled();
+
+                public async Task ConfigureWithFlag(bool flag) => await Work().ConfigureAwait(flag);
+
+                public async Task IfBody(bool flag)
+                {
+                    if (flag)
+                    {
+                        await Work();
+                    }
+                }
+
+                public async Task TwoStatements()
+                {
+                    await Work();
+                    await Work();
+                }
+            }
+            """);
+
+    /// <summary>Verifies an async local function that only forwards a task is reported on its async keyword.</summary>
+    /// <returns>A task that represents the asynchronous test operation.</returns>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    [Test]
+    public Task PassThroughLocalFunctionIsReportedAsync() => RunAsync(
+            """
+            using System.Threading.Tasks;
+
+            public class C
+            {
+                private static Task<int> Compute() => Task.FromResult(1);
+
+                public Task<int> Outer()
+                {
+                    return Inner();
+
+                    {|PSH1311:async|} Task<int> Inner() => await Compute();
+                }
+            }
+            """);
+
+    /// <summary>Runs the analyzer against the .NET 9 reference assemblies.</summary>
+    /// <param name="source">The source with diagnostic markup.</param>
+    /// <returns>A task that represents the asynchronous test operation.</returns>
+    private static async Task RunAsync(string source)
+    {
+        var test = new Verify.Test { ReferenceAssemblies = AnalyzerFrameworks.Net90, TestCode = source };
+
+        await test.RunAsync(CancellationToken.None);
+    }
+}

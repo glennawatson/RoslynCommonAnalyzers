@@ -67,7 +67,7 @@ public class Psh1200AvoidCaseConversionComparisonCodeFixProviderTests
             Diagnostic.Create(StringRules.AvoidCaseConversionComparison, comparison.GetLocation()),
             Psh1200AvoidCaseConversionComparisonCodeFixProvider.TryRewrite)).IsSameReferenceAs(document);
         var editor = await DocumentEditor.CreateAsync(document);
-        BatchEditRegistration.Register<Psh1200AvoidCaseConversionComparisonCodeFixProvider>(editor, diagnostic);
+        BatchEditRegistration.Register<Psh1200AvoidCaseConversionComparisonCodeFixProvider>(editor, diagnostic, CancellationToken.None);
         await Assert.That(editor.GetChangedRoot().ToFullString()).IsEqualTo(root.ToFullString());
     }
 }

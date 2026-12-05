@@ -32,7 +32,8 @@ public sealed class Sst1106EmptyStatementCodeFixProvider : CodeFixProvider
     /// <returns>The node to remove, or <see langword="null"/> when the semicolon is an embedded statement.</returns>
     private static NodeRemoval? TrySelect(SyntaxNode root, Diagnostic diagnostic)
     {
-        if (root.FindNode(diagnostic.Location.SourceSpan) is not EmptyStatementSyntax { Parent: BlockSyntax or SwitchSectionSyntax or GlobalStatementSyntax } statement)
+        // A top-level statement and its wrapper share one span, so ask for the inner node on a tie.
+        if (root.FindNode(diagnostic.Location.SourceSpan, getInnermostNodeForTie: true) is not EmptyStatementSyntax { Parent: BlockSyntax or SwitchSectionSyntax or GlobalStatementSyntax } statement)
         {
             return null;
         }

@@ -52,7 +52,7 @@ public class CompletionGuardTests
     [Arguments("return !task.IsCompleted && task.Result > 0;", false)]
     [Arguments("return task.Result > 0 && task.IsCompleted;", false)]
     [Arguments("return task.IsCompleted & (task.Result > 0);", false)]
-    [Arguments("if (!task.IsCompleted) { return 0; } else { return task.Result; }", false)]
+    [Arguments("if (!task.IsCompleted) { return 0; } else { return task.Result; }", true)]
     public async Task BranchConditionMustProveCompletionAsync(string source, bool expected)
     {
         var root = SyntaxFactory.ParseCompilationUnit($"class C {{ async void M() {{ {source} }} }}");
@@ -142,11 +142,11 @@ public class CompletionGuardTests
         await Assert.That(CompletionGuard.IsProvablyComplete(blocking, blocking.Expression)).IsFalse();
     }
 
-    /// <summary>Records that an else clause currently prevents the analyzer from recognizing its negated completion guard.</summary>
+    /// <summary>Verifies the else branch of a negated completion guard is recognized as already complete.</summary>
     /// <returns>A task representing the asynchronous test.</returns>
     [Test]
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    public Task NegatedGuardElseBranchIsCurrentlyReportedAsync() =>
+    public Task NegatedGuardElseBranchIsNotReportedAsync() =>
         VerifyBlocking.VerifyAnalyzerAsync("""
                                           using System.Threading.Tasks;
 
@@ -160,7 +160,7 @@ public class CompletionGuardTests
                                                   }
                                                   else
                                                   {
-                                                      return {|PSH1315:task.Result|};
+                                                      return task.Result;
                                                   }
                                               }
                                           }

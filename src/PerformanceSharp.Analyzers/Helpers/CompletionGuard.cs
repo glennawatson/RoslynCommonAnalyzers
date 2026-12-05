@@ -98,7 +98,7 @@ internal static class CompletionGuard
     private static bool IfProves(IfStatementSyntax ifStatement, SyntaxNode child, ExpressionSyntax target) => child == ifStatement.Statement
         ? ConditionProves(ifStatement.Condition, target, whenTrue: true)
         : ifStatement.Else is { } elseClause
-            && child == elseClause.Statement
+            && child == elseClause
             && ConditionProves(ifStatement.Condition, target, whenTrue: false);
 
     /// <summary>Returns whether a ternary's condition proves the arm the wait sits in.</summary>

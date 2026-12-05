@@ -182,7 +182,7 @@ public class Sst2333NonGenericContractCodeFixUnitTest
         await provider.RegisterCodeFixesAsync(new(document, diagnostic, (action, _) => actions.Add(action), CancellationToken.None));
         await Assert.That(actions).IsEmpty();
         var editor = await DocumentEditor.CreateAsync(document);
-        BatchEditRegistration.Register<Sst2333NonGenericContractCodeFixProvider>(editor, diagnostic);
+        BatchEditRegistration.Register<Sst2333NonGenericContractCodeFixProvider>(editor, diagnostic, CancellationToken.None);
         await Assert.That(editor.GetChangedRoot().ToFullString()).IsEqualTo(source);
     }
 }

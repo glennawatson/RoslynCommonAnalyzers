@@ -61,7 +61,7 @@ public class Psh1311RemovePassThroughStateMachineCodeFixProviderTests
         await provider.RegisterCodeFixesAsync(new(document, diagnostic, (action, _) => actions.Add(action), CancellationToken.None));
         await Assert.That(actions).IsEmpty();
         var editor = await DocumentEditor.CreateAsync(document);
-        BatchEditRegistration.Register<Psh1311RemovePassThroughStateMachineCodeFixProvider>(editor, diagnostic);
+        BatchEditRegistration.Register<Psh1311RemovePassThroughStateMachineCodeFixProvider>(editor, diagnostic, CancellationToken.None);
         await Assert.That(editor.GetChangedRoot().ToFullString()).IsEqualTo(root.ToFullString());
     }
 }

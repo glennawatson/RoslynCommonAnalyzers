@@ -286,6 +286,9 @@ public partial class ModernSyntaxValueAnalyzerUnitTest
     [Arguments("class C { object field = new { A = 1, B = 2 }; }")]
     [Arguments("class C { void M(int id) { var value = new { id }; } }")]
     [Arguments("class C { object M() { object value; value = new { A = 1, B = 2 }; return value; } }")]
+    [Arguments("class C { int M(int a, string s) { var value = new { Item2 = a, Item1 = s }; return value.Item2; } }")]
+    [Arguments("class C { int M(int a, string s) { var value = new { Rest = a, Count = s }; return value.Rest; } }")]
+    [Arguments("class C { int M(int a, string s) { var value = new { ToString = a, Count = s }; return value.ToString; } }")]
     public async Task AnonymousObjectDeclarationShapesAreClassifiedAsync(string source)
     {
         var test = CreateNet80Test(source);

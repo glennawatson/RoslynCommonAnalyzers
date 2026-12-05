@@ -2,6 +2,8 @@
 // Glenn Watson and Contributors licenses this file to you under the MIT license.
 // See the LICENSE file in the project root for full license information.
 
+using Microsoft.CodeAnalysis.Text;
+
 namespace StyleSharp.Analyzers;
 
 /// <summary>
@@ -45,6 +47,7 @@ internal static class WhileLoopCounter
 
         if (model.GetDeclaredSymbol(declarator, cancellationToken) is not ILocalSymbol counter
             || HasCounterWrite(body, name, counter, model, cancellationToken)
+            || StepReadsBodyLocal(step!, body, model, cancellationToken)
             || IsReadAfter(enclosing, loop, counter, model))
         {
             return false;
@@ -52,6 +55,66 @@ internal static class WhileLoopCounter
 
         parts = new(declaration!, step!, name);
         return true;
+    }
+
+    /// <summary>Returns whether the step reads a local declared in the loop body.</summary>
+    /// <param name="step">The trailing step statement.</param>
+    /// <param name="body">The loop body.</param>
+    /// <param name="model">The semantic model.</param>
+    /// <param name="cancellationToken">A token that cancels analysis.</param>
+    /// <returns><see langword="true"/> when moving the step into a for header would put it out of scope of a local it reads.</returns>
+    /// <remarks>Only a compound assignment carries an operand; <c>i++</c> and friends read nothing but the counter.</remarks>
+    private static bool StepReadsBodyLocal(
+        ExpressionStatementSyntax step,
+        BlockSyntax body,
+        SemanticModel model,
+        CancellationToken cancellationToken) =>
+        step.Expression is AssignmentExpressionSyntax assignment
+            && ReadsBodyLocal(assignment.Right, step.Span, body.Span, model, cancellationToken);
+
+    /// <summary>Scans an expression for an identifier bound to a local or local function declared in the body outside the step.</summary>
+    /// <param name="node">The node to inspect.</param>
+    /// <param name="stepSpan">The step's span; locals declared inside it, such as in a lambda, move with it.</param>
+    /// <param name="bodySpan">The loop body's span.</param>
+    /// <param name="model">The semantic model.</param>
+    /// <param name="cancellationToken">A token that cancels analysis.</param>
+    /// <returns><see langword="true"/> when a body-local is read.</returns>
+    private static bool ReadsBodyLocal(
+        SyntaxNode node,
+        TextSpan stepSpan,
+        TextSpan bodySpan,
+        SemanticModel model,
+        CancellationToken cancellationToken)
+    {
+        if (node is IdentifierNameSyntax identifier)
+        {
+            return model.GetSymbolInfo(identifier, cancellationToken).Symbol is { } symbol
+                && symbol is ILocalSymbol or IMethodSymbol { MethodKind: MethodKind.LocalFunction }
+                && IsDeclaredInBodyOutsideStep(symbol, stepSpan, bodySpan);
+        }
+
+        var children = node.ChildNodesAndTokens();
+        for (var i = 0; i < children.Count; i++)
+        {
+            if (children[i].AsNode() is { } child && ReadsBodyLocal(child, stepSpan, bodySpan, model, cancellationToken))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /// <summary>Returns whether a symbol is declared inside the loop body but not inside the step.</summary>
+    /// <param name="symbol">The local or local function.</param>
+    /// <param name="stepSpan">The step's span.</param>
+    /// <param name="bodySpan">The loop body's span.</param>
+    /// <returns><see langword="true"/> when the declaration is scoped to the body.</returns>
+    /// <remarks>A local or local function is always declared in source, so its first location is that declaration.</remarks>
+    private static bool IsDeclaredInBodyOutsideStep(ISymbol symbol, TextSpan stepSpan, TextSpan bodySpan)
+    {
+        var declared = symbol.Locations[0].SourceSpan;
+        return bodySpan.Contains(declared) && !stepSpan.Contains(declared);
     }
 
     /// <summary>Returns whether the body before its trailing step writes the counter.</summary>

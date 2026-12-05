@@ -58,7 +58,7 @@ public class CollectionNativeMethodCodeFixProviderTests
         await provider.RegisterCodeFixesAsync(new(document, diagnostic, (action, _) => actions.Add(action), CancellationToken.None));
         await Assert.That(actions.Count).IsEqualTo(expected is null ? 0 : 1);
         var editor = await DocumentEditor.CreateAsync(document);
-        BatchEditRegistration.Register<CollectionNativeMethodCodeFixProvider>(editor, diagnostic);
+        BatchEditRegistration.Register<CollectionNativeMethodCodeFixProvider>(editor, diagnostic, CancellationToken.None);
         await Assert.That(editor.GetChangedRoot().ToFullString()).IsEqualTo(expectedSource);
         if (actions.Count == 0)
         {

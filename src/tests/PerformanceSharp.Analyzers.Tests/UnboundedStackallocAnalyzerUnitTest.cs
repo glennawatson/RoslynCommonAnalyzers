@@ -329,6 +329,107 @@ public class UnboundedStackallocAnalyzerUnitTest
             }
             """);
 
+    /// <summary>Verifies a static getter that only returns a constant is treated as bounded, in each getter shape.</summary>
+    /// <param name="property">The property declaration the length reads.</param>
+    /// <returns>A task that represents the asynchronous test operation.</returns>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    [Test]
+    [Arguments("public static int Length => DigestBytes;")]
+    [Arguments("public static int Length { get => sizeof(ulong); }")]
+    [Arguments("public static int Length { get { return 8; } }")]
+    public Task ConstantReturningStaticGetterIsCleanAsync(string property) =>
+        VerifyNet90Async($$"""
+            using System;
+
+            public static class C
+            {
+                private const int DigestBytes = sizeof(ulong);
+
+                {{property}}
+
+                public static int M()
+                {
+                    Span<byte> buffer = stackalloc byte[Length];
+                    return buffer.Length;
+                }
+            }
+            """);
+
+    /// <summary>Verifies a constant-returning static getter declared in another file is treated as bounded.</summary>
+    /// <returns>A task that represents the asynchronous test operation.</returns>
+    [Test]
+    public async Task ConstantReturningStaticGetterInAnotherFileIsCleanAsync()
+    {
+        var test = new Verify.Test { ReferenceAssemblies = AnalyzerFrameworks.Net90 };
+        test.TestState.Sources.Add("""
+            using System;
+
+            public static class C
+            {
+                public static int M()
+                {
+                    Span<byte> buffer = stackalloc byte[Sizes.Length];
+                    return buffer.Length;
+                }
+            }
+            """);
+        test.TestState.Sources.Add("""
+            public static class Sizes
+            {
+                public static int Length => 8;
+            }
+            """);
+        await test.RunAsync(CancellationToken.None);
+    }
+
+    /// <summary>Verifies static getters that are not pinned to one constant are still reported.</summary>
+    /// <param name="property">The property declaration the length reads.</param>
+    /// <returns>A task that represents the asynchronous test operation.</returns>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    [Test]
+    [Arguments("public static int Length => _length;")]
+    [Arguments("public static int Length { get; set; } = 8;")]
+    [Arguments("public static int Length { get { _length++; return 8; } }")]
+    [Arguments("public static int Length => Environment.ProcessorCount;")]
+    public Task NonConstantStaticGetterIsReportedAsync(string property) =>
+        VerifyNet90Async($$"""
+            using System;
+
+            public static class C
+            {
+                private static int _length = 8;
+
+                {{property}}
+
+                public static int M()
+                {
+                    Span<byte> buffer = {|PSH1009:stackalloc byte[Length]|};
+                    return buffer.Length;
+                }
+            }
+            """);
+
+    /// <summary>Verifies an instance getter returning a constant is still reported, since only static getters are trusted.</summary>
+    /// <returns>A task that represents the asynchronous test operation.</returns>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    [Test]
+    public Task InstanceGetterIsReportedAsync() =>
+        VerifyNet90Async(
+            """
+            using System;
+
+            public class C
+            {
+                public virtual int Length => 8;
+
+                public int M()
+                {
+                    Span<byte> buffer = {|PSH1009:stackalloc byte[Length]|};
+                    return buffer.Length;
+                }
+            }
+            """);
+
     /// <summary>Runs a verification against the .NET 9 reference assemblies.</summary>
     /// <param name="source">The test source.</param>
     /// <returns>A task that represents the asynchronous test operation.</returns>

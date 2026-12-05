@@ -9,9 +9,10 @@ namespace PerformanceSharp.Analyzers;
 /// <summary>
 /// Reports unsealed, non-abstract attribute classes (PSH1401). Reflection-based
 /// attribute lookups are cheaper on sealed attribute types because the runtime never
-/// has to consider derived attributes. The rule reports declarations, not usages, so
-/// sealing a type that is subclassed in another assembly is the author's call — see
-/// the rule docs for the breaking-change caveat.
+/// has to consider derived attributes. An attribute class that another class in the same
+/// compilation derives from, or that a type parameter is constrained to, is skipped because
+/// sealing it would not compile. Sealing a type that is subclassed in another assembly is
+/// the author's call — see the rule docs for the breaking-change caveat.
 /// </summary>
 [DiagnosticAnalyzer(LanguageNames.CSharp)]
 public sealed class Psh1401SealAttributeTypesAnalyzer : DiagnosticAnalyzer
@@ -33,15 +34,17 @@ public sealed class Psh1401SealAttributeTypesAnalyzer : DiagnosticAnalyzer
 
         CompilationStateRegistration.RegisterSymbolAction(
             context,
-            static compilation => new LazyCompilationValue<INamedTypeSymbol?>(compilation, ResolveAttributeType, runOnce: true),
+            static compilation => new AttributeSealState(
+                new LazyCompilationValue<INamedTypeSymbol?>(compilation, ResolveAttributeType, runOnce: true),
+                new SealBlockedTypeIndex(compilation)),
             AnalyzeNamedType,
             SymbolKind.NamedType);
     }
 
     /// <summary>Reports PSH1401 for an unsealed, non-abstract class deriving from <c>System.Attribute</c>.</summary>
     /// <param name="context">The symbol analysis context.</param>
-    /// <param name="attributeType">The attribute base type, resolved only for an eligible class.</param>
-    private static void AnalyzeNamedType(in SymbolAnalysisContext context, LazyCompilationValue<INamedTypeSymbol?> attributeType)
+    /// <param name="state">The per-compilation attribute type and derived-type index, each resolved on first demand.</param>
+    private static void AnalyzeNamedType(in SymbolAnalysisContext context, AttributeSealState state)
     {
         var symbol = (INamedTypeSymbol)context.Symbol;
         if (symbol.TypeKind != TypeKind.Class
@@ -49,7 +52,8 @@ public sealed class Psh1401SealAttributeTypesAnalyzer : DiagnosticAnalyzer
             || symbol.IsAbstract
             || symbol.BaseType is null
             || symbol.BaseType.SpecialType == SpecialType.System_Object
-            || !DerivesFromAttribute(symbol, attributeType))
+            || !DerivesFromAttribute(symbol, state.AttributeType)
+            || state.Blocked.IsBlocked(symbol, context.CancellationToken))
         {
             return;
         }
@@ -82,4 +86,9 @@ public sealed class Psh1401SealAttributeTypesAnalyzer : DiagnosticAnalyzer
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     private static INamedTypeSymbol? ResolveAttributeType(Compilation compilation) =>
         compilation.GetTypeByMetadataName(AttributeMetadataName);
+
+    /// <summary>The per-compilation state the symbol action reads.</summary>
+    /// <param name="AttributeType">The attribute base type, resolved on first demand.</param>
+    /// <param name="Blocked">The classes something in the compilation derives from or constrains to.</param>
+    private sealed record AttributeSealState(LazyCompilationValue<INamedTypeSymbol?> AttributeType, SealBlockedTypeIndex Blocked);
 }

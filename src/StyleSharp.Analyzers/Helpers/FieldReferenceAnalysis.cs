@@ -78,7 +78,7 @@ internal static class FieldReferenceAnalysis
             || declarator is null
             || model.GetDeclaredSymbol(declarator, cancellationToken) is not IFieldSymbol candidate
             || !IsEligible(candidate, declaration, IsStaticProperty(property))
-            || !OnlyReferencedInside(model, type, candidate, property, declaration, cancellationToken))
+            || !OnlyReferencedInside(model, type, candidate, property, cancellationToken))
         {
             return false;
         }
@@ -205,44 +205,6 @@ internal static class FieldReferenceAnalysis
         }
 
         return current.Parent is AssignmentExpressionSyntax assignment && assignment.Left == current;
-    }
-
-    /// <summary>Returns whether every bound reference to a field lies inside one allowed node, skipping one declaration.</summary>
-    /// <param name="model">The semantic model.</param>
-    /// <param name="type">The containing type.</param>
-    /// <param name="field">The field symbol.</param>
-    /// <param name="allowed">The node allowed to contain references.</param>
-    /// <param name="declarationToSkip">The declaration to skip while scanning siblings.</param>
-    /// <param name="cancellationToken">A token that cancels the operation.</param>
-    /// <returns><see langword="true"/> when all references are inside the allowed node.</returns>
-    private static bool OnlyReferencedInside(
-        SemanticModel model,
-        TypeDeclarationSyntax type,
-        IFieldSymbol field,
-        SyntaxNode allowed,
-        FieldDeclarationSyntax? declarationToSkip,
-        CancellationToken cancellationToken)
-    {
-        if (!ContainsFieldReference(model, allowed, field, cancellationToken))
-        {
-            return false;
-        }
-
-        for (var i = 0; i < type.Members.Count; i++)
-        {
-            var member = type.Members[i];
-            if (member == allowed || member == declarationToSkip)
-            {
-                continue;
-            }
-
-            if (ContainsFieldReference(model, member, field, cancellationToken))
-            {
-                return false;
-            }
-        }
-
-        return true;
     }
 
     /// <summary>Returns whether a property declares accessors or an expression body.</summary>
@@ -383,52 +345,6 @@ internal static class FieldReferenceAnalysis
 
         return false;
     }
-
-    /// <summary>Returns whether a syntax subtree contains an identifier bound to the field.</summary>
-    /// <param name="model">The semantic model.</param>
-    /// <param name="root">The subtree to inspect.</param>
-    /// <param name="field">The field symbol.</param>
-    /// <param name="cancellationToken">A token that cancels the operation.</param>
-    /// <returns><see langword="true"/> when the subtree contains a bound field reference.</returns>
-    private static bool ContainsFieldReference(
-        SemanticModel model,
-        SyntaxNode root,
-        IFieldSymbol field,
-        CancellationToken cancellationToken)
-    {
-        var children = root.ChildNodesAndTokens();
-        for (var i = 0; i < children.Count; i++)
-        {
-            var child = children[i];
-            if (!child.IsNode || child.AsNode() is not { } childNode)
-            {
-                continue;
-            }
-
-            if (ContainsFieldReference(childNode, model, field, cancellationToken))
-            {
-                return true;
-            }
-        }
-
-        return false;
-    }
-
-    /// <summary>Returns whether a subtree contains a descendant identifier bound to the supplied field.</summary>
-    /// <param name="node">The subtree to inspect.</param>
-    /// <param name="model">The semantic model.</param>
-    /// <param name="field">The field symbol.</param>
-    /// <param name="cancellationToken">A token that cancels the operation.</param>
-    /// <returns><see langword="true"/> when a matching field reference is found.</returns>
-    private static bool ContainsFieldReference(
-        SyntaxNode node,
-        SemanticModel model,
-        IFieldSymbol field,
-        CancellationToken cancellationToken) =>
-        node is IdentifierNameSyntax identifier
-            ? identifier.Identifier.ValueText == field.Name
-                && SymbolEqualityComparer.Default.Equals(model.GetSymbolInfo(identifier, cancellationToken).Symbol, field)
-            : ContainsFieldReference(model, node, field, cancellationToken);
 
     /// <summary>Finds the direct field declaration with the supplied name in the containing type.</summary>
     /// <param name="type">The containing type.</param>

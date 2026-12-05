@@ -41,7 +41,7 @@ public class Sst2410DisposableNeverDisposedCodeFixProviderTests
         await provider.RegisterCodeFixesAsync(new(document, diagnostic, (action, _) => actions.Add(action), cancellationToken));
         await Assert.That(actions).IsEmpty();
         var editor = await DocumentEditor.CreateAsync(document, cancellationToken);
-        BatchEditRegistration.Register<Sst2410DisposableNeverDisposedCodeFixProvider>(editor, diagnostic);
+        BatchEditRegistration.Register<Sst2410DisposableNeverDisposedCodeFixProvider>(editor, diagnostic, CancellationToken.None);
         await Assert.That(editor.GetChangedRoot().ToFullString()).IsEqualTo(Source);
     }
 
@@ -80,7 +80,7 @@ public class Sst2410DisposableNeverDisposedCodeFixProviderTests
         var actions = new List<CodeAction>();
         await provider.RegisterCodeFixesAsync(new(document, diagnostic, (action, _) => actions.Add(action), CancellationToken.None));
         var editor = await DocumentEditor.CreateAsync(document);
-        BatchEditRegistration.Register<Sst2410DisposableNeverDisposedCodeFixProvider>(editor, diagnostic);
+        BatchEditRegistration.Register<Sst2410DisposableNeverDisposedCodeFixProvider>(editor, diagnostic, CancellationToken.None);
         if (canRewrite)
         {
             await Assert.That(actions.Count).IsEqualTo(1);
@@ -118,7 +118,7 @@ public class Sst2410DisposableNeverDisposedCodeFixProviderTests
         await provider.RegisterCodeFixesAsync(new(document, diagnostic, (action, _) => actions.Add(action), CancellationToken.None));
         await Assert.That(actions.Count).IsEqualTo(canAwait ? 1 : 0);
         var editor = await DocumentEditor.CreateAsync(document);
-        BatchEditRegistration.Register<Sst2410DisposableNeverDisposedCodeFixProvider>(editor, diagnostic);
+        BatchEditRegistration.Register<Sst2410DisposableNeverDisposedCodeFixProvider>(editor, diagnostic, CancellationToken.None);
         var changedRoot = editor.GetChangedRoot();
         if (canAwait)
         {

@@ -560,7 +560,13 @@ public sealed class LanguageStyleCodeFixProvider : CodeFixProvider
         }
 
         return SyntaxFactory.InvocationExpression(
-            SyntaxFactory.IdentifierName(SyntaxFactory.Identifier(memberAccess.GetLeadingTrivia(), "nameof", SyntaxFactory.TriviaList(SyntaxFactory.ElasticMarker))),
+            SyntaxFactory.IdentifierName(
+                SyntaxFactory.Identifier(
+                    memberAccess.GetLeadingTrivia(),
+                    SyntaxKind.NameOfKeyword,
+                    "nameof",
+                    "nameof",
+                    SyntaxFactory.TriviaList(SyntaxFactory.ElasticMarker))),
             SyntaxFactory.ArgumentList(
                 SyntaxFactory.Token(SyntaxKind.OpenParenToken),
                 SyntaxFactory.SingletonSeparatedList(SyntaxFactory.Argument(SyntaxFactory.ParseExpression(type.ToString()))),

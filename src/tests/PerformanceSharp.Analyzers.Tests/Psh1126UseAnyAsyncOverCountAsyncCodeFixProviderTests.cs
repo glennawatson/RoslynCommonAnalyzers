@@ -47,7 +47,7 @@ public class Psh1126UseAnyAsyncOverCountAsyncCodeFixProviderTests
         await provider.RegisterCodeFixesAsync(new(document, diagnostic, (action, _) => actions.Add(action), CancellationToken.None));
         await Assert.That(actions.Count).IsEqualTo(expected is null ? 0 : 1);
         var editor = await DocumentEditor.CreateAsync(document);
-        BatchEditRegistration.Register<Psh1126UseAnyAsyncOverCountAsyncCodeFixProvider>(editor, diagnostic);
+        BatchEditRegistration.Register<Psh1126UseAnyAsyncOverCountAsyncCodeFixProvider>(editor, diagnostic, CancellationToken.None);
         var rewritten = editor.GetChangedRoot().DescendantNodes().OfType<MethodDeclarationSyntax>().Last().ExpressionBody!.Expression;
         await Assert.That(rewritten.NormalizeWhitespace().ToFullString()).IsEqualTo(SyntaxFactory.ParseExpression(expected ?? expression).NormalizeWhitespace().ToFullString());
         if (target is not BinaryExpressionSyntax binary)

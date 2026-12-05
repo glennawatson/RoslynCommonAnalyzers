@@ -82,8 +82,8 @@ public sealed class ShortCircuitOperatorRewriteUnitTest
         var tree = (await document.GetSyntaxTreeAsync())!;
         var editor = await DocumentEditor.CreateAsync(document);
 
-        ShortCircuitOperatorRewrite.FixAll.RegisterBatchEdit(editor, DiagnosticAt(tree, EagerAnd));
-        ShortCircuitOperatorRewrite.FixAll.RegisterBatchEdit(editor, DiagnosticAt(tree, "c || d"));
+        ShortCircuitOperatorRewrite.FixAll.RegisterBatchEdit(editor, DiagnosticAt(tree, EagerAnd), CancellationToken.None);
+        ShortCircuitOperatorRewrite.FixAll.RegisterBatchEdit(editor, DiagnosticAt(tree, "c || d"), CancellationToken.None);
 
         await Assert.That(editor.GetChangedRoot().ToFullString()).IsEqualTo("class C { bool M(bool a, bool b, bool c, bool d) => (a && b) & (c || d); }");
     }

@@ -41,7 +41,7 @@ public class Sst1400AccessModifierCodeFixProviderTests
         await provider.RegisterCodeFixesAsync(new(document, diagnostic, (action, _) => actions.Add(action), CancellationToken.None));
         await Assert.That(actions).IsEmpty();
         var editor = await DocumentEditor.CreateAsync(document);
-        BatchEditRegistration.Register<Sst1400AccessModifierCodeFixProvider>(editor, diagnostic);
+        BatchEditRegistration.Register<Sst1400AccessModifierCodeFixProvider>(editor, diagnostic, CancellationToken.None);
         await Assert.That(editor.GetChangedRoot().ToFullString()).IsEqualTo(Source);
     }
 
@@ -62,9 +62,40 @@ public class Sst1400AccessModifierCodeFixProviderTests
         var actions = new List<CodeAction>();
         await provider.RegisterCodeFixesAsync(new(document, diagnostic, (action, _) => actions.Add(action), CancellationToken.None));
         var editor = await DocumentEditor.CreateAsync(document, CancellationToken.None);
-        BatchEditRegistration.Register<Sst1400AccessModifierCodeFixProvider>(editor, diagnostic);
+        BatchEditRegistration.Register<Sst1400AccessModifierCodeFixProvider>(editor, diagnostic, CancellationToken.None);
         await Assert.That(actions).IsEmpty();
         await Assert.That(editor.GetChangedRoot().ToFullString()).IsEqualTo(Source);
+    }
+
+    /// <summary>Verifies a partial type part takes the accessibility another part declares, not the implicit default.</summary>
+    /// <param name="declared">The modifier the other part declares, or empty when no part declares one.</param>
+    /// <param name="expected">The modifier the fix adds.</param>
+    /// <returns>A task representing the asynchronous test.</returns>
+    [Test]
+    [Arguments("public", "public")]
+    [Arguments("internal", "internal")]
+    [Arguments("protected", "protected")]
+    [Arguments("protected internal", "protected internal")]
+    [Arguments("private protected", "private protected")]
+    [Arguments("", "private")]
+    public async Task PartialTypePartTakesTheAccessibilityOfItsOtherPartAsync(string declared, string expected)
+    {
+        var source = $"class Outer {{ {declared} partial class C {{ }} partial class C {{ }} }}";
+        using var workspace = new AdhocWorkspace();
+        var document = workspace.AddProject(nameof(Test), LanguageNames.CSharp).AddDocument(FileName, source);
+        var root = (await document.GetSyntaxRootAsync(CancellationToken.None))!;
+        var omitted = root.DescendantNodes().OfType<ClassDeclarationSyntax>().Last();
+        var properties = ImmutableDictionary<string, string?>.Empty.Add(Sst1400AccessModifierAnalyzer.ModifierKey, "private");
+        var diagnostic = Diagnostic.Create(MaintainabilityRules.AccessModifierDeclared, omitted.Identifier.GetLocation(), properties, omitted.Identifier.ValueText);
+        using var container = new ContainerConfiguration().WithPart<Sst1400AccessModifierCodeFixProvider>().CreateContainer();
+        var provider = container.GetExport<CodeFixProvider>();
+        var actions = new List<CodeAction>();
+        await provider.RegisterCodeFixesAsync(new(document, diagnostic, (action, _) => actions.Add(action), CancellationToken.None));
+        await Assert.That(actions.Count).IsEqualTo(1);
+        await Assert.That(actions[0].Title).IsEqualTo($"Add '{expected}' modifier");
+        var editor = await DocumentEditor.CreateAsync(document, CancellationToken.None);
+        BatchEditRegistration.Register<Sst1400AccessModifierCodeFixProvider>(editor, diagnostic, CancellationToken.None);
+        await Assert.That(editor.GetChangedRoot().ToFullString()).Contains($"partial class C {{ }} {expected} partial class C {{ }}");
     }
 
     /// <summary>Verifies the helper adds the requested accessibility to the member.</summary>

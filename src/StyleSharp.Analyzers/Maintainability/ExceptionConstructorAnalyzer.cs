@@ -115,19 +115,18 @@ public sealed class ExceptionConstructorAnalyzer : DiagnosticAnalyzer
             return;
         }
 
-        if (!BaseOffersAConstructorToChainTo(type))
-        {
-            return;
-        }
-
         var missing = FindMissingConstructors(type, options.RequireParameterless);
-        if (missing == StandardExceptionConstructors.None)
+        if (missing == StandardExceptionConstructors.None || !BaseOffersAConstructorToChainTo(type))
         {
             return;
         }
 
-        var properties = ImmutableDictionary<string, string?>.Empty
-            .Add(MissingConstructorsKey, ((int)missing).ToString(System.Globalization.CultureInfo.InvariantCulture));
+        // With a primary constructor every other constructor must chain to it through `: this(...)`, and the fix
+        // cannot know what to pass, so the diagnostic is reported without the property the fix reads.
+        var properties = HasPrimaryConstructor(type, context.CancellationToken)
+            ? ImmutableDictionary<string, string?>.Empty
+            : ImmutableDictionary<string, string?>.Empty
+                .Add(MissingConstructorsKey, ((int)missing).ToString(System.Globalization.CultureInfo.InvariantCulture));
 
         context.ReportDiagnostic(Diagnostic.Create(
             MaintainabilityRules.ExceptionStandardConstructors,
@@ -135,6 +134,23 @@ public sealed class ExceptionConstructorAnalyzer : DiagnosticAnalyzer
             properties,
             type.Name,
             Describe(missing)));
+    }
+
+    /// <summary>Returns whether any declaration of a type declares a primary constructor.</summary>
+    /// <param name="type">The exception type.</param>
+    /// <param name="cancellationToken">A token that cancels the syntax lookup.</param>
+    /// <returns><see langword="true"/> when a declaration has a parameter list.</returns>
+    private static bool HasPrimaryConstructor(INamedTypeSymbol type, CancellationToken cancellationToken)
+    {
+        foreach (var reference in type.DeclaringSyntaxReferences)
+        {
+            if (reference.GetSyntax(cancellationToken) is TypeDeclarationSyntax { ParameterList: not null })
+            {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /// <summary>Returns whether the base exception offers a constructor the standard ones can chain to.</summary>

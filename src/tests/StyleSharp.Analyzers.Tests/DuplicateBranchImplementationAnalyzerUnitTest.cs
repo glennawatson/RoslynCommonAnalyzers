@@ -586,7 +586,7 @@ public class DuplicateBranchImplementationAnalyzerUnitTest
         await provider.RegisterCodeFixesAsync(new(document, diagnostic, (action, _) => actions.Add(action), CancellationToken.None));
         await Assert.That(actions).IsEmpty();
         var editor = await DocumentEditor.CreateAsync(document);
-        BatchEditRegistration.Register<Sst2414DuplicateBranchImplementationCodeFixProvider>(editor, diagnostic);
+        BatchEditRegistration.Register<Sst2414DuplicateBranchImplementationCodeFixProvider>(editor, diagnostic, CancellationToken.None);
         await Assert.That(editor.GetChangedRoot().ToFullString()).IsEqualTo(root.ToFullString());
     }
 }

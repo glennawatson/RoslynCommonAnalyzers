@@ -43,7 +43,7 @@ public sealed class Sst1402MoveTypeToFileCodeFixProvider : CodeFixProvider
             return;
         }
 
-        var root = await context.Document.GetSyntaxRootAsync(context.CancellationToken).ConfigureAwait(false);
+        var root = await context.Document.GetRequiredSyntaxRootAsync(context.CancellationToken).ConfigureAwait(false);
         var tree = await context.Document.GetSyntaxTreeAsync(context.CancellationToken).ConfigureAwait(false);
 
         // A type inside a conditional region belongs to the configurations that region selects, and a file
@@ -105,7 +105,7 @@ public sealed class Sst1402MoveTypeToFileCodeFixProvider : CodeFixProvider
             return document.Project.Solution;
         }
 
-        var root = await document.GetSyntaxRootAsync(cancellationToken).ConfigureAwait(false);
+        var root = await document.GetRequiredSyntaxRootAsync(cancellationToken).ConfigureAwait(false);
         if (root is not CompilationUnitSyntax compilationUnit || moves.Count == 0)
         {
             return document.Project.Solution;
@@ -422,7 +422,7 @@ public sealed class Sst1402MoveTypeToFileCodeFixProvider : CodeFixProvider
     /// <returns>The updated solution.</returns>
     private static async Task<Solution> FixDocumentAsync(Solution solution, Document document, ImmutableArray<Diagnostic> diagnostics, CancellationToken cancellationToken)
     {
-        var root = await document.GetSyntaxRootAsync(cancellationToken).ConfigureAwait(false);
+        var root = await document.GetRequiredSyntaxRootAsync(cancellationToken).ConfigureAwait(false);
         var tree = await document.GetSyntaxTreeAsync(cancellationToken).ConfigureAwait(false);
         if (root is not CompilationUnitSyntax || tree is null)
         {

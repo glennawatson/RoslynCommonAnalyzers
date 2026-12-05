@@ -4,7 +4,6 @@
 
 using System.Collections.Generic;
 using System.Runtime.CompilerServices;
-using System.Threading;
 
 using Microsoft.CodeAnalysis.Text;
 
@@ -33,43 +32,53 @@ public sealed class Sst1426PragmaWarningDisableCodeFixProvider : CodeFixProvider
     public override FixAllProvider GetFixAllProvider() => WellKnownFixAllProviders.BatchFixer;
 
     /// <inheritdoc/>
-    public override Task RegisterCodeFixesAsync(CodeFixContext context) =>
-        TargetCodeFix.RegisterAsync(
-            context,
-            "Replace '#pragma warning disable' with [SuppressMessage]",
-            nameof(Sst1426PragmaWarningDisableCodeFixProvider),
-            CanReplace,
-            static (document, diagnostic, cancellationToken) => ReplaceAsync(document, diagnostic.Location.SourceSpan, cancellationToken));
-
-    /// <summary>Returns whether a reported disable directive names only analyzer codes and suppresses exactly one member.</summary>
-    /// <param name="root">The syntax root.</param>
-    /// <param name="diagnostic">The diagnostic to resolve.</param>
-    /// <returns><see langword="true"/> when the directive can move onto its member as an attribute.</returns>
-    private static bool CanReplace(SyntaxNode root, Diagnostic diagnostic)
+    public override async Task RegisterCodeFixesAsync(CodeFixContext context)
     {
-        var trivia = root.FindTrivia(diagnostic.Location.SourceSpan.Start);
-        return trivia.GetStructure() is PragmaWarningDirectiveTriviaSyntax disable
-            && !ContainsCompilerCode(disable)
-            && trivia.Token.Parent?.FirstAncestorOrSelf<MemberDeclarationSyntax>() is { } member
-            && SuppressesOneMember(disable, member);
+        var root = await context.Document.GetRequiredSyntaxRootAsync(context.CancellationToken).ConfigureAwait(false);
+        foreach (var diagnostic in context.Diagnostics)
+        {
+            var start = diagnostic.Location.SourceSpan.Start;
+            if (!TryFindTarget(root, start, out var disable, out var member))
+            {
+                continue;
+            }
+
+            context.RegisterCodeFix(
+                CodeAction.Create(
+                    "Replace '#pragma warning disable' with [SuppressMessage]",
+                    _ => Task.FromResult(Replace(context.Document, root, start, disable, member)),
+                    nameof(Sst1426PragmaWarningDisableCodeFixProvider)),
+                diagnostic);
+        }
+    }
+
+    /// <summary>Finds an analyzer-only disable directive at a position and the one member it suppresses.</summary>
+    /// <param name="root">The syntax root.</param>
+    /// <param name="position">The start of the directive.</param>
+    /// <param name="disable">The disable directive.</param>
+    /// <param name="member">The member the directive suppresses.</param>
+    /// <returns><see langword="true"/> when the directive can move onto its member as an attribute.</returns>
+    private static bool TryFindTarget(
+        SyntaxNode root,
+        int position,
+        [NotNullWhen(true)] out PragmaWarningDirectiveTriviaSyntax? disable,
+        [NotNullWhen(true)] out MemberDeclarationSyntax? member)
+    {
+        var trivia = root.FindTrivia(position);
+        disable = trivia.GetStructure() as PragmaWarningDirectiveTriviaSyntax;
+        member = trivia.Token.Parent?.FirstAncestorOrSelf<MemberDeclarationSyntax>();
+        return disable is not null && !ContainsCompilerCode(disable) && member is not null && SuppressesOneMember(disable, member);
     }
 
     /// <summary>Moves the codes of an analyzer-only disable directive onto a member-level [SuppressMessage].</summary>
     /// <param name="document">The document being fixed.</param>
-    /// <param name="disableSpan">The source span of the disable directive.</param>
-    /// <param name="cancellationToken">A token that cancels the operation.</param>
+    /// <param name="root">The document's syntax root.</param>
+    /// <param name="disableStart">The start of the disable directive.</param>
+    /// <param name="disable">The disable directive.</param>
+    /// <param name="member">The member the directive suppresses.</param>
     /// <returns>The updated document.</returns>
-    private static async Task<Document> ReplaceAsync(Document document, TextSpan disableSpan, CancellationToken cancellationToken)
+    private static Document Replace(Document document, SyntaxNode root, int disableStart, PragmaWarningDirectiveTriviaSyntax disable, MemberDeclarationSyntax member)
     {
-        var root = await document.GetSyntaxRootAsync(cancellationToken).ConfigureAwait(false);
-        if (root is null
-            || root.FindTrivia(disableSpan.Start).GetStructure() is not PragmaWarningDirectiveTriviaSyntax disable
-            || root.FindTrivia(disableSpan.Start).Token.Parent?.FirstAncestorOrSelf<MemberDeclarationSyntax>() is not { } member
-            || !SuppressesOneMember(disable, member))
-        {
-            return document;
-        }
-
         var movedCodes = CodesOf(disable);
         var restore = FindMatchingRestore(disable, movedCodes);
         var restoreStart = restore?.SpanStart;
@@ -82,7 +91,7 @@ public sealed class Sst1426PragmaWarningDisableCodeFixProvider : CodeFixProvider
         // Each directive contributes itself and at most one indentation trivia.
         const int DirectivePairTriviaCapacity = 4;
         var removals = new List<SyntaxTrivia>(DirectivePairTriviaCapacity);
-        CollectDirectiveLine(root.FindTrivia(disableSpan.Start), removals);
+        CollectDirectiveLine(root.FindTrivia(disableStart), removals);
         if (restoreStart is { } start)
         {
             CollectDirectiveLine(root.FindTrivia(start), removals);

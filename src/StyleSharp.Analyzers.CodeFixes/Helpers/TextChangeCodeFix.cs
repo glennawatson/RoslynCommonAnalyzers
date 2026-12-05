@@ -24,12 +24,8 @@ internal static class TextChangeCodeFix
         string equivalenceKey,
         Func<SourceText, SyntaxNode, Diagnostic, List<TextChange>, bool> tryAppendChanges)
     {
-        var root = await context.Document.GetSyntaxRootAsync(context.CancellationToken).ConfigureAwait(false);
+        var root = await context.Document.GetRequiredSyntaxRootAsync(context.CancellationToken).ConfigureAwait(false);
         var text = await context.Document.GetTextAsync(context.CancellationToken).ConfigureAwait(false);
-        if (root is null)
-        {
-            return;
-        }
 
         foreach (var diagnostic in context.Diagnostics)
         {
@@ -97,11 +93,7 @@ internal static class TextChangeCodeFix
         string equivalenceKey,
         Action<SourceText, SyntaxNode, Diagnostic, List<TextChange>> appendChanges)
     {
-        var root = await context.Document.GetSyntaxRootAsync(context.CancellationToken).ConfigureAwait(false);
-        if (root is null)
-        {
-            return;
-        }
+        var root = await context.Document.GetRequiredSyntaxRootAsync(context.CancellationToken).ConfigureAwait(false);
 
         foreach (var diagnostic in context.Diagnostics)
         {
@@ -163,12 +155,8 @@ internal static class TextChangeCodeFix
         string equivalenceKey,
         Action<SourceText, SyntaxNode, Diagnostic, List<TextChange>> appendChanges)
     {
-        var root = await context.Document.GetSyntaxRootAsync(context.CancellationToken).ConfigureAwait(false);
+        var root = await context.Document.GetRequiredSyntaxRootAsync(context.CancellationToken).ConfigureAwait(false);
         var text = await context.Document.GetTextAsync(context.CancellationToken).ConfigureAwait(false);
-        if (root is null)
-        {
-            return;
-        }
 
         foreach (var diagnostic in context.Diagnostics)
         {
@@ -198,12 +186,8 @@ internal static class TextChangeCodeFix
         Action<SourceText, SyntaxNode, Diagnostic, List<TextChange>> appendChanges,
         CancellationToken cancellationToken)
     {
-        var root = await document.GetSyntaxRootAsync(cancellationToken).ConfigureAwait(false);
+        var root = await document.GetRequiredSyntaxRootAsync(cancellationToken).ConfigureAwait(false);
         var text = await document.GetTextAsync(cancellationToken).ConfigureAwait(false);
-        if (root is null)
-        {
-            return document;
-        }
 
         var changes = new List<TextChange>(InitialChangeCapacity);
         appendChanges(text, root, diagnostic, changes);
@@ -222,12 +206,8 @@ internal static class TextChangeCodeFix
         Func<SourceText, SyntaxNode, Diagnostic, List<TextChange>, bool> tryAppendChanges,
         CancellationToken cancellationToken)
     {
-        var root = await document.GetSyntaxRootAsync(cancellationToken).ConfigureAwait(false);
+        var root = await document.GetRequiredSyntaxRootAsync(cancellationToken).ConfigureAwait(false);
         var text = await document.GetTextAsync(cancellationToken).ConfigureAwait(false);
-        if (root is null)
-        {
-            return document;
-        }
 
         var changes = new List<TextChange>(InitialChangeCapacity);
         return tryAppendChanges(text, root, diagnostic, changes)

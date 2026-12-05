@@ -31,7 +31,7 @@ public sealed class Sst2287UseForOverWhileCodeFixProvider : CodeFixProvider
         context.CancellationToken.ThrowIfCancellationRequested();
         if (!context.Document.TryGetSyntaxRoot(out var root))
         {
-            root = await context.Document.GetSyntaxRootAsync(context.CancellationToken).ConfigureAwait(false);
+            root = await context.Document.GetRequiredSyntaxRootAsync(context.CancellationToken).ConfigureAwait(false);
         }
 
         if (root is null)
@@ -53,7 +53,7 @@ public sealed class Sst2287UseForOverWhileCodeFixProvider : CodeFixProvider
             if (model is null
                 && !context.Document.TryGetSemanticModel(out model))
             {
-                model = await context.Document.GetSemanticModelAsync(context.CancellationToken).ConfigureAwait(false);
+                model = await context.Document.GetRequiredSemanticModelAsync(context.CancellationToken).ConfigureAwait(false);
             }
 
             if (model is null

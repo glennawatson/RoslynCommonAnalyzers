@@ -187,17 +187,13 @@ public sealed class Ses1004GuidAsSecretAnalyzer : DiagnosticAnalyzer
                 }
                 : default;
 
-            if (!parameters.IsDefaultOrEmpty)
+            if (!parameters.IsDefaultOrEmpty && FindParameter(argument, arguments, parameters) is { } parameter)
             {
-                var parameter = FindParameter(argument, arguments, parameters);
-                if (parameter is { IsParams: false })
-                {
-                    return parameter.Name;
-                }
+                return parameter.Name;
             }
         }
 
-        // Expanded params arguments and dynamically bound or unresolved calls retain Roslyn's operation-based mapping.
+        // Dynamically bound or unresolved calls retain Roslyn's operation-based mapping.
         return model.GetOperation(argument, cancellationToken) is IArgumentOperation { Parameter.Name: { } parameterName } ? parameterName : null;
     }
 
@@ -224,8 +220,10 @@ public sealed class Ses1004GuidAsSecretAnalyzer : DiagnosticAnalyzer
             return null;
         }
 
+        // A call that bound cleanly takes more positional arguments than parameters only through a params parameter,
+        // and every argument from there onwards binds to it, whether expanded or passed as an array.
         var index = arguments.Arguments.IndexOf(argument);
-        return index >= 0 && index < parameters.Length ? parameters[index] : null;
+        return parameters[Math.Min(index, parameters.Length - 1)];
     }
 
     /// <summary>Returns the name of the member (method, property, accessor's property, or local function) enclosing a node.</summary>

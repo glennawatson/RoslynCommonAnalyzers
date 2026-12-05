@@ -76,6 +76,19 @@ public class ExceptionConstructorAnalyzerUnitTest
             }
             """);
 
+    /// <summary>
+    /// Verifies an exception with a primary constructor, in this or another partial declaration, is still reported
+    /// but gets no code fix: every added constructor would have to chain to the primary one.
+    /// </summary>
+    /// <param name="source">The exception declarations.</param>
+    /// <returns>A task representing the asynchronous operation.</returns>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    [Test]
+    [Arguments("public class {|SST1488:WidgetException|}(int code) : System.Exception\n{\n    public int Code { get; } = code;\n}\n")]
+    [Arguments("public partial class {|SST1488:WidgetException|}(int code) : System.Exception\n{\n    public int Code { get; } = code;\n}\n\npublic partial class WidgetException\n{\n}\n")]
+    public Task PrimaryConstructorExceptionIsReportedWithoutFixAsync(string source) =>
+        VerifyAsync(source, source);
+
     /// <summary>Verifies an exception that cannot wrap a cause is reported.</summary>
     /// <returns>A task representing the asynchronous operation.</returns>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
@@ -475,7 +488,7 @@ public class ExceptionConstructorAnalyzerUnitTest
         await provider.RegisterCodeFixesAsync(new(document, diagnostic, (action, _) => actions.Add(action), CancellationToken.None));
         await Assert.That(actions).IsEmpty();
         var editor = await DocumentEditor.CreateAsync(document);
-        BatchEditRegistration.Register<Sst1488ExceptionStandardConstructorsCodeFixProvider>(editor, diagnostic);
+        BatchEditRegistration.Register<Sst1488ExceptionStandardConstructorsCodeFixProvider>(editor, diagnostic, CancellationToken.None);
         await Assert.That(editor.GetChangedRoot().ToFullString()).IsEqualTo(Source);
     }
 
@@ -521,7 +534,7 @@ public class ExceptionConstructorAnalyzerUnitTest
         await Assert.That(constructors[1].GetLeadingTrivia().ToFullString()).Contains("<summary>");
         await Assert.That(changedClass.Members.Last()).IsTypeOf<PropertyDeclarationSyntax>();
         var editor = await DocumentEditor.CreateAsync(document);
-        BatchEditRegistration.Register<Sst1488ExceptionStandardConstructorsCodeFixProvider>(editor, diagnostic);
+        BatchEditRegistration.Register<Sst1488ExceptionStandardConstructorsCodeFixProvider>(editor, diagnostic, CancellationToken.None);
         await Assert.That(editor.GetChangedRoot().NormalizeWhitespace().ToFullString()).IsEqualTo(changedRoot.NormalizeWhitespace().ToFullString());
     }
 
@@ -540,7 +553,7 @@ public class ExceptionConstructorAnalyzerUnitTest
         var replacement = Microsoft.CodeAnalysis.CSharp.SyntaxFactory.StructDeclaration("Replacement");
         editor.ReplaceNode(declaration, (current, _) => current.CopyAnnotationsTo(replacement));
         using var container = new ContainerConfiguration().WithPart<Sst1488ExceptionStandardConstructorsCodeFixProvider>().CreateContainer();
-        BatchEditRegistration.Register<Sst1488ExceptionStandardConstructorsCodeFixProvider>(editor, diagnostic);
+        BatchEditRegistration.Register<Sst1488ExceptionStandardConstructorsCodeFixProvider>(editor, diagnostic, CancellationToken.None);
         var changed = editor.GetChangedRoot().DescendantNodes().OfType<StructDeclarationSyntax>().Single();
         await Assert.That(changed.Identifier.ValueText).IsEqualTo("Replacement");
         await Assert.That(changed.Members).IsEmpty();

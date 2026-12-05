@@ -6,6 +6,7 @@ using System.Runtime.CompilerServices;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
 using Microsoft.CodeAnalysis.CSharp.Syntax;
+using RoslynCommon.Analyzers.Tests;
 using VerifyAutoProperty = StyleSharp.Analyzers.Tests.CSharpCodeFixVerifier<
     StyleSharp.Analyzers.Sst1420TrivialAutoPropertyAnalyzer,
     StyleSharp.Analyzers.Sst1420TrivialAutoPropertyCodeFixProvider>;
@@ -54,6 +55,23 @@ public class TrivialAutoPropertyAnalyzerUnitTest
             {
                 private static readonly int[] Names = { 1, 2 };
                 {{initialization}}
+            }
+            """);
+
+    /// <summary>Verifies a backing field read by a sibling declarator's initializer is not reported.</summary>
+    /// <returns>A task representing the asynchronous test.</returns>
+    [Test]
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    public Task FieldReadBySiblingDeclaratorIsCleanAsync() =>
+        VerifyAutoProperty.VerifyAnalyzerAsync(
+            """
+            public class C
+            {
+                private static readonly int _value = 1, _copy = _value;
+
+                public static int Value => _value;
+
+                public static int Copy => _copy + 1;
             }
             """);
 
@@ -381,6 +399,43 @@ public class TrivialAutoPropertyAnalyzerUnitTest
                 private const int Limit = 5;
 
                 public static int Value => Limit;
+            }
+            """);
+
+    /// <summary>Verifies an array field exposed as a span is left alone; a static ref-like auto-property does not compile.</summary>
+    /// <returns>A task representing the asynchronous operation.</returns>
+    [Test]
+    public async Task ArrayFieldExposedAsSpanIsCleanAsync()
+    {
+        var test = new VerifyAutoProperty.Test
+        {
+            ReferenceAssemblies = AnalyzerFrameworks.Net90,
+            TestCode = """
+                using System;
+
+                internal static class Lookup
+                {
+                    private static readonly float[] Table = [0F, 1F];
+
+                    internal static ReadOnlySpan<float> Values => Table;
+                }
+                """,
+        };
+        await test.RunAsync(CancellationToken.None);
+    }
+
+    /// <summary>Verifies a field read through an implicit conversion is left alone; the auto-property would store another type.</summary>
+    /// <returns>A task representing the asynchronous operation.</returns>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    [Test]
+    public Task FieldOfAnotherTypeIsCleanAsync() =>
+        VerifyAutoProperty.VerifyAnalyzerAsync(
+            """
+            public class C
+            {
+                private readonly int[] _values = new int[2];
+
+                public System.Collections.Generic.IReadOnlyList<int> Values => _values;
             }
             """);
 

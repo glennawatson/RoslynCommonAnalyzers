@@ -41,7 +41,7 @@ public class ConstraintClauseOrderAnalyzerUnitTest
         await provider.RegisterCodeFixesAsync(new(document, diagnostic, (action, _) => actions.Add(action), CancellationToken.None));
         await Assert.That(actions).IsEmpty();
         var editor = await DocumentEditor.CreateAsync(document);
-        BatchEditRegistration.Register<Sst1221ConstraintClauseOrderCodeFixProvider>(editor, diagnostic);
+        BatchEditRegistration.Register<Sst1221ConstraintClauseOrderCodeFixProvider>(editor, diagnostic, CancellationToken.None);
         await Assert.That(editor.GetChangedRoot().ToFullString()).IsEqualTo(source);
     }
 
@@ -61,7 +61,7 @@ public class ConstraintClauseOrderAnalyzerUnitTest
         var diagnostic = Diagnostic.Create(OrderingRules.ConstraintClauseOrder, root.DescendantNodes().OfType<TypeParameterConstraintClauseSyntax>().Last().GetLocation());
         using var container = new ContainerConfiguration().WithPart<Sst1221ConstraintClauseOrderCodeFixProvider>().CreateContainer();
         var editor = await DocumentEditor.CreateAsync(document);
-        BatchEditRegistration.Register<Sst1221ConstraintClauseOrderCodeFixProvider>(editor, diagnostic);
+        BatchEditRegistration.Register<Sst1221ConstraintClauseOrderCodeFixProvider>(editor, diagnostic, CancellationToken.None);
         var reordered = editor.GetChangedRoot().DescendantNodes().OfType<TypeParameterConstraintClauseSyntax>().ToArray();
         await Assert.That(string.Join(',', reordered.Select(static clause => clause.Name.Identifier.ValueText))).IsEqualTo("T,U");
         await Assert.That(Array.TrueForAll(reordered, static clause => clause.Constraints.Count == 0 && clause.ColonToken.TrailingTrivia.ToFullString() == " ")).IsTrue();

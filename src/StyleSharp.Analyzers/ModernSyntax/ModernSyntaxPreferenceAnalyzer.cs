@@ -125,14 +125,32 @@ public sealed class ModernSyntaxPreferenceAnalyzer : DiagnosticAnalyzer
     {
         var lambda = (ParenthesizedLambdaExpressionSyntax)context.Node;
         if (!CanUseImplicitParameterTypes(lambda)
-            || (!HasExplicitLambdaTarget(lambda)
-                && context.SemanticModel.GetTypeInfo(lambda, context.CancellationToken).ConvertedType is null)
+            || IsNaturallyTyped(lambda)
+            || !IsTargetTypedToDelegate(lambda, context.SemanticModel, context.CancellationToken)
             || !OmittingParameterTypesPreservesCallBinding(lambda, context.SemanticModel, context.CancellationToken))
         {
             return;
         }
 
         context.ReportDiagnostic(Diagnostic.Create(ModernSyntaxRules.UseImplicitLambdaParameterTypes, lambda.ParameterList.GetLocation()));
+    }
+
+    /// <summary>Returns whether the lambda has no target and only its own parameter types give it a delegate type.</summary>
+    /// <param name="lambda">The lambda.</param>
+    /// <returns><see langword="true"/> for <c>var f = (int x) =&gt; x;</c>, which needs the types written.</returns>
+    private static bool IsNaturallyTyped(ParenthesizedLambdaExpressionSyntax lambda) =>
+        lambda.Parent is EqualsValueClauseSyntax { Parent: VariableDeclaratorSyntax { Parent: VariableDeclarationSyntax { Type: IdentifierNameSyntax { Identifier.Text: "var" } } } };
+
+    /// <summary>Returns whether the lambda converts to a delegate type, or an expression tree of one, that supplies its parameter types.</summary>
+    /// <param name="lambda">The lambda.</param>
+    /// <param name="model">The semantic model.</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <returns><see langword="false"/> for a target such as <c>Delegate</c> or <c>object</c>, which cannot infer the parameter types.</returns>
+    private static bool IsTargetTypedToDelegate(ParenthesizedLambdaExpressionSyntax lambda, SemanticModel model, CancellationToken cancellationToken)
+    {
+        var converted = model.GetTypeInfo(lambda, cancellationToken).ConvertedType;
+        return converted is { TypeKind: TypeKind.Delegate }
+            or INamedTypeSymbol { Name: "Expression", IsGenericType: true, TypeArguments: [{ TypeKind: TypeKind.Delegate }] };
     }
 
     /// <summary>Reports single-statement accessors that can use an expression body.</summary>
@@ -166,21 +184,6 @@ public sealed class ModernSyntaxPreferenceAnalyzer : DiagnosticAnalyzer
     private static bool DefersToWholeMemberExpressionBody(AccessorDeclarationSyntax accessor) =>
         accessor.IsKind(SyntaxKind.GetAccessorDeclaration)
             && ExpressionBodyAnalyzer.AccessorListCollapsesToExpressionBody(accessor.Parent as AccessorListSyntax);
-
-    /// <summary>Returns whether syntax already supplies a direct explicit target for the lambda.</summary>
-    /// <param name="lambda">The lambda.</param>
-    /// <returns><see langword="true"/> for explicit variable or field initializers.</returns>
-    private static bool HasExplicitLambdaTarget(ParenthesizedLambdaExpressionSyntax lambda) =>
-        lambda.Parent is EqualsValueClauseSyntax
-        {
-            Parent: VariableDeclaratorSyntax
-            {
-                Parent: VariableDeclarationSyntax
-                {
-                    Type: not IdentifierNameSyntax { Identifier.Text: "var" }
-                }
-            }
-        };
 
     /// <summary>Returns whether removing lambda parameter types keeps an overloadable call bound to the same symbol.</summary>
     /// <param name="lambda">The lambda to simplify.</param>

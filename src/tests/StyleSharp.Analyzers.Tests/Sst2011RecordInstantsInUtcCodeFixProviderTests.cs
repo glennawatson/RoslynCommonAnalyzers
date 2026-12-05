@@ -44,7 +44,7 @@ public class Sst2011RecordInstantsInUtcCodeFixProviderTests
         await Assert.That(edit is not null).IsEqualTo(expected is not null);
         await Assert.That(edit?.Replacement.ToString()).IsEqualTo(expected);
         var editor = await DocumentEditor.CreateAsync(document);
-        BatchEditRegistration.Register<Sst2011RecordInstantsInUtcCodeFixProvider>(editor, diagnostic);
+        BatchEditRegistration.Register<Sst2011RecordInstantsInUtcCodeFixProvider>(editor, diagnostic, CancellationToken.None);
         var expectedSource = $"class C {{ object M() => {expected ?? expression}; }} class DateTime {{ {members} }}";
         await Assert.That(editor.GetChangedRoot().ToFullString()).IsEqualTo(expectedSource);
     }

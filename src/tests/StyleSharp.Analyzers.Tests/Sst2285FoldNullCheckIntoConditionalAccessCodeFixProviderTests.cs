@@ -42,7 +42,7 @@ public class Sst2285FoldNullCheckIntoConditionalAccessCodeFixProviderTests
         await provider.RegisterCodeFixesAsync(new(document, diagnostic, (action, _) => actions.Add(action), CancellationToken.None));
         await Assert.That(actions).IsEmpty();
         var editor = await DocumentEditor.CreateAsync(document);
-        BatchEditRegistration.Register<Sst2285FoldNullCheckIntoConditionalAccessCodeFixProvider>(editor, diagnostic);
+        BatchEditRegistration.Register<Sst2285FoldNullCheckIntoConditionalAccessCodeFixProvider>(editor, diagnostic, CancellationToken.None);
         await Assert.That(editor.GetChangedRoot().ToFullString()).IsEqualTo(source);
     }
 }

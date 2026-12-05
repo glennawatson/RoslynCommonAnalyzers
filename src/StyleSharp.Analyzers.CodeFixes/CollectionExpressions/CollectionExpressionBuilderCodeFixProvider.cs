@@ -92,7 +92,7 @@ public sealed class CollectionExpressionBuilderCodeFixProvider : CodeFixProvider
                 continue;
             }
 
-            if (i <= end)
+            if (i > start && i <= end)
             {
                 continue;
             }

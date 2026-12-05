@@ -53,7 +53,7 @@ public class IntegerDivisionAsFloatingPointAnalyzerUnitTest
         await Assert.That(actions).IsEmpty();
         await Assert.That(ReplaceNodeCodeFix.Apply(document, root, diagnostic, Sst1477IntegerDivisionAsFloatingPointCodeFixProvider.TryRewrite)).IsSameReferenceAs(document);
         var editor = await DocumentEditor.CreateAsync(document);
-        BatchEditRegistration.Register<Sst1477IntegerDivisionAsFloatingPointCodeFixProvider>(editor, diagnostic);
+        BatchEditRegistration.Register<Sst1477IntegerDivisionAsFloatingPointCodeFixProvider>(editor, diagnostic, CancellationToken.None);
         await Assert.That(editor.GetChangedRoot().ToFullString()).IsEqualTo(source);
     }
 
@@ -93,7 +93,7 @@ public class IntegerDivisionAsFloatingPointAnalyzerUnitTest
         var applied = operations.OfType<ApplyChangesOperation>().Single().ChangedSolution.GetDocument(document.Id)!;
         await Assert.That((await applied.GetSyntaxRootAsync())!.NormalizeWhitespace().ToFullString()).IsEqualTo(changedRoot.NormalizeWhitespace().ToFullString());
         var editor = await DocumentEditor.CreateAsync(document);
-        BatchEditRegistration.Register<Sst1477IntegerDivisionAsFloatingPointCodeFixProvider>(editor, diagnostic);
+        BatchEditRegistration.Register<Sst1477IntegerDivisionAsFloatingPointCodeFixProvider>(editor, diagnostic, CancellationToken.None);
         await Assert.That(editor.GetChangedRoot().NormalizeWhitespace().ToFullString()).IsEqualTo(changedRoot.NormalizeWhitespace().ToFullString());
     }
 

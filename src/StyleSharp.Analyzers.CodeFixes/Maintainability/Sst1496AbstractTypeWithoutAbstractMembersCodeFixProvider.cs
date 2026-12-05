@@ -40,11 +40,7 @@ public sealed class Sst1496AbstractTypeWithoutAbstractMembersCodeFixProvider : C
     /// <inheritdoc/>
     public override async Task RegisterCodeFixesAsync(CodeFixContext context)
     {
-        var root = await context.Document.GetSyntaxRootAsync(context.CancellationToken).ConfigureAwait(false);
-        if (root is null)
-        {
-            return;
-        }
+        var root = await context.Document.GetRequiredSyntaxRootAsync(context.CancellationToken).ConfigureAwait(false);
 
         foreach (var diagnostic in context.Diagnostics)
         {
@@ -122,12 +118,8 @@ public sealed class Sst1496AbstractTypeWithoutAbstractMembersCodeFixProvider : C
             return false;
         }
 
-        var model = await document.GetSemanticModelAsync(cancellationToken).ConfigureAwait(false);
-        if (model?.GetDeclaredSymbol(declaration, cancellationToken) is not { } type)
-        {
-            return false;
-        }
-
+        var model = await document.GetRequiredSemanticModelAsync(cancellationToken).ConfigureAwait(false);
+        var type = model.GetDeclaredSymbol(declaration, cancellationToken)!;
         if (HasSelfConstraint(type))
         {
             return false;
@@ -199,14 +191,16 @@ public sealed class Sst1496AbstractTypeWithoutAbstractMembersCodeFixProvider : C
             foreach (var location in reference.Locations)
             {
                 var document = location.Document;
-                var root = await document.GetSyntaxRootAsync(cancellationToken).ConfigureAwait(false);
-                if (root?.FindNode(location.Location.SourceSpan).FirstAncestorOrSelf<TypeConstraintSyntax>() is not { } constraint)
+                var root = await document.GetRequiredSyntaxRootAsync(cancellationToken).ConfigureAwait(false);
+                if (root.FindNode(location.Location.SourceSpan).FirstAncestorOrSelf<TypeConstraintSyntax>() is not { } constraint)
                 {
                     continue;
                 }
 
-                var model = await document.GetSemanticModelAsync(cancellationToken).ConfigureAwait(false);
-                if (SymbolEqualityComparer.Default.Equals(model?.GetTypeInfo(constraint.Type, cancellationToken).Type?.OriginalDefinition, type))
+                var model = await document.GetRequiredSemanticModelAsync(cancellationToken).ConfigureAwait(false);
+
+                // A type syntax always binds to a type, an error type at worst.
+                if (SymbolEqualityComparer.Default.Equals(model.GetTypeInfo(constraint.Type, cancellationToken).Type!.OriginalDefinition, type))
                 {
                     return true;
                 }

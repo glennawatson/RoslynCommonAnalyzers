@@ -39,11 +39,11 @@ public sealed class RecordInitOnlyCodeFixProvider : CodeFixProvider
     /// <returns>The updated document.</returns>
     internal static async Task<Document> ConvertAsync(Document document, AccessorDeclarationSyntax accessor, CancellationToken cancellationToken)
     {
-        var root = await document.GetSyntaxRootAsync(cancellationToken).ConfigureAwait(false);
+        var root = await document.GetRequiredSyntaxRootAsync(cancellationToken).ConfigureAwait(false);
 
         var initAccessor = ToInitAccessor(accessor);
 
-        return document.WithSyntaxRoot(root!.ReplaceNode(accessor, initAccessor));
+        return document.WithSyntaxRoot(root.ReplaceNode(accessor, initAccessor));
     }
 
     /// <summary>Resolves a diagnostic to the set accessor it was reported on.</summary>

@@ -44,7 +44,7 @@ public sealed class Psh1410AggressiveInliningCodeFixProvider : CodeFixProvider
     /// <inheritdoc/>
     public override async Task RegisterCodeFixesAsync(CodeFixContext context)
     {
-        var root = await context.Document.GetSyntaxRootAsync(context.CancellationToken).ConfigureAwait(false);
+        var root = await context.Document.GetRequiredSyntaxRootAsync(context.CancellationToken).ConfigureAwait(false);
         if (root is not CompilationUnitSyntax unit || !CanWriteAttribute(unit))
         {
             return;
@@ -352,7 +352,7 @@ public sealed class Psh1410AggressiveInliningCodeFixProvider : CodeFixProvider
         /// <inheritdoc/>
         protected override async Task<Document?> FixAllAsync(FixAllContext fixAllContext, Document document, ImmutableArray<Diagnostic> diagnostics)
         {
-            var root = await document.GetSyntaxRootAsync(fixAllContext.CancellationToken).ConfigureAwait(false);
+            var root = await document.GetRequiredSyntaxRootAsync(fixAllContext.CancellationToken).ConfigureAwait(false);
             return root is not CompilationUnitSyntax unit || !CanWriteAttribute(unit)
                 ? document
                 : Apply(document, unit, diagnostics);

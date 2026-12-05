@@ -35,7 +35,7 @@ public class NameSimplificationCodeFixProviderTests
         await Assert.That(actions).IsEmpty();
         await Assert.That(ReplaceNodeCodeFix.Apply(document, root, diagnostic, NameSimplificationCodeFixProvider.TryRewrite)).IsSameReferenceAs(document);
         var editor = await DocumentEditor.CreateAsync(document);
-        BatchEditRegistration.Register<NameSimplificationCodeFixProvider>(editor, diagnostic);
+        BatchEditRegistration.Register<NameSimplificationCodeFixProvider>(editor, diagnostic, CancellationToken.None);
         await Assert.That(editor.GetChangedRoot().ToFullString()).IsEqualTo(root.ToFullString());
     }
 
@@ -66,7 +66,7 @@ public class NameSimplificationCodeFixProviderTests
         var changed = ReplaceNodeCodeFix.Apply(document, root, diagnostic, NameSimplificationCodeFixProvider.TryRewrite);
         await Assert.That((await changed.GetSyntaxRootAsync())!.ToFullString()).IsEqualTo(expected);
         var editor = await DocumentEditor.CreateAsync(document);
-        BatchEditRegistration.Register<NameSimplificationCodeFixProvider>(editor, diagnostic);
+        BatchEditRegistration.Register<NameSimplificationCodeFixProvider>(editor, diagnostic, CancellationToken.None);
         await Assert.That(editor.GetChangedRoot().ToFullString()).IsEqualTo(expected);
     }
 }

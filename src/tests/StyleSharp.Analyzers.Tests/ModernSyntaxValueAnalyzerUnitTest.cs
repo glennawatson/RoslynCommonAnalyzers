@@ -246,7 +246,7 @@ public partial class ModernSyntaxValueAnalyzerUnitTest
         var provider = new BatchEditFixAllProvider(
             static (DocumentEditor _, Diagnostic _) => throw new InvalidOperationException("GetCurrentNode returned null with the following node: received.TrySetResult();"));
 
-        provider.RegisterBatchEdit(editor, diagnostic);
+        provider.RegisterBatchEdit(editor, diagnostic, CancellationToken.None);
 
         await Assert.That(editor.GetChangedRoot().ToFullString()).IsEqualTo("public sealed class C { }");
     }

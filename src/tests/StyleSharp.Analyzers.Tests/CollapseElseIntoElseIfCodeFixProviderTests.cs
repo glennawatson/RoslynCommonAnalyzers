@@ -49,7 +49,7 @@ public class CollapseElseIntoElseIfCodeFixProviderTests
         await Assert.That(actions.Count).IsEqualTo(0);
         await Assert.That(ReplaceNodeCodeFix.Apply(document, root, diagnostic, Sst1465CollapseElseIntoElseIfCodeFixProvider.TryRewrite)).IsSameReferenceAs(document);
         var editor = await DocumentEditor.CreateAsync(document);
-        BatchEditRegistration.Register<Sst1465CollapseElseIntoElseIfCodeFixProvider>(editor, diagnostic);
+        BatchEditRegistration.Register<Sst1465CollapseElseIntoElseIfCodeFixProvider>(editor, diagnostic, CancellationToken.None);
         await Assert.That(editor.GetChangedRoot().ToFullString()).IsEqualTo(root.ToFullString());
     }
 
@@ -94,8 +94,8 @@ public class CollapseElseIntoElseIfCodeFixProviderTests
         var clause = root.DescendantNodes().OfType<ElseClauseSyntax>().Single();
         var diagnostic = Diagnostic.Create(MaintainabilityRules.CollapseElseIntoElseIf, clause.GetLocation());
         var editor = await DocumentEditor.CreateAsync(document);
-        BatchEditRegistration.Register<Sst1465CollapseElseIntoElseIfCodeFixProvider>(editor, diagnostic);
-        BatchEditRegistration.Register<Sst1465CollapseElseIntoElseIfCodeFixProvider>(editor, diagnostic);
+        BatchEditRegistration.Register<Sst1465CollapseElseIntoElseIfCodeFixProvider>(editor, diagnostic, CancellationToken.None);
+        BatchEditRegistration.Register<Sst1465CollapseElseIntoElseIfCodeFixProvider>(editor, diagnostic, CancellationToken.None);
         var changedClause = editor.GetChangedRoot().DescendantNodes().OfType<ElseClauseSyntax>().Single();
         await Assert.That(changedClause.Statement).IsTypeOf<IfStatementSyntax>();
     }

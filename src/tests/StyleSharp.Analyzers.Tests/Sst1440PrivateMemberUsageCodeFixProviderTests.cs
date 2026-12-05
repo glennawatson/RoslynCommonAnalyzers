@@ -57,7 +57,7 @@ public class Sst1440PrivateMemberUsageCodeFixProviderTests
         var applied = operations.OfType<ApplyChangesOperation>().Single().ChangedSolution.GetDocument(document.Id)!;
         await Assert.That((await applied.GetSyntaxRootAsync())!.NormalizeWhitespace().ToFullString()).IsEqualTo(expectedRoot);
         var editor = await DocumentEditor.CreateAsync(document);
-        BatchEditRegistration.Register<Sst1440PrivateMemberUsageCodeFixProvider>(editor, diagnostic);
+        BatchEditRegistration.Register<Sst1440PrivateMemberUsageCodeFixProvider>(editor, diagnostic, CancellationToken.None);
         await Assert.That(editor.GetChangedRoot().NormalizeWhitespace().ToFullString()).IsEqualTo(expectedRoot);
         await Assert.That(provider.FixableDiagnosticIds).Contains("SST1440");
         await Assert.That(provider.GetFixAllProvider()).IsTypeOf<BatchEditFixAllProvider>();
@@ -84,7 +84,7 @@ public class Sst1440PrivateMemberUsageCodeFixProviderTests
         await Assert.That(actions).IsEmpty();
         await Assert.That(Sst1440PrivateMemberUsageCodeFixProvider.Apply(document, root, diagnostic)).IsSameReferenceAs(document);
         var editor = await DocumentEditor.CreateAsync(document);
-        BatchEditRegistration.Register<Sst1440PrivateMemberUsageCodeFixProvider>(editor, diagnostic);
+        BatchEditRegistration.Register<Sst1440PrivateMemberUsageCodeFixProvider>(editor, diagnostic, CancellationToken.None);
         await Assert.That(editor.GetChangedRoot().ToFullString()).IsEqualTo(source);
     }
 

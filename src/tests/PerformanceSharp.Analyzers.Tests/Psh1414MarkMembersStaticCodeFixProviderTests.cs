@@ -46,7 +46,7 @@ public sealed class Psh1414MarkMembersStaticCodeFixProviderTests
         await Assert.That(actions).IsEmpty();
         await Assert.That(Psh1414MarkMembersStaticCodeFixProvider.Apply(document, root, model, member)).IsSameReferenceAs(document);
         var editor = await DocumentEditor.CreateAsync(document);
-        BatchEditRegistration.Register<Psh1414MarkMembersStaticCodeFixProvider>(editor, diagnostic);
+        BatchEditRegistration.Register<Psh1414MarkMembersStaticCodeFixProvider>(editor, diagnostic, CancellationToken.None);
         await Assert.That(editor.GetChangedRoot().ToFullString()).IsEqualTo(source);
     }
 
@@ -79,7 +79,7 @@ public sealed class Psh1414MarkMembersStaticCodeFixProviderTests
         var applied = operations.OfType<ApplyChangesOperation>().Single().ChangedSolution.GetDocument(document.Id)!;
         await Assert.That((await applied.GetSyntaxRootAsync())!.NormalizeWhitespace().ToFullString()).IsEqualTo(expectedText);
         var editor = await DocumentEditor.CreateAsync(document);
-        BatchEditRegistration.Register<Psh1414MarkMembersStaticCodeFixProvider>(editor, diagnostic);
+        BatchEditRegistration.Register<Psh1414MarkMembersStaticCodeFixProvider>(editor, diagnostic, CancellationToken.None);
         await Assert.That(editor.GetChangedRoot().NormalizeWhitespace().ToFullString()).IsEqualTo(expectedText);
     }
 
@@ -101,7 +101,7 @@ public sealed class Psh1414MarkMembersStaticCodeFixProviderTests
         await provider.RegisterCodeFixesAsync(new(document, diagnostic, (action, _) => actions.Add(action), CancellationToken.None));
         await Assert.That(actions).IsEmpty();
         var editor = await DocumentEditor.CreateAsync(document);
-        BatchEditRegistration.Register<Psh1414MarkMembersStaticCodeFixProvider>(editor, diagnostic);
+        BatchEditRegistration.Register<Psh1414MarkMembersStaticCodeFixProvider>(editor, diagnostic, CancellationToken.None);
         await Assert.That(editor.GetChangedRoot().ToFullString()).IsEqualTo(Source);
     }
 }

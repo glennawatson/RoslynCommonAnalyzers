@@ -45,7 +45,7 @@ public class Sst2446DiscardedStreamReadCodeFixProviderTests
         await provider.RegisterCodeFixesAsync(new(document, diagnostic, (action, _) => actions.Add(action), CancellationToken.None));
         await Assert.That(actions).IsEmpty();
         var editor = await DocumentEditor.CreateAsync(document);
-        BatchEditRegistration.Register<Sst2446DiscardedStreamReadCodeFixProvider>(editor, diagnostic);
+        BatchEditRegistration.Register<Sst2446DiscardedStreamReadCodeFixProvider>(editor, diagnostic, CancellationToken.None);
         await Assert.That(editor.GetChangedRoot().ToFullString()).IsEqualTo(root.ToFullString());
     }
 
@@ -69,7 +69,7 @@ public class Sst2446DiscardedStreamReadCodeFixProviderTests
         await provider.RegisterCodeFixesAsync(new(document, diagnostic, (action, _) => actions.Add(action), CancellationToken.None));
         await Assert.That(actions).IsEmpty();
         var editor = await DocumentEditor.CreateAsync(document);
-        BatchEditRegistration.Register<Sst2446DiscardedStreamReadCodeFixProvider>(editor, diagnostic);
+        BatchEditRegistration.Register<Sst2446DiscardedStreamReadCodeFixProvider>(editor, diagnostic, CancellationToken.None);
         await Assert.That(editor.GetChangedRoot().ToFullString()).IsEqualTo(root.ToFullString());
     }
 
@@ -100,7 +100,7 @@ public class Sst2446DiscardedStreamReadCodeFixProviderTests
         // Compare every public child; parsed singleton statement lists can have an extra internal wrapper.
         await Assert.That(SyntaxFactory.AreEquivalent((await changedDocument.GetSyntaxRootAsync())!, expectedRoot, ignoreChildNode: static _ => false)).IsTrue();
         var editor = await DocumentEditor.CreateAsync(document);
-        BatchEditRegistration.Register<Sst2446DiscardedStreamReadCodeFixProvider>(editor, diagnostic);
+        BatchEditRegistration.Register<Sst2446DiscardedStreamReadCodeFixProvider>(editor, diagnostic, CancellationToken.None);
         await Assert.That(SyntaxFactory.AreEquivalent(editor.GetChangedRoot(), expectedRoot, ignoreChildNode: static _ => false)).IsTrue();
     }
 }

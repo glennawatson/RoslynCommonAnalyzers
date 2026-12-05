@@ -326,7 +326,7 @@ public class UseBitwiseFlagTestAnalyzerUnitTest
         await provider.RegisterCodeFixesAsync(new(document, diagnostic, (action, _) => actions.Add(action), CancellationToken.None));
         await Assert.That(actions).IsEmpty();
         var editor = await DocumentEditor.CreateAsync(document);
-        BatchEditRegistration.Register<Psh1016UseBitwiseFlagTestCodeFixProvider>(editor, diagnostic);
+        BatchEditRegistration.Register<Psh1016UseBitwiseFlagTestCodeFixProvider>(editor, diagnostic, CancellationToken.None);
         await Assert.That(editor.GetChangedRoot().ToFullString()).IsEqualTo(source);
         if (node is not InvocationExpressionSyntax invocation)
         {

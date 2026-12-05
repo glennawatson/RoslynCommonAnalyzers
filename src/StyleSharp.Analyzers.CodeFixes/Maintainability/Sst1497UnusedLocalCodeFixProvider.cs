@@ -29,9 +29,6 @@ namespace StyleSharp.Analyzers;
 [Shared]
 public sealed class Sst1497UnusedLocalCodeFixProvider : CodeFixProvider
 {
-    /// <summary>The discard, which names nothing and reads nothing.</summary>
-    private const string DiscardName = "_";
-
     /// <inheritdoc/>
     public override ImmutableArray<string> FixableDiagnosticIds => ImmutableArrays.Of(MaintainabilityRules.UnusedLocal.Id);
 
@@ -41,12 +38,8 @@ public sealed class Sst1497UnusedLocalCodeFixProvider : CodeFixProvider
     /// <inheritdoc/>
     public override async Task RegisterCodeFixesAsync(CodeFixContext context)
     {
-        var root = await context.Document.GetSyntaxRootAsync(context.CancellationToken).ConfigureAwait(false);
-        var model = await context.Document.GetSemanticModelAsync(context.CancellationToken).ConfigureAwait(false);
-        if (root is null || model is null)
-        {
-            return;
-        }
+        var root = await context.Document.GetRequiredSyntaxRootAsync(context.CancellationToken).ConfigureAwait(false);
+        var model = await context.Document.GetRequiredSemanticModelAsync(context.CancellationToken).ConfigureAwait(false);
 
         foreach (var diagnostic in context.Diagnostics)
         {
@@ -171,7 +164,7 @@ public sealed class Sst1497UnusedLocalCodeFixProvider : CodeFixProvider
         if (declaration is SingleVariableDesignationSyntax { Parent: DeclarationExpressionSyntax outVariable })
         {
             return new LocalEdit(outVariable, buildReplacement
-                ? SyntaxFactory.IdentifierName(SyntaxFactory.Identifier(outVariable.GetLeadingTrivia(), DiscardName, outVariable.GetTrailingTrivia()))
+                ? DiscardName.Create(outVariable.GetLeadingTrivia(), outVariable.GetTrailingTrivia())
                 : null);
         }
 
@@ -236,7 +229,7 @@ public sealed class Sst1497UnusedLocalCodeFixProvider : CodeFixProvider
 
         var discard = SyntaxFactory.AssignmentExpression(
             SyntaxKind.SimpleAssignmentExpression,
-            SyntaxFactory.IdentifierName(SyntaxFactory.Identifier(SyntaxFactory.TriviaList(SyntaxFactory.ElasticMarker), DiscardName, SyntaxFactory.TriviaList(SyntaxFactory.Space))),
+            DiscardName.Create(SyntaxFactory.TriviaList(SyntaxFactory.ElasticMarker), SyntaxFactory.TriviaList(SyntaxFactory.Space)),
             SyntaxFactory.Token(default, SyntaxKind.EqualsToken, SyntaxFactory.TriviaList(SyntaxFactory.Space)),
             kept);
         return new LocalEdit(statement, SyntaxFactory.ExpressionStatement(

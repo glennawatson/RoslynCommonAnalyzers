@@ -169,10 +169,12 @@ public sealed class TypeDesignAnalyzer : DiagnosticAnalyzer
             return true;
         }
 
+        // A static class may not contain a protected member of any kind, nested types included (CS1057).
         var members = declaration.Members;
         for (var i = 0; i < members.Count; i++)
         {
-            if (!IsStaticCompatibleMember(members[i]))
+            if (!IsStaticCompatibleMember(members[i])
+                || ModifierListHelper.Contains(members[i].Modifiers, SyntaxKind.ProtectedKeyword))
             {
                 return true;
             }

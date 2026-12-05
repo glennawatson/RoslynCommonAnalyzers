@@ -20,15 +20,16 @@ internal static class ReadOnlySpanType
     /// <returns><see langword="true"/> for a constructed <c>System.ReadOnlySpan&lt;T&gt;</c>.</returns>
     internal static bool TryGetElementType(ITypeSymbol? type, [NotNullWhen(true)] out ITypeSymbol? elementType)
     {
+        // TypeArguments builds a new array on every read, so the list pattern reads it once for both the count and the element.
         if (type is INamedTypeSymbol
             {
                 Name: ReadOnlySpanTypeName,
                 IsGenericType: true,
-                TypeArguments.Length: 1,
                 ContainingNamespace: { Name: nameof(System), ContainingNamespace.IsGlobalNamespace: true },
-            } span)
+                TypeArguments: [var argument],
+            })
         {
-            elementType = span.TypeArguments[0];
+            elementType = argument;
             return true;
         }
 

@@ -38,7 +38,7 @@ public class Psh1314UseMemoryBasedStreamOverloadsCodeFixProviderTests
         await provider.RegisterCodeFixesAsync(new(document, diagnostic, (action, _) => actions.Add(action), CancellationToken.None));
         await Assert.That(actions).IsEmpty();
         var editor = await DocumentEditor.CreateAsync(document);
-        BatchEditRegistration.Register<Psh1314UseMemoryBasedStreamOverloadsCodeFixProvider>(editor, diagnostic);
+        BatchEditRegistration.Register<Psh1314UseMemoryBasedStreamOverloadsCodeFixProvider>(editor, diagnostic, CancellationToken.None);
         await Assert.That(editor.GetChangedRoot().ToFullString()).IsEqualTo(root.ToFullString());
     }
 
@@ -75,7 +75,7 @@ public class Psh1314UseMemoryBasedStreamOverloadsCodeFixProviderTests
         await provider.RegisterCodeFixesAsync(new(document, diagnostic, (action, _) => actions.Add(action), CancellationToken.None));
         await Assert.That(actions.Count).IsEqualTo(call == expectedCall ? 0 : 1);
         var editor = await DocumentEditor.CreateAsync(document);
-        BatchEditRegistration.Register<Psh1314UseMemoryBasedStreamOverloadsCodeFixProvider>(editor, diagnostic);
+        BatchEditRegistration.Register<Psh1314UseMemoryBasedStreamOverloadsCodeFixProvider>(editor, diagnostic, CancellationToken.None);
         await Assert.That(editor.GetChangedRoot().NormalizeWhitespace().ToFullString()).IsEqualTo(expected.NormalizeWhitespace().ToFullString());
         if (call != expectedCall)
         {

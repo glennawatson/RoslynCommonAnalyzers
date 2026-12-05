@@ -40,8 +40,15 @@ public sealed class Sst1139UseLiteralSuffixAnalyzer : DiagnosticAnalyzer
         }
 
         var text = literal.Token.Text;
-        return text.Length == 0 || char.IsLetter(text[^1])
-            ? null
+        if (text.Length == 0 || char.IsLetter(text[^1]))
+        {
+            return null;
+        }
+
+        // A hexadecimal or binary literal has no floating-point form: 'D', 'F' and 'M' would be read as more digits
+        // in 0x123456D, and are not valid in a binary literal, so only the integer suffixes apply to it.
+        return IsNonDecimal(text)
+            ? IntegerSuffixFor(predefined.Keyword.Kind())
             : SuffixForKeyword(predefined.Keyword.Kind(), HasFloatingForm(text));
     }
 
@@ -57,14 +64,29 @@ public sealed class Sst1139UseLiteralSuffixAnalyzer : DiagnosticAnalyzer
     /// <returns>The suffix, or <see langword="null"/> when no suffix applies.</returns>
     private static string? SuffixForKeyword(SyntaxKind keyword, bool floating) => keyword switch
     {
-        SyntaxKind.LongKeyword when !floating => "L",
-        SyntaxKind.ULongKeyword when !floating => "UL",
-        SyntaxKind.UIntKeyword when !floating => "U",
         SyntaxKind.FloatKeyword => "F",
         SyntaxKind.DoubleKeyword => "D",
         SyntaxKind.DecimalKeyword => "M",
+        _ when !floating => IntegerSuffixFor(keyword),
         _ => null
     };
+
+    /// <summary>Returns the integer literal suffix for a predefined numeric keyword.</summary>
+    /// <param name="keyword">The cast's predefined-type keyword kind.</param>
+    /// <returns>The suffix, or <see langword="null"/> when the type has no integer suffix.</returns>
+    private static string? IntegerSuffixFor(SyntaxKind keyword) => keyword switch
+    {
+        SyntaxKind.LongKeyword => "L",
+        SyntaxKind.ULongKeyword => "UL",
+        SyntaxKind.UIntKeyword => "U",
+        _ => null
+    };
+
+    /// <summary>Returns whether a numeric literal is written in hexadecimal or binary.</summary>
+    /// <param name="text">The literal token text.</param>
+    /// <returns><see langword="true"/> for a <c>0x</c> or <c>0b</c> literal.</returns>
+    private static bool IsNonDecimal(string text) =>
+        text.StartsWith("0x", StringComparison.OrdinalIgnoreCase) || text.StartsWith("0b", StringComparison.OrdinalIgnoreCase);
 
     /// <summary>Reports a numeric literal cast that a suffix could replace.</summary>
     /// <param name="context">The syntax node analysis context.</param>
@@ -83,6 +105,5 @@ public sealed class Sst1139UseLiteralSuffixAnalyzer : DiagnosticAnalyzer
     /// <param name="text">The literal token text.</param>
     /// <returns><see langword="true"/> when the literal has a decimal point or exponent.</returns>
     private static bool HasFloatingForm(string text) =>
-        !text.StartsWith("0x", StringComparison.OrdinalIgnoreCase) && !text.StartsWith("0b", StringComparison.OrdinalIgnoreCase)
-            && (text.IndexOf('.') >= 0 || text.IndexOf('e') >= 0 || text.IndexOf('E') >= 0);
+        text.IndexOf('.') >= 0 || text.IndexOf('e') >= 0 || text.IndexOf('E') >= 0;
 }

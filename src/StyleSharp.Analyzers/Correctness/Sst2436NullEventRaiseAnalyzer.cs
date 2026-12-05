@@ -74,17 +74,19 @@ public sealed class Sst2436NullEventRaiseAnalyzer : DiagnosticAnalyzer
             return;
         }
 
-        ReportNullArguments(context, arguments, raisedEvent, invoke, eventArgsType);
+        ReportNullArguments(context, invocation, arguments, raisedEvent, invoke, eventArgsType);
     }
 
     /// <summary>Reports null sender and event-args values after the event has been bound.</summary>
     /// <param name="context">The syntax node context.</param>
+    /// <param name="invocation">The raising invocation.</param>
     /// <param name="arguments">The two event invocation arguments.</param>
     /// <param name="raisedEvent">The event being raised.</param>
     /// <param name="invoke">The bound delegate invocation.</param>
     /// <param name="eventArgsType">The resolved System.EventArgs type.</param>
     private static void ReportNullArguments(
         in SyntaxNodeAnalysisContext context,
+        InvocationExpressionSyntax invocation,
         SeparatedSyntaxList<ArgumentSyntax> arguments,
         IEventSymbol raisedEvent,
         IMethodSymbol invoke,
@@ -97,7 +99,7 @@ public sealed class Sst2436NullEventRaiseAnalyzer : DiagnosticAnalyzer
                 arguments[0].Expression.GetLocation(),
                 raisedEvent.Name,
                 SenderRole,
-                "this"));
+                IsRaisedOnThis(invocation) ? "this" : "the object that owns the event"));
         }
 
         if (!IsNullLiteral(arguments[1].Expression))
@@ -171,6 +173,13 @@ public sealed class Sst2436NullEventRaiseAnalyzer : DiagnosticAnalyzer
         MemberBindingExpressionSyntax memberBinding => memberBinding.Name.Identifier.ValueText,
         _ => null,
     };
+
+    /// <summary>Returns whether the raised event is read from the current instance, so <c>this</c> is its sender.</summary>
+    /// <param name="invocation">The raising invocation.</param>
+    /// <returns><see langword="true"/> for <c>Changed?.Invoke</c> and <c>this.Changed?.Invoke</c>.</returns>
+    /// <remarks>Runs only on the report path, to word the suggestion.</remarks>
+    private static bool IsRaisedOnThis(InvocationExpressionSyntax invocation) =>
+        GetReceiver(invocation) is IdentifierNameSyntax or MemberAccessExpressionSyntax { Expression: ThisExpressionSyntax };
 
     /// <summary>Finds the expression the event delegate is read from.</summary>
     /// <param name="invocation">The invocation.</param>

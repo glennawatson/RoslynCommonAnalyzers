@@ -2,6 +2,8 @@
 // Glenn Watson and Contributors licenses this file to you under the MIT license.
 // See the LICENSE file in the project root for full license information.
 
+using System.Runtime.CompilerServices;
+
 namespace PerformanceSharp.Analyzers;
 
 /// <summary>
@@ -23,6 +25,14 @@ public sealed class Psh1402PreferConstOverStaticReadonlyAnalyzer : DiagnosticAna
     /// <summary>The descriptors this analyzer reports, built once rather than on every access.</summary>
     private static readonly ImmutableArray<DiagnosticDescriptor> SupportedDiagnosticsValue = ImmutableArrays.Of(ApiSelectionRules.PreferConstOverStaticReadonly);
 
+    /// <summary>The type declarations whose fields are checked, all at once per declaration.</summary>
+    private static readonly ImmutableArray<SyntaxKind> TypeKinds = ImmutableArrays.Of(
+        SyntaxKind.ClassDeclaration,
+        SyntaxKind.StructDeclaration,
+        SyntaxKind.RecordDeclaration,
+        SyntaxKind.RecordStructDeclaration,
+        SyntaxKind.InterfaceDeclaration);
+
     /// <inheritdoc/>
     public override ImmutableArray<DiagnosticDescriptor> SupportedDiagnostics => SupportedDiagnosticsValue;
 
@@ -32,7 +42,7 @@ public sealed class Psh1402PreferConstOverStaticReadonlyAnalyzer : DiagnosticAna
         context.EnableConcurrentExecution();
         context.ConfigureGeneratedCodeAnalysis(GeneratedCodeAnalysisFlags.None);
 
-        context.RegisterSyntaxNodeAction(AnalyzeField, SyntaxKind.FieldDeclaration);
+        context.RegisterSyntaxNodeAction(AnalyzeType, TypeKinds);
         context.RegisterSyntaxNodeAction(AnalyzeLocal, SyntaxKind.LocalDeclarationStatement);
     }
 
@@ -68,9 +78,32 @@ public sealed class Psh1402PreferConstOverStaticReadonlyAnalyzer : DiagnosticAna
     /// covers lambda and local-function bodies, so a captured-and-mutated local is seen exactly
     /// where it is written.
     /// </remarks>
-    internal static bool IsWrittenInScope(SyntaxNode scope, string name)
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    internal static bool IsWrittenInScope(SyntaxNode scope, string name) => IsWrittenInScope(scope, name, throughMemberAccess: false);
+
+    /// <summary>Returns the declarations of a type that a <c>static readonly</c> field of it can be used from.</summary>
+    /// <param name="model">The semantic model.</param>
+    /// <param name="type">The type declaration that declares the field.</param>
+    /// <param name="cancellationToken">A token that cancels the operation.</param>
+    /// <returns>Every part of a partial type, or <see langword="default"/> when <paramref name="type"/> is the only part.</returns>
+    /// <remarks>
+    /// Only the containing type is scanned because the rule skips public and protected fields, and a
+    /// <c>readonly</c> field cannot be written outside its type.
+    /// </remarks>
+    internal static ImmutableArray<SyntaxReference> GetOtherParts(SemanticModel model, TypeDeclarationSyntax type, CancellationToken cancellationToken) =>
+        ModifierListHelper.Contains(type.Modifiers, SyntaxKind.PartialKeyword)
+            && model.GetDeclaredSymbol(type, cancellationToken) is { } symbol
+            ? symbol.DeclaringSyntaxReferences
+            : default;
+
+    /// <summary>Returns whether anything in the scope writes the named variable.</summary>
+    /// <param name="scope">The syntax that bounds the variable.</param>
+    /// <param name="name">The variable's name.</param>
+    /// <param name="throughMemberAccess">Whether a qualified name such as <c>C.Field</c> also names the variable.</param>
+    /// <returns><see langword="true"/> as soon as one write is found.</returns>
+    private static bool IsWrittenInScope(SyntaxNode scope, string name, bool throughMemberAccess)
     {
-        var state = new WriteScanState(name);
+        var state = new WriteScanState(name, throughMemberAccess);
         _ = DescendantTraversalHelper.VisitDescendants(
             scope,
             ref state,
@@ -78,32 +111,207 @@ public sealed class Psh1402PreferConstOverStaticReadonlyAnalyzer : DiagnosticAna
         return state.Written;
     }
 
-    /// <summary>Reports PSH1402 for a static readonly field whose initializer is a compile-time constant.</summary>
+    /// <summary>Reports PSH1402 for each static readonly field of a type declaration whose initializer is a compile-time constant.</summary>
     /// <param name="context">The syntax node analysis context.</param>
-    private static void AnalyzeField(SyntaxNodeAnalysisContext context)
+    /// <remarks>
+    /// A <c>static readonly</c> field can still be assigned in a static constructor and passed or returned by
+    /// <c>ref</c>; a <c>const</c> can do neither. The fields are checked together so the type is walked once
+    /// for all of them rather than once per field.
+    /// </remarks>
+    private static void AnalyzeType(SyntaxNodeAnalysisContext context)
     {
-        var field = (FieldDeclarationSyntax)context.Node;
+        var type = (TypeDeclarationSyntax)context.Node;
+        var members = type.Members;
+        var firstIndex = NextConstCandidate(context, members, 0, out var first);
+        if (first is null)
+        {
+            return;
+        }
+
+        var parts = GetOtherParts(context.SemanticModel, type, context.CancellationToken);
+        var secondIndex = NextConstCandidate(context, members, firstIndex + 1, out var second);
+        if (second is not null)
+        {
+            ReportUnwrittenFields(context, type, parts, [first, second], secondIndex + 1);
+            return;
+        }
+
+        // The common shape: one candidate, scanned without a name set and stopping at its first write.
+        if (IsFieldWrittenInParts(type, parts, first.Identifier.ValueText, context.CancellationToken))
+        {
+            return;
+        }
+
+        ReportField(context, first);
+    }
+
+    /// <summary>Finds the next field from a starting member index that would compile as <c>const</c>, before its uses are checked.</summary>
+    /// <param name="context">The syntax node analysis context.</param>
+    /// <param name="members">The type's members.</param>
+    /// <param name="start">The member index to start at.</param>
+    /// <param name="candidate">The candidate's declarator, or <see langword="null"/> when none is left.</param>
+    /// <returns>The candidate's member index, or the member count when none is left.</returns>
+    private static int NextConstCandidate(
+        in SyntaxNodeAnalysisContext context,
+        in SyntaxList<MemberDeclarationSyntax> members,
+        int start,
+        out VariableDeclaratorSyntax? candidate)
+    {
+        for (var i = start; i < members.Count; i++)
+        {
+            if (members[i] is not FieldDeclarationSyntax field || GetConstCandidate(context, field) is not { } variable)
+            {
+                continue;
+            }
+
+            candidate = variable;
+            return i;
+        }
+
+        candidate = null;
+        return members.Count;
+    }
+
+    /// <summary>Collects the remaining candidates, scans the type once for all of them, and reports the unwritten ones.</summary>
+    /// <param name="context">The syntax node analysis context.</param>
+    /// <param name="type">The type declaration.</param>
+    /// <param name="parts">Every part of a partial type, or <see langword="default"/> to scan only <paramref name="type"/>.</param>
+    /// <param name="candidates">The candidates found so far.</param>
+    /// <param name="next">The member index to continue collecting from.</param>
+    private static void ReportUnwrittenFields(
+        in SyntaxNodeAnalysisContext context,
+        TypeDeclarationSyntax type,
+        ImmutableArray<SyntaxReference> parts,
+        List<VariableDeclaratorSyntax> candidates,
+        int next)
+    {
+        var index = NextConstCandidate(context, type.Members, next, out var candidate);
+        while (candidate is not null)
+        {
+            candidates.Add(candidate);
+            index = NextConstCandidate(context, type.Members, index + 1, out candidate);
+        }
+
+        var unwritten = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var variable in candidates)
+        {
+            _ = unwritten.Add(variable.Identifier.ValueText);
+        }
+
+        RemoveWrittenFields(type, parts, unwritten, context.CancellationToken);
+        foreach (var variable in candidates)
+        {
+            if (unwritten.Contains(variable.Identifier.ValueText))
+            {
+                ReportField(context, variable);
+            }
+        }
+    }
+
+    /// <summary>Returns the single declarator of a field that would compile as <c>const</c>, before its uses are checked.</summary>
+    /// <param name="context">The syntax node analysis context.</param>
+    /// <param name="field">The field declaration.</param>
+    /// <returns>The declarator, or <see langword="null"/> when the modifiers, type, or initializer rule <c>const</c> out.</returns>
+    private static VariableDeclaratorSyntax? GetConstCandidate(in SyntaxNodeAnalysisContext context, FieldDeclarationSyntax field)
+    {
         if (!HasConstConvertibleModifiers(field.Modifiers)
             || field.Declaration.Variables is not [var variable]
             || variable.Initializer is not { } initializer)
         {
-            return;
+            return null;
         }
 
         var fieldType = context.SemanticModel.GetTypeInfo(field.Declaration.Type, context.CancellationToken).Type;
-        if (fieldType is null
-            || !AdmitsConst(fieldType)
-            || !context.SemanticModel.GetConstantValue(initializer.Value, context.CancellationToken).HasValue)
+        return fieldType is not null
+            && AdmitsConst(fieldType)
+            && IsConstantValue(context.SemanticModel, initializer.Value, context.CancellationToken)
+            ? variable
+            : null;
+    }
+
+    /// <summary>Returns whether any part of a type writes, aliases, or takes the address of the named field.</summary>
+    /// <param name="type">The declaration that declares the field.</param>
+    /// <param name="parts">Every part of a partial type, or <see langword="default"/> to scan only <paramref name="type"/>.</param>
+    /// <param name="name">The field's name.</param>
+    /// <param name="cancellationToken">A token that cancels the operation.</param>
+    /// <returns><see langword="true"/> as soon as one use a <c>const</c> could not satisfy is found.</returns>
+    private static bool IsFieldWrittenInParts(TypeDeclarationSyntax type, ImmutableArray<SyntaxReference> parts, string name, CancellationToken cancellationToken)
+    {
+        if (parts.IsDefault)
         {
+            return IsWrittenInScope(type, name, throughMemberAccess: true);
+        }
+
+        foreach (var part in parts)
+        {
+            if (IsWrittenInScope(part.GetSyntax(cancellationToken), name, throughMemberAccess: true))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /// <summary>Removes from the set every field name that some part of the type writes, aliases, or takes the address of.</summary>
+    /// <param name="type">The declaration that declares the fields.</param>
+    /// <param name="parts">Every part of a partial type, or <see langword="default"/> to scan only <paramref name="type"/>.</param>
+    /// <param name="unwritten">The candidate field names; on return, only the names nothing writes.</param>
+    /// <param name="cancellationToken">A token that cancels the operation.</param>
+    private static void RemoveWrittenFields(TypeDeclarationSyntax type, ImmutableArray<SyntaxReference> parts, HashSet<string> unwritten, CancellationToken cancellationToken)
+    {
+        if (parts.IsDefault)
+        {
+            RemoveWrittenInScope(type, unwritten);
             return;
         }
 
+        foreach (var part in parts)
+        {
+            RemoveWrittenInScope(part.GetSyntax(cancellationToken), unwritten);
+        }
+    }
+
+    /// <summary>Removes from the set every field name written in one scope, stopping once the set is empty.</summary>
+    /// <param name="scope">The syntax to scan.</param>
+    /// <param name="unwritten">The field names not yet seen written.</param>
+    private static void RemoveWrittenInScope(SyntaxNode scope, HashSet<string> unwritten) =>
+        _ = DescendantTraversalHelper.VisitDescendants(
+            scope,
+            ref unwritten,
+            static (IdentifierNameSyntax identifier, ref HashSet<string> pending) =>
+            {
+                if (pending.Contains(identifier.Identifier.ValueText)
+                    && WriteScanState.IsWriteReference(WriteScanState.UseSite(identifier, throughMemberAccess: true)))
+                {
+                    _ = pending.Remove(identifier.Identifier.ValueText);
+                }
+
+                return pending.Count > 0;
+            });
+
+    /// <summary>Returns whether an initializer is a compile-time constant.</summary>
+    /// <param name="model">The semantic model.</param>
+    /// <param name="value">The initializer expression.</param>
+    /// <param name="cancellationToken">A token that cancels the operation.</param>
+    /// <returns><see langword="true"/> when the value folds at compile time.</returns>
+    /// <remarks>
+    /// A literal is constant whenever its declaration compiles, so the semantic model, which boxes every numeric
+    /// constant it returns, is only asked about other shapes.
+    /// </remarks>
+    private static bool IsConstantValue(SemanticModel model, ExpressionSyntax value, CancellationToken cancellationToken) =>
+        value is LiteralExpressionSyntax || model.GetConstantValue(value, cancellationToken).HasValue;
+
+    /// <summary>Reports PSH1402 for a field declarator.</summary>
+    /// <param name="context">The syntax node analysis context.</param>
+    /// <param name="variable">The field's declarator.</param>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    private static void ReportField(in SyntaxNodeAnalysisContext context, VariableDeclaratorSyntax variable) =>
         context.ReportDiagnostic(DiagnosticHelper.Create(
             ApiSelectionRules.PreferConstOverStaticReadonly,
             variable.SyntaxTree,
             variable.Identifier.Span,
             variable.Identifier.ValueText));
-    }
 
     /// <summary>Reports PSH1402 for a local whose initializer is a compile-time constant and that is never written again.</summary>
     /// <param name="context">The syntax node analysis context.</param>
@@ -245,21 +453,26 @@ public sealed class Psh1402PreferConstOverStaticReadonlyAnalyzer : DiagnosticAna
         type.TypeKind == TypeKind.Enum
             || type.SpecialType is >= SpecialType.System_Boolean and <= SpecialType.System_String;
 
-    /// <summary>Tracks whether one named local has been written, and stops the walk as soon as it has.</summary>
+    /// <summary>Tracks whether one named variable has been written, and stops the walk as soon as it has.</summary>
     /// <remarks>
     /// Mutable state passed by <c>ref</c> through one walk: it is never compared, never a key, and declares no
     /// equality members, since a hash taken over state the walk still changes would not survive the walk.
     /// </remarks>
     private struct WriteScanState
     {
-        /// <summary>The local's name.</summary>
+        /// <summary>The variable's name.</summary>
         private readonly string _name;
 
+        /// <summary>Whether a qualified name such as <c>C.Field</c> also names the variable.</summary>
+        private readonly bool _throughMemberAccess;
+
         /// <summary>Initializes a new instance of the <see cref="WriteScanState"/> struct.</summary>
-        /// <param name="name">The local's name.</param>
-        public WriteScanState(string name)
+        /// <param name="name">The variable's name.</param>
+        /// <param name="throughMemberAccess">Whether a qualified name such as <c>C.Field</c> also names the variable.</param>
+        public WriteScanState(string name, bool throughMemberAccess)
         {
             _name = name;
+            _throughMemberAccess = throughMemberAccess;
             Written = false;
         }
 
@@ -271,7 +484,7 @@ public sealed class Psh1402PreferConstOverStaticReadonlyAnalyzer : DiagnosticAna
         /// <returns><see langword="false"/> once a write has been seen.</returns>
         public bool Observe(IdentifierNameSyntax identifier)
         {
-            if (identifier.Identifier.ValueText == _name && IsWriteReference(identifier))
+            if (identifier.Identifier.ValueText == _name && IsWriteReference(UseSite(identifier, _throughMemberAccess)))
             {
                 Written = true;
             }
@@ -279,15 +492,23 @@ public sealed class Psh1402PreferConstOverStaticReadonlyAnalyzer : DiagnosticAna
             return !Written;
         }
 
-        /// <summary>Returns whether an identifier writes, aliases, or takes the address of the local it names.</summary>
-        /// <param name="identifier">The identifier to classify.</param>
-        /// <returns><see langword="true"/> for any use a <c>const</c> local could not satisfy.</returns>
+        /// <summary>Returns the expression whose parent decides how the variable is used.</summary>
+        /// <param name="identifier">The identifier naming the variable.</param>
+        /// <param name="throughMemberAccess">Whether a qualified name such as <c>C.Field</c> also names the variable.</param>
+        /// <returns>The member access when the identifier is its name and fields are scanned, otherwise the identifier.</returns>
         /// <remarks>
-        /// The name of a member access (<c>this.x = 1</c>) is a member write, never a local write, and
-        /// its assignment target is the member access rather than the identifier, so it falls through
-        /// to the read default on its own.
+        /// For a local, the name of a member access (<c>this.x = 1</c>) is a member write, never a local write, so the
+        /// identifier itself is classified and falls through to the read default.
         /// </remarks>
-        private static bool IsWriteReference(IdentifierNameSyntax identifier) =>
+        internal static ExpressionSyntax UseSite(IdentifierNameSyntax identifier, bool throughMemberAccess) =>
+            throughMemberAccess && identifier.Parent is MemberAccessExpressionSyntax access && access.Name == identifier
+                ? access
+                : identifier;
+
+        /// <summary>Returns whether an expression writes, aliases, or takes the address of the variable it names.</summary>
+        /// <param name="identifier">The expression naming the variable.</param>
+        /// <returns><see langword="true"/> for any use a <c>const</c> could not satisfy.</returns>
+        internal static bool IsWriteReference(ExpressionSyntax identifier) =>
             identifier.Parent switch
             {
                 AssignmentExpressionSyntax assignment => assignment.Left == identifier,

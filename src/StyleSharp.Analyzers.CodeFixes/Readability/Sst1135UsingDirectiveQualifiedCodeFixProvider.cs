@@ -24,12 +24,8 @@ public sealed class Sst1135UsingDirectiveQualifiedCodeFixProvider : CodeFixProvi
     /// <inheritdoc/>
     public override async Task RegisterCodeFixesAsync(CodeFixContext context)
     {
-        var root = await context.Document.GetSyntaxRootAsync(context.CancellationToken).ConfigureAwait(false);
-        var model = await context.Document.GetSemanticModelAsync(context.CancellationToken).ConfigureAwait(false);
-        if (root is null || model is null)
-        {
-            return;
-        }
+        var root = await context.Document.GetRequiredSyntaxRootAsync(context.CancellationToken).ConfigureAwait(false);
+        var model = await context.Document.GetRequiredSemanticModelAsync(context.CancellationToken).ConfigureAwait(false);
 
         if (root.FindNode(context.Span) is not NameSyntax name)
         {
@@ -60,11 +56,7 @@ public sealed class Sst1135UsingDirectiveQualifiedCodeFixProvider : CodeFixProvi
     /// <returns>A task that represents the asynchronous operation.</returns>
     internal static async Task RegisterEditsAsync(DocumentEditor editor, Diagnostic diagnostic, CancellationToken cancellationToken)
     {
-        var model = await editor.OriginalDocument.GetSemanticModelAsync(cancellationToken).ConfigureAwait(false);
-        if (model is null)
-        {
-            return;
-        }
+        var model = await editor.OriginalDocument.GetRequiredSemanticModelAsync(cancellationToken).ConfigureAwait(false);
 
         if (editor.OriginalRoot.FindNode(diagnostic.Location.SourceSpan) is not NameSyntax name)
         {

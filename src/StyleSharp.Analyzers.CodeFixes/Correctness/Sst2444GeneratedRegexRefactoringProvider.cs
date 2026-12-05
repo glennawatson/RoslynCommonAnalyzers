@@ -50,8 +50,8 @@ public sealed class Sst2444GeneratedRegexRefactoringProvider : CodeRefactoringPr
     /// <inheritdoc/>
     public override async Task ComputeRefactoringsAsync(CodeRefactoringContext context)
     {
-        var root = await context.Document.GetSyntaxRootAsync(context.CancellationToken).ConfigureAwait(false);
-        if (root?.FindNode(context.Span) is not { } node
+        var root = await context.Document.GetRequiredSyntaxRootAsync(context.CancellationToken).ConfigureAwait(false);
+        if (root.FindNode(context.Span) is not { } node
             || node.FirstAncestorOrSelf<ObjectCreationExpressionSyntax>() is not { } creation
             || !IsSingleLiteralConstruction(creation, out var patternLiteral)
             || !SupportsGeneratedRegex(root))
@@ -59,8 +59,8 @@ public sealed class Sst2444GeneratedRegexRefactoringProvider : CodeRefactoringPr
             return;
         }
 
-        var model = await context.Document.GetSemanticModelAsync(context.CancellationToken).ConfigureAwait(false);
-        if (model is null || !IsEligible(model, creation, patternLiteral!, context.CancellationToken, out var typeDeclaration))
+        var model = await context.Document.GetRequiredSemanticModelAsync(context.CancellationToken).ConfigureAwait(false);
+        if (!IsEligible(model, creation, patternLiteral!, context.CancellationToken, out var typeDeclaration))
         {
             return;
         }

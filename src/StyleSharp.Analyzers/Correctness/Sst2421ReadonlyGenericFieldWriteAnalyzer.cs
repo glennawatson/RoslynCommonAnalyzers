@@ -91,7 +91,8 @@ public sealed class Sst2421ReadonlyGenericFieldWriteAnalyzer : DiagnosticAnalyze
             return false;
         }
 
-        if (context.SemanticModel.GetSymbolInfo(receiver, context.CancellationToken).Symbol is not IFieldSymbol { IsReadOnly: true } field
+        if (context.SemanticModel.GetSymbolInfo(receiver, context.CancellationToken).Symbol is not IFieldSymbol field
+            || !HasReadonlyReferent(field)
             || field.Type is not ITypeParameterSymbol { HasReferenceTypeConstraint: false })
         {
             return false;
@@ -100,4 +101,18 @@ public sealed class Sst2421ReadonlyGenericFieldWriteAnalyzer : DiagnosticAnalyze
         name = field.Name;
         return true;
     }
+
+    /// <summary>Returns whether the value a field holds or refers to is readonly, so a mutating call works on a copy.</summary>
+    /// <param name="field">The field.</param>
+    /// <returns>
+    /// <see langword="true"/> for a readonly value field and any <c>ref readonly</c> field; <see langword="false"/> for a
+    /// <c>ref</c> field, whose <c>readonly</c> modifier only fixes the reference and leaves the referent writable.
+    /// </returns>
+    private static bool HasReadonlyReferent(IFieldSymbol field) =>
+        field.RefKind switch
+        {
+            RefKind.None => field.IsReadOnly,
+            RefKind.RefReadOnly => true,
+            _ => false,
+        };
 }

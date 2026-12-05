@@ -88,7 +88,7 @@ public class Sst2241PrimaryConstructorStorageCodeFixProviderTests
         await Assert.That(actions).IsEmpty();
         await Assert.That(Sst2241PrimaryConstructorStorageCodeFixProvider.Apply(document, root, diagnostic)).IsSameReferenceAs(document);
         var editor = await DocumentEditor.CreateAsync(document);
-        BatchEditRegistration.Register<Sst2241PrimaryConstructorStorageCodeFixProvider>(editor, diagnostic);
+        BatchEditRegistration.Register<Sst2241PrimaryConstructorStorageCodeFixProvider>(editor, diagnostic, CancellationToken.None);
         await Assert.That(editor.GetChangedRoot().ToFullString()).IsEqualTo(source);
     }
 
@@ -144,8 +144,8 @@ public class Sst2241PrimaryConstructorStorageCodeFixProviderTests
         var applied = operations.OfType<ApplyChangesOperation>().Single().ChangedSolution.GetDocument(document.Id)!;
         await Assert.That((await applied.GetSyntaxRootAsync())!.NormalizeWhitespace().ToFullString()).IsEqualTo(expectedRoot);
         var editor = await DocumentEditor.CreateAsync(document);
-        BatchEditRegistration.Register<Sst2241PrimaryConstructorStorageCodeFixProvider>(editor, diagnostic);
-        BatchEditRegistration.Register<Sst2241PrimaryConstructorStorageCodeFixProvider>(editor, diagnostic);
+        BatchEditRegistration.Register<Sst2241PrimaryConstructorStorageCodeFixProvider>(editor, diagnostic, CancellationToken.None);
+        BatchEditRegistration.Register<Sst2241PrimaryConstructorStorageCodeFixProvider>(editor, diagnostic, CancellationToken.None);
         await Assert.That(editor.GetChangedRoot().NormalizeWhitespace().ToFullString()).IsEqualTo(expectedRoot);
     }
 

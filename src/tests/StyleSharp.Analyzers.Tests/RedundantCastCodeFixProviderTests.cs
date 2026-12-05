@@ -35,7 +35,7 @@ public class RedundantCastCodeFixProviderTests
         var cast = editor.OriginalRoot.DescendantNodes().OfType<CastExpressionSyntax>().Single();
         var diagnostic = Diagnostic.Create(ReadabilityRules.NoRedundantCast, cast.GetLocation());
         editor.ReplaceNode(cast, (current, _) => current.CopyAnnotationsTo(SyntaxFactory.ParseExpression(replacement)));
-        BatchEditRegistration.Register<RedundantCastCodeFixProvider>(editor, diagnostic);
+        BatchEditRegistration.Register<RedundantCastCodeFixProvider>(editor, diagnostic, CancellationToken.None);
         await Assert.That(editor.GetChangedRoot().ToFullString()).IsEqualTo($"class C {{ int M(int value) => {replacement}; }}");
     }
 
@@ -60,7 +60,7 @@ public class RedundantCastCodeFixProviderTests
         await provider.RegisterCodeFixesAsync(new(document, diagnostic, (action, _) => actions.Add(action), CancellationToken.None));
         await Assert.That(actions).IsEmpty();
         var editor = await DocumentEditor.CreateAsync(document);
-        BatchEditRegistration.Register<RedundantCastCodeFixProvider>(editor, diagnostic);
+        BatchEditRegistration.Register<RedundantCastCodeFixProvider>(editor, diagnostic, CancellationToken.None);
         await Assert.That(editor.GetChangedRoot().ToFullString()).IsEqualTo(source);
     }
 

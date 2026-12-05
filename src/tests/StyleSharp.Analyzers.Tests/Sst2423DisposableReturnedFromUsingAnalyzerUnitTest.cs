@@ -138,6 +138,52 @@ public class Sst2423DisposableReturnedFromUsingAnalyzerUnitTest
             }
             """ + Resource);
 
+    /// <summary>Verifies a callback that returns a captured using local is not reported; it exits the callback, not the scope.</summary>
+    /// <param name="callback">The callback expression or local function passed to <c>Use</c>.</param>
+    /// <returns>A task that represents the asynchronous test operation.</returns>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    [Test]
+    [Arguments("() => { _ = r.Name; return r; }")]
+    [Arguments("delegate { return r; }")]
+    [Arguments("Borrow")]
+    public Task CallbackReturningCapturedLocalIsCleanAsync(string callback) =>
+        VerifyReturnedFromUsing.VerifyAnalyzerAsync(
+            $$"""
+            public sealed class C
+            {
+                public int M()
+                {
+                    using var r = new Res();
+                    Use({{callback}});
+                    return 0;
+
+                    Res Borrow()
+                    {
+                        return r;
+                    }
+                }
+
+                private static void Use(System.Func<Res> borrow) => _ = borrow().Name;
+            }
+            """ + Resource);
+
+    /// <summary>Verifies a using local declared and returned inside the same lambda is still reported.</summary>
+    /// <returns>A task that represents the asynchronous test operation.</returns>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    [Test]
+    public Task UsingLocalReturnedFromItsOwnLambdaIsReportedAsync() =>
+        VerifyReturnedFromUsing.VerifyAnalyzerAsync(
+            """
+            public sealed class C
+            {
+                public System.Func<Res> M() => () =>
+                {
+                    using var r = new Res();
+                    return {|SST2423:r|};
+                };
+            }
+            """ + Resource);
+
     /// <summary>Verifies returning a different object is not reported.</summary>
     /// <returns>A task that represents the asynchronous test operation.</returns>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]

@@ -28,11 +28,7 @@ public sealed class PrecedenceCodeFixProvider : CodeFixProvider
     /// <inheritdoc/>
     public override async Task RegisterCodeFixesAsync(CodeFixContext context)
     {
-        var root = await context.Document.GetSyntaxRootAsync(context.CancellationToken).ConfigureAwait(false);
-        if (root is null)
-        {
-            return;
-        }
+        var root = await context.Document.GetRequiredSyntaxRootAsync(context.CancellationToken).ConfigureAwait(false);
 
         foreach (var diagnostic in context.Diagnostics)
         {
@@ -67,8 +63,8 @@ public sealed class PrecedenceCodeFixProvider : CodeFixProvider
     /// <returns>The updated document.</returns>
     internal static async Task<Document> AddParenthesesAsync(Document document, ExpressionSyntax expression, CancellationToken cancellationToken)
     {
-        var root = await document.GetSyntaxRootAsync(cancellationToken).ConfigureAwait(false);
-        return await AddParenthesesAsync(document, root!, expression).ConfigureAwait(false);
+        var root = await document.GetRequiredSyntaxRootAsync(cancellationToken).ConfigureAwait(false);
+        return await AddParenthesesAsync(document, root, expression).ConfigureAwait(false);
     }
 
     /// <summary>Resolves a diagnostic to the expression whose precedence it reported.</summary>

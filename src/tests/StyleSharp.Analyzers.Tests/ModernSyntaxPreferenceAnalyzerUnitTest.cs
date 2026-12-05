@@ -207,18 +207,17 @@ public class ModernSyntaxPreferenceAnalyzerUnitTest
             CompilerDiagnostics = CompilerDiagnostics.None,
         }.RunAsync(CancellationToken.None);
 
-    /// <summary>Records that a naturally inferred delegate currently receives the parameter-type suggestion.</summary>
+    /// <summary>Verifies lambdas with no target type keep their parameter types, because the types give the lambda its delegate type.</summary>
+    /// <param name="statement">The statement holding the lambda.</param>
     /// <returns>A task representing the asynchronous test.</returns>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     [Test]
-    public Task NaturallyInferredDelegateIsReportedAsync() =>
-        AnalyzeModernSyntaxPreference.VerifyAnalyzerAsync(
-            """
-            class C
-            {
-                void M() { var identity = {|SST2218:(int value)|} => value; }
-            }
-            """);
+    [Arguments("var identity = (int value) => value;")]
+    [Arguments("System.Delegate identity = (int value) => value;")]
+    [Arguments("object identity = (int value) => value;")]
+    public Task LambdaWithoutADelegateTargetIsCleanAsync(string statement) =>
+        new AnalyzeModernSyntaxPreference.Test { ReferenceAssemblies = AnalyzerFrameworks.Net80, TestCode = $$"""class C { void M() { {{statement}} } }""" }
+            .RunAsync(CancellationToken.None);
 
     /// <summary>Verifies a named delegate declaration supplies the removable lambda parameter type.</summary>
     /// <returns>A task representing the asynchronous test.</returns>

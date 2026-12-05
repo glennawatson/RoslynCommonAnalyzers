@@ -38,12 +38,8 @@ public sealed class Sst1118ParameterOnSingleLineCodeFixProvider : CodeFixProvide
     /// <inheritdoc/>
     public override async Task RegisterCodeFixesAsync(CodeFixContext context)
     {
-        var root = await context.Document.GetSyntaxRootAsync(context.CancellationToken).ConfigureAwait(false);
+        var root = await context.Document.GetRequiredSyntaxRootAsync(context.CancellationToken).ConfigureAwait(false);
         var text = await context.Document.GetTextAsync(context.CancellationToken).ConfigureAwait(false);
-        if (root is null)
-        {
-            return;
-        }
 
         var maximum = ReadMaximumLineLength(context.Document, root.SyntaxTree);
         foreach (var diagnostic in context.Diagnostics)
@@ -78,12 +74,8 @@ public sealed class Sst1118ParameterOnSingleLineCodeFixProvider : CodeFixProvide
     /// <returns>The updated document.</returns>
     private static async Task<Document> CollapseAsync(Document document, Diagnostic diagnostic, CancellationToken cancellationToken)
     {
-        var root = await document.GetSyntaxRootAsync(cancellationToken).ConfigureAwait(false);
+        var root = await document.GetRequiredSyntaxRootAsync(cancellationToken).ConfigureAwait(false);
         var text = await document.GetTextAsync(cancellationToken).ConfigureAwait(false);
-        if (root is null)
-        {
-            return document;
-        }
 
         var changes = BuildCollapse(text, root, diagnostic, ReadMaximumLineLength(document, root.SyntaxTree));
         return changes.Count == 0 ? document : document.WithText(text.WithChanges(changes));

@@ -526,11 +526,11 @@ public class GuidAsSecretAnalyzerUnitTest
             }
             """);
 
-    /// <summary>Verifies expanded params arguments retain the operation-based mapping used by the rule.</summary>
+    /// <summary>Verifies every expanded argument of a secret-named params parameter is reported, as for a single parameter.</summary>
     /// <returns>A task that represents the asynchronous test operation.</returns>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     [Test]
-    public Task ExpandedParamsArgumentsRemainCleanAsync() =>
+    public Task ExpandedParamsArgumentsAreReportedAsync() =>
         VerifyNet90Async(
             """
             using System;
@@ -538,7 +538,7 @@ public class GuidAsSecretAnalyzerUnitTest
             public class C
             {
                 public void Store(params string[] token) { }
-                public void M() => Store(Guid.NewGuid().ToString(), Guid.NewGuid().ToString());
+                public void M() => Store({|SES1004:Guid.NewGuid()|}.ToString(), {|SES1004:Guid.NewGuid()|}.ToString());
             }
             """);
 

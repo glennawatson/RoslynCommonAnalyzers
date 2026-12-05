@@ -34,9 +34,19 @@ internal static class UnboundedStackallocBenchmarkSource
         $$"""
            public sealed class C{{index}}
            {
+               private const int DigestBytes = sizeof(ulong);
+
+               public static int HashLength => DigestBytes;
+
                public int M(int length)
                {
                    Span<byte> buffer = length <= 512 ? stackalloc byte[length] : new byte[length];
+                   return buffer.Length;
+               }
+
+               public int Hash()
+               {
+                   Span<byte> buffer = stackalloc byte[HashLength];
                    return buffer.Length;
                }
            }

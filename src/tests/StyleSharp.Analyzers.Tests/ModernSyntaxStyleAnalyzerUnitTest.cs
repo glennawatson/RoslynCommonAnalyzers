@@ -261,6 +261,25 @@ public class ModernSyntaxStyleAnalyzerUnitTest
         await test.RunAsync(CancellationToken.None);
     }
 
+    /// <summary>Verifies creating a nullable value type stays explicit, because target-typed new on <c>T?</c> creates <c>T</c>.</summary>
+    /// <returns>A task representing the asynchronous operation.</returns>
+    [Test]
+    public async Task NullableValueTypeCreationIsCleanAsync()
+    {
+        const string Source = """
+                              public sealed class C
+                              {
+                                  public int? Count() => new int?(5);
+
+                                  public T? Wrap<T>(T value)
+                                      where T : struct => new System.Nullable<T>(value);
+                              }
+                              """;
+        var test = new VerifyModernSyntaxStyle.Test { ReferenceAssemblies = ReferenceAssemblies.Net.Net80, TestCode = Source };
+
+        await test.RunAsync(CancellationToken.None);
+    }
+
     /// <summary>Verifies property initializers stay explicit below C# 9, where target-typed new does not exist.</summary>
     /// <returns>A task representing the asynchronous operation.</returns>
     [Test]

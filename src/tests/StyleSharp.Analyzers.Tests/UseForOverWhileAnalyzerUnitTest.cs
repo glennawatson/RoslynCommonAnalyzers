@@ -336,6 +336,71 @@ public class UseForOverWhileAnalyzerUnitTest
         await VerifyUseForOverWhile.VerifyCodeFixAsync(Source, FixedSource);
     }
 
+    /// <summary>Verifies a step that reads a local declared in the body keeps the while form; the header cannot see it.</summary>
+    /// <param name="declaration">The body statement declaring the local the step reads.</param>
+    /// <param name="step">The trailing step.</param>
+    /// <returns>A task that represents the asynchronous test operation.</returns>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    [Test]
+    [Arguments("var count = System.Math.Min(total - first, blockSize);", "first += count;")]
+    [Arguments("_ = int.TryParse(\"1\", out var count);", "first += count;")]
+    [Arguments("int Next() => blockSize;", "first += Next();")]
+    public Task StepReadingBodyLocalIsCleanAsync(string declaration, string step) =>
+        VerifyUseForOverWhile.VerifyAnalyzerAsync(
+            $$"""
+            internal class C
+            {
+                public void M(int total, int blockSize)
+                {
+                    var first = 0;
+                    while (first < total)
+                    {
+                        {{declaration}}
+                        System.Console.WriteLine(first);
+                        {{step}}
+                    }
+                }
+            }
+            """);
+
+    /// <summary>Verifies a step that reads only outer locals and parameters is still gathered into the header.</summary>
+    /// <returns>A task that represents the asynchronous test operation.</returns>
+    [Test]
+    public async Task StepReadingOuterLocalIsFlaggedAndFixedAsync()
+    {
+        const string Source = """
+                              internal class C
+                              {
+                                  public void M(int n, int blockSize)
+                                  {
+                                      var stride = blockSize * 2;
+                                      int i = 0;
+                                      {|SST2287:while (i < n)|}
+                                      {
+                                          var local = i + stride;
+                                          System.Console.WriteLine(local);
+                                          i += stride + blockSize;
+                                      }
+                                  }
+                              }
+                              """;
+        const string FixedSource = """
+                                   internal class C
+                                   {
+                                       public void M(int n, int blockSize)
+                                       {
+                                           var stride = blockSize * 2;
+                                           for (int i = 0; i < n; i += stride + blockSize)
+                                           {
+                                               var local = i + stride;
+                                               System.Console.WriteLine(local);
+                                           }
+                                       }
+                                   }
+                                   """;
+        await VerifyUseForOverWhile.VerifyCodeFixAsync(Source, FixedSource);
+    }
+
     /// <summary>Verifies a counter read after the loop keeps the while form; a for header would scope it away.</summary>
     /// <returns>A task that represents the asynchronous test operation.</returns>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]

@@ -69,10 +69,11 @@ public sealed class Psh1212AsSpanOverSubstringAnalyzer : DiagnosticAnalyzer
         }
 
         var index = argumentList.Arguments.IndexOf((ArgumentSyntax)invocation.Parent);
-        if (index >= method.Parameters.Length
-            || method.Parameters[index].Type.SpecialType != SpecialType.System_String
-            || !HasSpanOverload(method, index)
-            || !ResolvesAsSpan(context.SemanticModel, invocation.SpanStart))
+        var parameters = method.Parameters;
+        if (index >= parameters.Length
+            || parameters[index].Type.SpecialType != SpecialType.System_String
+            || !HasSpanOverload(method, parameters, index)
+            || !ResolvesAsSpan(context.SemanticModel, invocation.SpanStart, context.CancellationToken))
         {
             return;
         }
@@ -103,14 +104,16 @@ public sealed class Psh1212AsSpanOverSubstringAnalyzer : DiagnosticAnalyzer
 
     /// <summary>Scans the method group for a sibling overload taking a char span at the slot.</summary>
     /// <param name="method">The bound string-taking method.</param>
+    /// <param name="parameters">The bound method's parameters.</param>
     /// <param name="index">The parameter position of the Substring result.</param>
     /// <returns><see langword="true"/> when the span overload exists.</returns>
-    private static bool HasSpanOverload(IMethodSymbol method, int index)
+    private static bool HasSpanOverload(IMethodSymbol method, in ImmutableArray<IParameterSymbol> parameters, int index)
     {
         foreach (var member in method.ContainingType.GetMembers(method.Name))
         {
-            if (SiblingOverloads.IsSameShapeSibling(member, method, out var sibling)
-                && AcceptsCharSpanAt(sibling, method, index))
+            if (SiblingOverloads.IsSameShapeSibling(member, method, parameters.Length, out var sibling, out var siblingParameters)
+                && SymbolEqualityComparer.Default.Equals(sibling.ReturnType, method.ReturnType)
+                && AcceptsCharSpanAt(siblingParameters, parameters, index))
             {
                 return true;
             }
@@ -119,24 +122,47 @@ public sealed class Psh1212AsSpanOverSubstringAnalyzer : DiagnosticAnalyzer
         return false;
     }
 
-    /// <summary>Returns whether a sibling matches the method except for a char-span slot.</summary>
-    /// <param name="sibling">The candidate overload.</param>
-    /// <param name="method">The bound string-taking method.</param>
+    /// <summary>Returns whether a sibling's parameters match the method's except for a char-span slot.</summary>
+    /// <param name="siblingParameters">The candidate overload's parameters.</param>
+    /// <param name="parameters">The bound string-taking method's parameters.</param>
     /// <param name="index">The parameter position of the Substring result.</param>
-    /// <returns><see langword="true"/> when the slot is <c>ReadOnlySpan&lt;char&gt;</c> and other parameters match.</returns>
-    private static bool AcceptsCharSpanAt(IMethodSymbol sibling, IMethodSymbol method, int index) =>
-        SiblingOverloads.ParameterTypesMatchExcept(sibling, method, index)
-            && ReadOnlySpanType.IsSpanOf(sibling.Parameters[index].Type, SpecialType.System_Char);
+    /// <returns><see langword="true"/> when the slot is <c>ReadOnlySpan&lt;char&gt;</c> and the other parameters match.</returns>
+    /// <remarks>
+    /// The caller has already required the return types to agree, otherwise the swap changes the call's own type:
+    /// <c>Path.GetFileName(string)</c> returns a string while its span overload returns a span.
+    /// </remarks>
+    private static bool AcceptsCharSpanAt(in ImmutableArray<IParameterSymbol> siblingParameters, in ImmutableArray<IParameterSymbol> parameters, int index) =>
+        SiblingOverloads.ParameterTypesMatchExcept(siblingParameters, parameters, index)
+            && ReadOnlySpanType.IsSpanOf(siblingParameters[index].Type, SpecialType.System_Char);
 
-    /// <summary>Returns whether the AsSpan extension resolves by simple type name at a position.</summary>
+    /// <summary>Returns whether the <c>AsSpan</c> extension is in scope at a position.</summary>
     /// <param name="model">The semantic model.</param>
     /// <param name="position">The lookup position.</param>
+    /// <param name="cancellationToken">A token that cancels the lookup.</param>
     /// <returns><see langword="true"/> when the extension form binds after the rename.</returns>
-    private static bool ResolvesAsSpan(SemanticModel model, int position)
+    /// <remarks>
+    /// The extension is in scope when <c>System</c> is imported (including a global or implicit using), when
+    /// <c>System.MemoryExtensions</c> is imported with <c>using static</c>, or when the code sits inside the
+    /// <c>System</c> namespace. Reading the import scopes binds only the using directives; a name lookup for
+    /// <c>MemoryExtensions</c> instead populated the member map of every namespace in scope.
+    /// </remarks>
+    private static bool ResolvesAsSpan(SemanticModel model, int position, CancellationToken cancellationToken)
     {
-        foreach (var candidate in model.LookupNamespacesAndTypes(position, name: nameof(MemoryExtensions)))
+        foreach (var scope in model.GetImportScopes(position, cancellationToken))
         {
-            if (candidate is INamedTypeSymbol { ContainingNamespace: { Name: nameof(System), ContainingNamespace.IsGlobalNamespace: true } })
+            foreach (var import in scope.Imports)
+            {
+                if (IsSystemNamespaceOrMemoryExtensions(import.NamespaceOrType))
+                {
+                    return true;
+                }
+            }
+        }
+
+        // A position inside a member always has an enclosing symbol.
+        for (var current = model.GetEnclosingSymbol(position, cancellationToken)!.ContainingNamespace; current is not null; current = current.ContainingNamespace)
+        {
+            if (IsSystemNamespace(current))
             {
                 return true;
             }
@@ -144,6 +170,20 @@ public sealed class Psh1212AsSpanOverSubstringAnalyzer : DiagnosticAnalyzer
 
         return false;
     }
+
+    /// <summary>Returns whether an imported symbol makes <c>MemoryExtensions</c>' extension methods visible.</summary>
+    /// <param name="symbol">The imported namespace or type.</param>
+    /// <returns><see langword="true"/> for the <c>System</c> namespace or the <c>System.MemoryExtensions</c> type.</returns>
+    private static bool IsSystemNamespaceOrMemoryExtensions(INamespaceOrTypeSymbol symbol) =>
+        symbol is INamespaceSymbol ns
+            ? IsSystemNamespace(ns)
+            : symbol is INamedTypeSymbol { Name: nameof(MemoryExtensions), ContainingNamespace: { } containing } && IsSystemNamespace(containing);
+
+    /// <summary>Returns whether a namespace is the top-level <c>System</c> namespace.</summary>
+    /// <param name="ns">The namespace.</param>
+    /// <returns><see langword="true"/> for <c>System</c>.</returns>
+    private static bool IsSystemNamespace(INamespaceSymbol ns) =>
+        ns is { Name: nameof(System), ContainingNamespace.IsGlobalNamespace: true };
 
     /// <summary>Returns whether the compilation provides an AsSpan member.</summary>
     /// <param name="compilation">The analyzed compilation.</param>

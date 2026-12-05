@@ -368,15 +368,18 @@ public sealed class Psh1217RedundantSequenceCopyAnalyzer : DiagnosticAnalyzer
         ITypeSymbol? elementType)
     {
         if (!SymbolEqualityComparer.Default.Equals(resolved.ContainingType, original.ContainingType)
-            || resolved.Parameters.Length != original.Parameters.Length
             || resolved.IsStatic != original.IsStatic
             || !SymbolEqualityComparer.Default.Equals(resolved.ReturnType, original.ReturnType))
         {
             return false;
         }
 
-        return SiblingOverloads.ParameterTypesMatchExcept(resolved, original, index)
-            && AcceptsSequence(resolved.Parameters[index].Type, source, elementType);
+        // Each Parameters read builds a new array, so both lists are read once.
+        var resolvedParameters = resolved.Parameters;
+        var originalParameters = original.Parameters;
+        return resolvedParameters.Length == originalParameters.Length
+            && SiblingOverloads.ParameterTypesMatchExcept(resolvedParameters, originalParameters, index)
+            && AcceptsSequence(resolvedParameters[index].Type, source, elementType);
     }
 
     /// <summary>Returns whether a parameter slot takes the original sequence itself.</summary>

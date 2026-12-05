@@ -76,7 +76,8 @@ public sealed class Sst2234NullableShorthandAnalyzer : DiagnosticAnalyzer
         // Resolve the full name this generic participates in (System.Nullable<int> reports the
         // qualified spelling), then check the surrounding construct.
         SyntaxNode spelling = name;
-        while (spelling.Parent is QualifiedNameSyntax or AliasQualifiedNameSyntax)
+        while (spelling.Parent is QualifiedNameSyntax or AliasQualifiedNameSyntax
+            || (spelling.Parent is MemberAccessExpressionSyntax parentAccess && parentAccess.Name == spelling))
         {
             spelling = spelling.Parent;
         }

@@ -30,7 +30,7 @@ public class Sst2443LoggerCategoryCodeFixProviderTests
         var category = editor.OriginalRoot.DescendantNodes().OfType<ArrowExpressionClauseSyntax>().Single().Expression;
         var diagnostic = Diagnostic.Create(CorrectnessRules.WrongLoggerCategory, category.GetLocation());
         editor.ReplaceNode(category, static (current, _) => current.CopyAnnotationsTo(SyntaxFactory.LiteralExpression(SyntaxKind.NullLiteralExpression)));
-        BatchEditRegistration.Register<Sst2443LoggerCategoryCodeFixProvider>(editor, diagnostic);
+        BatchEditRegistration.Register<Sst2443LoggerCategoryCodeFixProvider>(editor, diagnostic, CancellationToken.None);
         await Assert.That(editor.GetChangedRoot().ToFullString()).IsEqualTo("class C { object M() => null; }");
     }
 
@@ -52,7 +52,7 @@ public class Sst2443LoggerCategoryCodeFixProviderTests
         await provider.RegisterCodeFixesAsync(new(document, diagnostic, (action, _) => actions.Add(action), CancellationToken.None));
         await Assert.That(actions.Count).IsEqualTo(1);
         var editor = await DocumentEditor.CreateAsync(document);
-        BatchEditRegistration.Register<Sst2443LoggerCategoryCodeFixProvider>(editor, diagnostic);
+        BatchEditRegistration.Register<Sst2443LoggerCategoryCodeFixProvider>(editor, diagnostic, CancellationToken.None);
         await Assert.That(editor.GetChangedRoot().ToFullString()).IsEqualTo(Expected);
         var operations = await actions[0].GetOperationsAsync(CancellationToken.None);
         var changed = operations.OfType<ApplyChangesOperation>().Single().ChangedSolution.GetDocument(document.Id)!;
@@ -79,7 +79,7 @@ public class Sst2443LoggerCategoryCodeFixProviderTests
         await provider.RegisterCodeFixesAsync(new(document, diagnostic, (action, _) => actions.Add(action), CancellationToken.None));
         await Assert.That(actions).IsEmpty();
         var editor = await DocumentEditor.CreateAsync(document);
-        BatchEditRegistration.Register<Sst2443LoggerCategoryCodeFixProvider>(editor, diagnostic);
+        BatchEditRegistration.Register<Sst2443LoggerCategoryCodeFixProvider>(editor, diagnostic, CancellationToken.None);
         await Assert.That(editor.GetChangedRoot().ToFullString()).IsEqualTo(source);
     }
 }

@@ -106,11 +106,7 @@ public sealed class Sst1149PreferIsNullPatternCodeFixProvider : CodeFixProvider
                 return document;
             }
 
-            var root = await document.GetSyntaxRootAsync(fixAllContext.CancellationToken).ConfigureAwait(false);
-            if (root is null)
-            {
-                return document;
-            }
+            var root = await document.GetRequiredSyntaxRootAsync(fixAllContext.CancellationToken).ConfigureAwait(false);
 
             var rewrites = new Dictionary<SyntaxNode, SyntaxNode>(diagnostics.Length);
             foreach (var diagnostic in diagnostics)

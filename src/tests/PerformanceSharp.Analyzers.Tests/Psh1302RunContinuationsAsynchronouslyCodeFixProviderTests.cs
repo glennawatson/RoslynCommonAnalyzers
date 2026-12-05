@@ -39,7 +39,7 @@ public class Psh1302RunContinuationsAsynchronouslyCodeFixProviderTests
         await provider.RegisterCodeFixesAsync(new(document, diagnostic, (action, _) => actions.Add(action), CancellationToken.None));
         await Assert.That(actions).IsEmpty();
         var editor = await DocumentEditor.CreateAsync(document);
-        BatchEditRegistration.Register<Psh1302RunContinuationsAsynchronouslyCodeFixProvider>(editor, diagnostic);
+        BatchEditRegistration.Register<Psh1302RunContinuationsAsynchronouslyCodeFixProvider>(editor, diagnostic, CancellationToken.None);
         await Assert.That(editor.GetChangedRoot().ToFullString()).IsEqualTo(source);
     }
 
@@ -78,7 +78,7 @@ public class Psh1302RunContinuationsAsynchronouslyCodeFixProviderTests
         var diagnostic = Diagnostic.Create(ConcurrencyRules.RunContinuationsAsynchronously, target.GetLocation());
         using var container = new ContainerConfiguration().WithPart<Psh1302RunContinuationsAsynchronouslyCodeFixProvider>().CreateContainer();
         var editor = await DocumentEditor.CreateAsync(document);
-        BatchEditRegistration.Register<Psh1302RunContinuationsAsynchronouslyCodeFixProvider>(editor, diagnostic);
+        BatchEditRegistration.Register<Psh1302RunContinuationsAsynchronouslyCodeFixProvider>(editor, diagnostic, CancellationToken.None);
         var rewritten = editor.GetChangedRoot().DescendantNodes().OfType<ObjectCreationExpressionSyntax>().Single();
         await Assert.That(rewritten.NormalizeWhitespace().ToFullString()).IsEqualTo(SyntaxFactory.ParseExpression(expected).NormalizeWhitespace().ToFullString());
     }
@@ -100,7 +100,7 @@ public class Psh1302RunContinuationsAsynchronouslyCodeFixProviderTests
         var diagnostic = Diagnostic.Create(ConcurrencyRules.RunContinuationsAsynchronously, target.GetLocation());
         using var container = new ContainerConfiguration().WithPart<Psh1302RunContinuationsAsynchronouslyCodeFixProvider>().CreateContainer();
         var editor = await DocumentEditor.CreateAsync(document);
-        BatchEditRegistration.Register<Psh1302RunContinuationsAsynchronouslyCodeFixProvider>(editor, diagnostic);
+        BatchEditRegistration.Register<Psh1302RunContinuationsAsynchronouslyCodeFixProvider>(editor, diagnostic, CancellationToken.None);
         var rewritten = editor.GetChangedRoot().DescendantNodes().OfType<ObjectCreationExpressionSyntax>().Single();
         await Assert.That(rewritten.ArgumentList!.Arguments.Single().Expression.ToString()).IsEqualTo("global::System.Threading.Tasks.TaskCreationOptions.RunContinuationsAsynchronously");
     }

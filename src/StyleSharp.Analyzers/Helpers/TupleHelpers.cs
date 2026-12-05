@@ -88,8 +88,14 @@ internal static class TupleHelpers
             return false;
         }
 
-        preferredName = elements[position - 1].Name;
-        return !string.IsNullOrEmpty(preferredName) && preferredName != positionalName;
+        var elementName = elements[position - 1].Name;
+        if (string.IsNullOrEmpty(elementName) || elementName == positionalName)
+        {
+            return false;
+        }
+
+        preferredName = elementName;
+        return true;
 #endif
     }
 }

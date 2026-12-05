@@ -65,7 +65,7 @@ public class Sst1490RedundantBaseListEntryAnalyzerUnitTest
         await provider.RegisterCodeFixesAsync(new(document, diagnostic, (action, _) => actions.Add(action), CancellationToken.None));
         await Assert.That(actions).IsEmpty();
         var editor = await DocumentEditor.CreateAsync(document);
-        BatchEditRegistration.Register<Sst1490RedundantBaseListEntryCodeFixProvider>(editor, diagnostic);
+        BatchEditRegistration.Register<Sst1490RedundantBaseListEntryCodeFixProvider>(editor, diagnostic, CancellationToken.None);
         await Assert.That(editor.GetChangedRoot().ToFullString()).IsEqualTo(source);
     }
 
@@ -85,8 +85,8 @@ public class Sst1490RedundantBaseListEntryAnalyzerUnitTest
         var entry = root.DescendantNodes().OfType<BaseTypeSyntax>().First();
         var diagnostic = Diagnostic.Create(MaintainabilityRules.RedundantBaseListEntry, entry.GetLocation());
         var editor = await DocumentEditor.CreateAsync(document);
-        BatchEditRegistration.Register<Sst1490RedundantBaseListEntryCodeFixProvider>(editor, diagnostic);
-        BatchEditRegistration.Register<Sst1490RedundantBaseListEntryCodeFixProvider>(editor, diagnostic);
+        BatchEditRegistration.Register<Sst1490RedundantBaseListEntryCodeFixProvider>(editor, diagnostic, CancellationToken.None);
+        BatchEditRegistration.Register<Sst1490RedundantBaseListEntryCodeFixProvider>(editor, diagnostic, CancellationToken.None);
         await Assert.That(editor.GetChangedRoot().NormalizeWhitespace().ToFullString())
             .IsEqualTo(SyntaxFactory.ParseCompilationUnit(expected).NormalizeWhitespace().ToFullString());
     }

@@ -100,7 +100,7 @@ public class ModernSyntaxReadabilityCodeFixProviderTests
         var expectedRoot = Microsoft.CodeAnalysis.CSharp.SyntaxFactory.ParseCompilationUnit($"{ClassStart} {expected} }} }}");
         await Assert.That(Microsoft.CodeAnalysis.CSharp.SyntaxFactory.AreEquivalent(changedRoot, expectedRoot)).IsTrue();
         var editor = await DocumentEditor.CreateAsync(document);
-        BatchEditRegistration.Register<ModernSyntaxReadabilityCodeFixProvider>(editor, diagnostic);
+        BatchEditRegistration.Register<ModernSyntaxReadabilityCodeFixProvider>(editor, diagnostic, CancellationToken.None);
         await Assert.That(Microsoft.CodeAnalysis.CSharp.SyntaxFactory.AreEquivalent(editor.GetChangedRoot(), expectedRoot)).IsTrue();
     }
 
@@ -133,7 +133,7 @@ public class ModernSyntaxReadabilityCodeFixProviderTests
         await provider.RegisterCodeFixesAsync(new(document, diagnostic, (action, _) => actions.Add(action), CancellationToken.None));
         await Assert.That(actions).IsEmpty();
         var editor = await DocumentEditor.CreateAsync(document);
-        BatchEditRegistration.Register<ModernSyntaxReadabilityCodeFixProvider>(editor, diagnostic);
+        BatchEditRegistration.Register<ModernSyntaxReadabilityCodeFixProvider>(editor, diagnostic, CancellationToken.None);
         await Assert.That(editor.GetChangedRoot().ToFullString()).IsEqualTo(root.ToFullString());
     }
 
@@ -187,7 +187,7 @@ public class ModernSyntaxReadabilityCodeFixProviderTests
         await Assert.That(actions.Count).IsEqualTo(0);
         await Assert.That(ModernSyntaxReadabilityCodeFixProvider.Apply(document, root, diagnostic)).IsSameReferenceAs(document);
         var editor = await DocumentEditor.CreateAsync(document);
-        BatchEditRegistration.Register<ModernSyntaxReadabilityCodeFixProvider>(editor, diagnostic);
+        BatchEditRegistration.Register<ModernSyntaxReadabilityCodeFixProvider>(editor, diagnostic, CancellationToken.None);
         await Assert.That(editor.GetChangedRoot().ToFullString()).IsEqualTo(root.ToFullString());
     }
 
@@ -247,7 +247,7 @@ public class ModernSyntaxReadabilityCodeFixProviderTests
         }
 
         var editor = await DocumentEditor.CreateAsync(document);
-        BatchEditRegistration.Register<ModernSyntaxReadabilityCodeFixProvider>(editor, diagnostic);
+        BatchEditRegistration.Register<ModernSyntaxReadabilityCodeFixProvider>(editor, diagnostic, CancellationToken.None);
         await Assert.That(editor.GetChangedRoot().ToFullString()).IsEqualTo((await changed.GetSyntaxRootAsync())!.ToFullString());
     }
 

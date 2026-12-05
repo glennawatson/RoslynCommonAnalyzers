@@ -123,7 +123,7 @@ public class Psh1014ReadonlyStructCodeFixUnitTest
 
         await provider.RegisterCodeFixesAsync(context);
         var editor = await DocumentEditor.CreateAsync(document, cancellationToken);
-        BatchEditRegistration.Register<Psh1014ReadonlyStructCodeFixProvider>(editor, diagnostic);
+        BatchEditRegistration.Register<Psh1014ReadonlyStructCodeFixProvider>(editor, diagnostic, CancellationToken.None);
 
         await Assert.That(actions).IsEmpty();
         await Assert.That(editor.GetChangedRoot().ToFullString()).IsEqualTo(source);

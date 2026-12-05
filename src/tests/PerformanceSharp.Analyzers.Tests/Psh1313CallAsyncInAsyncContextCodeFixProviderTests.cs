@@ -64,7 +64,7 @@ public class Psh1313CallAsyncInAsyncContextCodeFixProviderTests
         await provider.RegisterCodeFixesAsync(new(document, diagnostic, (action, _) => actions.Add(action), CancellationToken.None));
         await Assert.That(actions.Count).IsEqualTo(replacement is null ? 0 : 1);
         var editor = await DocumentEditor.CreateAsync(document);
-        BatchEditRegistration.Register<Psh1313CallAsyncInAsyncContextCodeFixProvider>(editor, diagnostic);
+        BatchEditRegistration.Register<Psh1313CallAsyncInAsyncContextCodeFixProvider>(editor, diagnostic, CancellationToken.None);
         var changed = ReplaceNodeCodeFix.Apply(document, root, model, diagnostic, Psh1313CallAsyncInAsyncContextCodeFixProvider.TryRewrite);
         await Assert.That((await changed.GetTextAsync()).ToString()).IsEqualTo(editor.GetChangedRoot().ToFullString());
 
@@ -108,7 +108,7 @@ public class Psh1313CallAsyncInAsyncContextCodeFixProviderTests
         await Assert.That(actions).IsEmpty();
         await Assert.That(ReplaceNodeCodeFix.Apply(document, root, model, diagnostic, Psh1313CallAsyncInAsyncContextCodeFixProvider.TryRewrite)).IsSameReferenceAs(document);
         var editor = await DocumentEditor.CreateAsync(document);
-        BatchEditRegistration.Register<Psh1313CallAsyncInAsyncContextCodeFixProvider>(editor, diagnostic);
+        BatchEditRegistration.Register<Psh1313CallAsyncInAsyncContextCodeFixProvider>(editor, diagnostic, CancellationToken.None);
         await Assert.That(editor.GetChangedRoot().ToFullString()).IsEqualTo(Source);
     }
 
@@ -131,7 +131,7 @@ public class Psh1313CallAsyncInAsyncContextCodeFixProviderTests
         await Assert.That(actions).IsEmpty();
         await Assert.That(ReplaceNodeCodeFix.Apply(document, root, model, diagnostic, Psh1313CallAsyncInAsyncContextCodeFixProvider.TryRewrite)).IsSameReferenceAs(document);
         var editor = await DocumentEditor.CreateAsync(document);
-        BatchEditRegistration.Register<Psh1313CallAsyncInAsyncContextCodeFixProvider>(editor, diagnostic);
+        BatchEditRegistration.Register<Psh1313CallAsyncInAsyncContextCodeFixProvider>(editor, diagnostic, CancellationToken.None);
         await Assert.That(editor.GetChangedRoot().ToFullString()).IsEqualTo(Source);
     }
 
@@ -154,7 +154,7 @@ public class Psh1313CallAsyncInAsyncContextCodeFixProviderTests
         await provider.RegisterCodeFixesAsync(new(document, diagnostic, (action, _) => actions.Add(action), CancellationToken.None));
         await Assert.That(actions).IsEmpty();
         var editor = await DocumentEditor.CreateAsync(document);
-        BatchEditRegistration.Register<Psh1313CallAsyncInAsyncContextCodeFixProvider>(editor, diagnostic);
+        BatchEditRegistration.Register<Psh1313CallAsyncInAsyncContextCodeFixProvider>(editor, diagnostic, CancellationToken.None);
         await Assert.That(editor.GetChangedRoot().ToFullString()).IsEqualTo(Source);
     }
 }

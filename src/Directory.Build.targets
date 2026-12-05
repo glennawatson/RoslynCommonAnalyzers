@@ -1,0 +1,12 @@
+<Project>
+
+  <!-- Fuzz tests run on net11.0 only. -->
+  <Target Name="ExcludeFuzzTestsFromSecondaryTargetFramework"
+          BeforeTargets="CoreCompile"
+          Condition="'$(IsTestProject)' == 'true' And '$(TargetFramework)' == 'net10.0'">
+    <ItemGroup>
+      <Compile Remove="@(Compile)" Condition="$([System.String]::Copy('%(Filename)').EndsWith('FuzzTests'))" />
+    </ItemGroup>
+  </Target>
+
+</Project>

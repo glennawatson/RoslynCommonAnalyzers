@@ -21,16 +21,13 @@ public sealed class Sst1141UseTupleSyntaxCodeFixProvider : CodeFixProvider
     /// <inheritdoc/>
     public override async Task RegisterCodeFixesAsync(CodeFixContext context)
     {
-        var root = await context.Document.GetSyntaxRootAsync(context.CancellationToken).ConfigureAwait(false);
-        if (root is null)
-        {
-            return;
-        }
+        var root = await context.Document.GetRequiredSyntaxRootAsync(context.CancellationToken).ConfigureAwait(false);
 
         var tupleSpans = CreateTupleSpanSet(context.Diagnostics);
         foreach (var diagnostic in context.Diagnostics)
         {
-            if (root.FindNode(diagnostic.Location.SourceSpan).FirstAncestorOrSelf<GenericNameSyntax>() is not { } generic)
+            if (root.FindNode(diagnostic.Location.SourceSpan).FirstAncestorOrSelf<GenericNameSyntax>() is not { } generic
+                || IsCreatedType(generic))
             {
                 continue;
             }
@@ -77,11 +74,7 @@ public sealed class Sst1141UseTupleSyntaxCodeFixProvider : CodeFixProvider
         HashSet<TextSpan> tupleSpans,
         CancellationToken cancellationToken)
     {
-        var model = await document.GetSemanticModelAsync(cancellationToken).ConfigureAwait(false);
-        if (model is null)
-        {
-            return Replace(document, root, generic);
-        }
+        var model = await document.GetRequiredSemanticModelAsync(cancellationToken).ConfigureAwait(false);
 
         AddNestedTupleSpans(model, generic, tupleSpans, cancellationToken);
         return Replace(document, root, generic, tupleSpans);
@@ -122,6 +115,12 @@ public sealed class Sst1141UseTupleSyntaxCodeFixProvider : CodeFixProvider
     /// <returns>The outermost type node representing the value tuple.</returns>
     private static SyntaxNode ReplaceTarget(GenericNameSyntax generic) =>
         generic.Parent is QualifiedNameSyntax qualified && qualified.Right == generic ? qualified : generic;
+
+    /// <summary>Returns whether the value tuple is the type of a <c>new</c> expression, where tuple syntax is not allowed (CS8181).</summary>
+    /// <param name="generic">The <c>ValueTuple&lt;...&gt;</c> generic name.</param>
+    /// <returns><see langword="true"/> for <c>new ValueTuple&lt;...&gt;(...)</c>.</returns>
+    private static bool IsCreatedType(GenericNameSyntax generic) =>
+        ReplaceTarget(generic) is { Parent: ObjectCreationExpressionSyntax creation } target && creation.Type == target;
 
     /// <summary>Builds the <c>(T1, T2, ...)</c> tuple type from the value tuple's type arguments.</summary>
     /// <param name="generic">The <c>ValueTuple&lt;...&gt;</c> generic name.</param>
@@ -237,11 +236,7 @@ public sealed class Sst1141UseTupleSyntaxCodeFixProvider : CodeFixProvider
                 return document;
             }
 
-            var root = await document.GetSyntaxRootAsync(fixAllContext.CancellationToken).ConfigureAwait(false);
-            if (root is null)
-            {
-                return document;
-            }
+            var root = await document.GetRequiredSyntaxRootAsync(fixAllContext.CancellationToken).ConfigureAwait(false);
 
             var tupleSpans = CreateTupleSpanSet(diagnostics);
 
@@ -288,7 +283,8 @@ public sealed class Sst1141UseTupleSyntaxCodeFixProvider : CodeFixProvider
         {
             target = null!;
             replacement = null!;
-            if (root.FindNode(diagnostic.Location.SourceSpan).FirstAncestorOrSelf<GenericNameSyntax>() is not { } generic)
+            if (root.FindNode(diagnostic.Location.SourceSpan).FirstAncestorOrSelf<GenericNameSyntax>() is not { } generic
+                || IsCreatedType(generic))
             {
                 return false;
             }

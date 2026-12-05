@@ -62,8 +62,8 @@ public class Sst2009UseExceptionFilterCodeFixProviderTests
         var applied = ReplaceNodeCodeFix.Apply(document, root, Diagnostic.Create(ModernizationRules.UseExceptionFilter, clause.GetLocation()), Sst2009UseExceptionFilterCodeFixProvider.TryRewrite);
         await Assert.That((await applied.GetSyntaxRootAsync())!.NormalizeWhitespace().ToFullString()).IsEqualTo(expectedRoot);
         var editor = await DocumentEditor.CreateAsync(document);
-        BatchEditRegistration.Register<Sst2009UseExceptionFilterCodeFixProvider>(editor, diagnostic);
-        BatchEditRegistration.Register<Sst2009UseExceptionFilterCodeFixProvider>(editor, diagnostic);
+        BatchEditRegistration.Register<Sst2009UseExceptionFilterCodeFixProvider>(editor, diagnostic, CancellationToken.None);
+        BatchEditRegistration.Register<Sst2009UseExceptionFilterCodeFixProvider>(editor, diagnostic, CancellationToken.None);
         await Assert.That(editor.GetChangedRoot().NormalizeWhitespace().ToFullString()).IsEqualTo(expectedRoot);
     }
 
@@ -96,7 +96,7 @@ public class Sst2009UseExceptionFilterCodeFixProviderTests
         await provider.RegisterCodeFixesAsync(new(document, diagnostic, (action, _) => actions.Add(action), CancellationToken.None));
         await Assert.That(actions).IsEmpty();
         var editor = await DocumentEditor.CreateAsync(document);
-        BatchEditRegistration.Register<Sst2009UseExceptionFilterCodeFixProvider>(editor, diagnostic);
+        BatchEditRegistration.Register<Sst2009UseExceptionFilterCodeFixProvider>(editor, diagnostic, CancellationToken.None);
         await Assert.That(editor.GetChangedRoot().ToFullString()).IsEqualTo(source);
         var unchanged = ReplaceNodeCodeFix.Apply(document, root, diagnostic, Sst2009UseExceptionFilterCodeFixProvider.TryRewrite);
         await Assert.That(unchanged).IsSameReferenceAs(document);
@@ -119,7 +119,7 @@ public class Sst2009UseExceptionFilterCodeFixProviderTests
         await provider.RegisterCodeFixesAsync(new(document, diagnostic, (action, _) => actions.Add(action), CancellationToken.None));
         await Assert.That(actions).IsEmpty();
         var editor = await DocumentEditor.CreateAsync(document);
-        BatchEditRegistration.Register<Sst2009UseExceptionFilterCodeFixProvider>(editor, diagnostic);
+        BatchEditRegistration.Register<Sst2009UseExceptionFilterCodeFixProvider>(editor, diagnostic, CancellationToken.None);
         await Assert.That(editor.GetChangedRoot().ToFullString()).IsEqualTo(Source);
     }
 

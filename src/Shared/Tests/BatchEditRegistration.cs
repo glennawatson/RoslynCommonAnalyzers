@@ -16,8 +16,9 @@ internal static class BatchEditRegistration
     /// <typeparam name="TProvider">The code fix provider under test.</typeparam>
     /// <param name="editor">The document editor collecting the edits.</param>
     /// <param name="diagnostic">The diagnostic to fix.</param>
+    /// <param name="cancellationToken">A token that cancels the operation.</param>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    internal static void Register<TProvider>(DocumentEditor editor, Diagnostic diagnostic)
+    internal static void Register<TProvider>(DocumentEditor editor, Diagnostic diagnostic, CancellationToken cancellationToken)
         where TProvider : CodeFixProvider, new() =>
-        ((BatchEditFixAllProvider)new TProvider().GetFixAllProvider()!).RegisterBatchEdit(editor, diagnostic);
+        ((BatchEditFixAllProvider)new TProvider().GetFixAllProvider()!).RegisterBatchEdit(editor, diagnostic, cancellationToken);
 }

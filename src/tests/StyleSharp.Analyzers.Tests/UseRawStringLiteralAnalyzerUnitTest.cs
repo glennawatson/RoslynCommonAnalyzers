@@ -66,7 +66,7 @@ public class UseRawStringLiteralAnalyzerUnitTest
         await Assert.That(actions).IsEmpty();
         await Assert.That(ReplaceNodeCodeFix.Apply(document, root, diagnostic, Sst2243UseRawStringLiteralCodeFixProvider.TryRewrite)).IsSameReferenceAs(document);
         var editor = await DocumentEditor.CreateAsync(document);
-        BatchEditRegistration.Register<Sst2243UseRawStringLiteralCodeFixProvider>(editor, diagnostic);
+        BatchEditRegistration.Register<Sst2243UseRawStringLiteralCodeFixProvider>(editor, diagnostic, CancellationToken.None);
         await Assert.That(editor.GetChangedRoot().ToFullString()).IsEqualTo(source);
     }
 

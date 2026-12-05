@@ -59,7 +59,7 @@ public class RemoveModifierCodeFixProviderTests
         await Assert.That((await changed.GetTextAsync()).ToString()).IsEqualTo(expected);
 
         var editor = await DocumentEditor.CreateAsync(document);
-        BatchEditRegistration.Register<RemoveModifierCodeFixProvider>(editor, diagnostic);
+        BatchEditRegistration.Register<RemoveModifierCodeFixProvider>(editor, diagnostic, CancellationToken.None);
         await Assert.That(editor.GetChangedRoot().ToFullString()).IsEqualTo(expected);
     }
 
@@ -83,7 +83,7 @@ public class RemoveModifierCodeFixProviderTests
         await provider.RegisterCodeFixesAsync(new(document, diagnostic, (action, _) => actions.Add(action), CancellationToken.None));
         await Assert.That(actions).IsEmpty();
         var editor = await DocumentEditor.CreateAsync(document);
-        BatchEditRegistration.Register<RemoveModifierCodeFixProvider>(editor, diagnostic);
+        BatchEditRegistration.Register<RemoveModifierCodeFixProvider>(editor, diagnostic, CancellationToken.None);
         await Assert.That(editor.GetChangedRoot().ToFullString()).IsEqualTo(source);
     }
 

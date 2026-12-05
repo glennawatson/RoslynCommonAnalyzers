@@ -152,7 +152,9 @@ public sealed class Sst2016PreferDateTimeOffsetAnalyzer : DiagnosticAnalyzer
         }
 
         var symbol = context.SemanticModel.GetDeclaredSymbol(parameter, context.CancellationToken);
-        if (symbol is null || !IsDeclaredByAnExternallyVisibleMember(symbol))
+
+        // A member-signature parameter belongs to a method, a constructor, a delegate's Invoke or an indexer.
+        if (symbol is null || !CanChooseItsOwnType(symbol.ContainingSymbol))
         {
             return;
         }
@@ -167,30 +169,13 @@ public sealed class Sst2016PreferDateTimeOffsetAnalyzer : DiagnosticAnalyzer
     /// Decided on syntax alone, before anything is bound. A record's positional parameter is included: it is
     /// the primary constructor's parameter, and the property the compiler generates from it takes its type.
     /// </remarks>
-    private static bool IsOnAMemberSignature(ParameterSyntax parameter)
-    {
-        if (parameter.Parent is not ParameterListSyntax list)
-        {
-            return false;
-        }
-
-        return list.Parent is MethodDeclarationSyntax
+    /// <remarks>A parameter that spells its type always sits in a parameter list, so its grandparent is the declaring construct.</remarks>
+    private static bool IsOnAMemberSignature(ParameterSyntax parameter) =>
+        parameter.Parent!.Parent is MethodDeclarationSyntax
             or ConstructorDeclarationSyntax
             or DelegateDeclarationSyntax
             or IndexerDeclarationSyntax
             or TypeDeclarationSyntax;
-    }
-
-    /// <summary>Returns whether a parameter's declaring member is visible outside the assembly and owns its own signature.</summary>
-    /// <param name="parameter">The bound parameter.</param>
-    /// <returns><see langword="true"/> when the member the parameter belongs to is a boundary that can be changed here.</returns>
-    private static bool IsDeclaredByAnExternallyVisibleMember(IParameterSymbol parameter)
-    {
-        var member = parameter.ContainingSymbol;
-        return member is IMethodSymbol method
-            ? CanChooseItsOwnType(method)
-            : SymbolVisibility.IsExternallyVisible(member);
-    }
 
     /// <summary>Returns whether a member is an externally visible declaration whose type is not dictated elsewhere.</summary>
     /// <param name="symbol">The member to test.</param>

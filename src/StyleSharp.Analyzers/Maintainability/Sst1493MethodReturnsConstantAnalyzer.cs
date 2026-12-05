@@ -68,6 +68,12 @@ public sealed class Sst1493MethodReturnsConstantAnalyzer : DiagnosticAnalyzer
         return IsConstantShape(value) ? value : null;
     }
 
+    /// <summary>Returns whether the method could be exposed as the value it returns.</summary>
+    /// <param name="method">The method declaration.</param>
+    /// <returns><see langword="true"/> when nothing about the declaration dictates that it stays a method.</returns>
+    internal static bool IsExposableAsValue(MethodDeclarationSyntax method) =>
+        HasValueShape(method) && !HasShapeFixingModifier(method.Modifiers);
+
     /// <summary>Reports one method whose body is a single constant.</summary>
     /// <param name="context">The syntax node context.</param>
     private static void Analyze(SyntaxNodeAnalysisContext context)
@@ -107,12 +113,6 @@ public sealed class Sst1493MethodReturnsConstantAnalyzer : DiagnosticAnalyzer
         _ => false,
     };
 
-    /// <summary>Returns whether the method could be exposed as the value it returns.</summary>
-    /// <param name="method">The method declaration.</param>
-    /// <returns><see langword="true"/> when nothing about the declaration dictates that it stays a method.</returns>
-    private static bool IsExposableAsValue(MethodDeclarationSyntax method) =>
-        HasValueShape(method) && !HasShapeFixingModifier(method.Modifiers);
-
     /// <summary>Returns whether the method's signature is one a value could take its place.</summary>
     /// <param name="method">The method declaration.</param>
     /// <returns><see langword="true"/> for a parameterless, non-generic, unattributed method that returns something.</returns>
@@ -130,10 +130,11 @@ public sealed class Sst1493MethodReturnsConstantAnalyzer : DiagnosticAnalyzer
 
     /// <summary>Returns whether a modifier means the member's shape is decided somewhere other than here.</summary>
     /// <param name="modifiers">The method's modifiers.</param>
-    /// <returns><see langword="true"/> for an override, a virtual or abstract member, and a partial or extern one.</returns>
+    /// <returns><see langword="true"/> for an override, a virtual or abstract member, an async one, and a partial or extern one.</returns>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     private static bool HasShapeFixingModifier(in SyntaxTokenList modifiers) =>
-        ModifierListHelper.ContainsAny(
+        ModifierListHelper.Contains(modifiers, SyntaxKind.AsyncKeyword)
+        || ModifierListHelper.ContainsAny(
             modifiers,
             SyntaxKind.OverrideKeyword,
             SyntaxKind.VirtualKeyword,

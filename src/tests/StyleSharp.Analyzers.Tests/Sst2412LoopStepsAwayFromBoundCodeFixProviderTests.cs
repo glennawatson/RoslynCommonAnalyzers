@@ -27,7 +27,7 @@ public class Sst2412LoopStepsAwayFromBoundCodeFixProviderTests
         var comparison = editor.OriginalRoot.DescendantNodes().OfType<BinaryExpressionSyntax>().Single();
         var diagnostic = Diagnostic.Create(CorrectnessRules.LoopStepsAwayFromBound, comparison.GetLocation());
         editor.ReplaceNode(comparison, static (current, _) => current.CopyAnnotationsTo(SyntaxFactory.LiteralExpression(SyntaxKind.TrueLiteralExpression)));
-        BatchEditRegistration.Register<Sst2412LoopStepsAwayFromBoundCodeFixProvider>(editor, diagnostic);
+        BatchEditRegistration.Register<Sst2412LoopStepsAwayFromBoundCodeFixProvider>(editor, diagnostic, CancellationToken.None);
         await Assert.That(editor.GetChangedRoot().ToFullString()).IsEqualTo("class C { bool M(int i) => true; }");
     }
 
@@ -56,7 +56,7 @@ public class Sst2412LoopStepsAwayFromBoundCodeFixProviderTests
         await provider.RegisterCodeFixesAsync(new(document, diagnostic, (action, _) => actions.Add(action), CancellationToken.None));
         await Assert.That(actions.Count).IsEqualTo(expected is null ? 0 : 1);
         var editor = await DocumentEditor.CreateAsync(document);
-        BatchEditRegistration.Register<Sst2412LoopStepsAwayFromBoundCodeFixProvider>(editor, diagnostic);
+        BatchEditRegistration.Register<Sst2412LoopStepsAwayFromBoundCodeFixProvider>(editor, diagnostic, CancellationToken.None);
         var expectedSource = $"class C {{ void M() {{ for (int i = 0; {expected ?? expression}; i--) {{ }} }} }}";
         await Assert.That(editor.GetChangedRoot().ToFullString()).IsEqualTo(expectedSource);
         if (actions.Count == 0)

@@ -50,7 +50,7 @@ public sealed class Sst2503BooleanLiteralAssertionCodeFixProviderTests
         await provider.RegisterCodeFixesAsync(new(document, diagnostic, (action, _) => actions.Add(action), CancellationToken.None));
         await Assert.That(actions).IsEmpty();
         var editor = await DocumentEditor.CreateAsync(document);
-        BatchEditRegistration.Register<Sst2503BooleanLiteralAssertionCodeFixProvider>(editor, diagnostic);
+        BatchEditRegistration.Register<Sst2503BooleanLiteralAssertionCodeFixProvider>(editor, diagnostic, CancellationToken.None);
         await Assert.That(editor.GetChangedRoot().ToFullString()).IsEqualTo(Source);
     }
 
@@ -120,7 +120,7 @@ public sealed class Sst2503BooleanLiteralAssertionCodeFixProviderTests
         await provider.RegisterCodeFixesAsync(new(document, diagnostic, (action, _) => actions.Add(action), CancellationToken.None));
         await Assert.That(actions).IsEmpty();
         var editor = await DocumentEditor.CreateAsync(document);
-        BatchEditRegistration.Register<Sst2503BooleanLiteralAssertionCodeFixProvider>(editor, diagnostic);
+        BatchEditRegistration.Register<Sst2503BooleanLiteralAssertionCodeFixProvider>(editor, diagnostic, CancellationToken.None);
         await Assert.That(editor.GetChangedRoot().ToFullString()).IsEqualTo(source);
     }
 }

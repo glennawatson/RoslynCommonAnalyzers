@@ -172,6 +172,21 @@ public class Sst1493MethodReturnsConstantAnalyzerUnitTest
             }
             """);
 
+    /// <summary>Verifies an async method is left alone, since a property cannot be async.</summary>
+    /// <returns>A task that represents the asynchronous test operation.</returns>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    [Test]
+    public Task AsyncMethodIsCleanAsync() =>
+        VerifyConstant.VerifyAnalyzerAsync(
+            """
+            using System.Threading.Tasks;
+
+            public class Service
+            {
+                public async Task<int> Weight() => 1;
+            }
+            """);
+
     /// <summary>Verifies an interface implementation is left alone, implicit or explicit.</summary>
     /// <returns>A task that represents the asynchronous test operation.</returns>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]

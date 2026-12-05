@@ -40,11 +40,7 @@ public sealed class Sst2706StaThreadEntryPointCodeFixProvider : CodeFixProvider
     /// <returns>The updated document.</returns>
     private static async Task<Document> AddStaThreadAsync(Document document, MethodDeclarationSyntax method, CancellationToken cancellationToken)
     {
-        var root = await document.GetSyntaxRootAsync(cancellationToken).ConfigureAwait(false);
-        if (root is null)
-        {
-            return document;
-        }
+        var root = await document.GetRequiredSyntaxRootAsync(cancellationToken).ConfigureAwait(false);
 
         var leading = method.GetLeadingTrivia();
         var indent = CodeFixTriviaHelper.IndentTrivia(leading);

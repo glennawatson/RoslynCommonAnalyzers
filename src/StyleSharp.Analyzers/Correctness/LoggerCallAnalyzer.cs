@@ -122,11 +122,17 @@ public sealed class LoggerCallAnalyzer : DiagnosticAnalyzer
         LoggingState state,
         out LogCall call)
     {
-        call = null!;
+        call = default;
         var arguments = invocation.ArgumentList.Arguments;
         if (context.SemanticModel.GetSymbolInfo(invocation, context.CancellationToken).Symbol is not IMethodSymbol method
-            || !SymbolEqualityComparer.Default.Equals(method.ContainingType, state.LoggerExtensions)
-            || !TryResolveTemplate(method, arguments, out var templateIndex, out var paramsIndex, out var literal))
+            || !SymbolEqualityComparer.Default.Equals(method.ContainingType, state.LoggerExtensions))
+        {
+            return false;
+        }
+
+        // Each read of Parameters builds a new array, so the bound method's list is read once.
+        var parameters = method.Parameters;
+        if (!TryResolveTemplate(parameters, arguments, out var templateIndex, out var paramsIndex, out var literal))
         {
             return false;
         }
@@ -140,7 +146,7 @@ public sealed class LoggerCallAnalyzer : DiagnosticAnalyzer
             Arguments = arguments,
             TemplateIndex = templateIndex,
             ParamsIndex = paramsIndex,
-            ExceptionIndex = FindExceptionParameter(method.Parameters, templateIndex, state.ExceptionType),
+            ExceptionIndex = FindExceptionParameter(parameters, templateIndex, state.ExceptionType),
             Literal = literal,
             Text = text,
             Placeholders = LogMessageTemplate.Parse(text),
@@ -149,15 +155,15 @@ public sealed class LoggerCallAnalyzer : DiagnosticAnalyzer
     }
 
     /// <summary>Locates the string-literal template argument and the params tail of a logging method.</summary>
-    /// <param name="method">The bound logging method.</param>
+    /// <param name="parameters">The bound logging method's parameters.</param>
     /// <param name="arguments">The call's arguments.</param>
     /// <param name="templateIndex">The template argument's position.</param>
     /// <param name="paramsIndex">The first tail argument's position.</param>
     /// <param name="literal">The template literal.</param>
     /// <returns><see langword="true"/> when the method has a literal template before a params tail.</returns>
     private static bool TryResolveTemplate(
-        IMethodSymbol method,
-        SeparatedSyntaxList<ArgumentSyntax> arguments,
+        in ImmutableArray<IParameterSymbol> parameters,
+        in SeparatedSyntaxList<ArgumentSyntax> arguments,
         out int templateIndex,
         out int paramsIndex,
         out LiteralExpressionSyntax literal)
@@ -165,7 +171,6 @@ public sealed class LoggerCallAnalyzer : DiagnosticAnalyzer
         templateIndex = -1;
         paramsIndex = -1;
         literal = null!;
-        var parameters = method.Parameters;
         if (parameters.IsEmpty || !parameters[parameters.Length - 1].IsParams)
         {
             return false;
@@ -189,7 +194,7 @@ public sealed class LoggerCallAnalyzer : DiagnosticAnalyzer
     /// <summary>Reports each placeholder that carries no usable property name (SST2441).</summary>
     /// <param name="context">The syntax node context.</param>
     /// <param name="call">The described call.</param>
-    private static void ReportMalformedPlaceholders(in SyntaxNodeAnalysisContext context, LogCall call)
+    private static void ReportMalformedPlaceholders(in SyntaxNodeAnalysisContext context, in LogCall call)
     {
         var placeholders = call.Placeholders;
         for (var i = 0; i < placeholders.Length; i++)
@@ -209,7 +214,7 @@ public sealed class LoggerCallAnalyzer : DiagnosticAnalyzer
     /// <summary>Reports each placeholder name that repeats an earlier one (SST2442).</summary>
     /// <param name="context">The syntax node context.</param>
     /// <param name="call">The described call.</param>
-    private static void ReportDuplicatePlaceholders(in SyntaxNodeAnalysisContext context, LogCall call)
+    private static void ReportDuplicatePlaceholders(in SyntaxNodeAnalysisContext context, in LogCall call)
     {
         var placeholders = call.Placeholders;
         for (var i = 0; i < placeholders.Length; i++)
@@ -230,17 +235,16 @@ public sealed class LoggerCallAnalyzer : DiagnosticAnalyzer
     /// <param name="context">The syntax node context.</param>
     /// <param name="call">The described call.</param>
     /// <param name="state">The resolved logging symbols.</param>
-    private static void ReportExceptionAsValue(in SyntaxNodeAnalysisContext context, LogCall call, LoggingState state)
+    private static void ReportExceptionAsValue(in SyntaxNodeAnalysisContext context, in LogCall call, LoggingState state)
     {
-        if (!state.HasExceptionOverload(call.MethodName))
+        // A call that already passes an exception has nowhere to hoist a second one to.
+        if (!state.HasExceptionOverload(call.MethodName) || call.ExceptionIndex >= 0)
         {
             return;
         }
 
         var arguments = call.Arguments;
-        var properties = ImmutableDictionary<string, string?>.Empty
-            .Add(InsertIndexKey, Format(call.TemplateIndex))
-            .Add(TailStartKey, Format(call.ParamsIndex));
+        ImmutableDictionary<string, string?>? properties = null;
         for (var i = call.ParamsIndex; i < arguments.Count; i++)
         {
             var argument = arguments[i];
@@ -249,6 +253,9 @@ public sealed class LoggerCallAnalyzer : DiagnosticAnalyzer
                 continue;
             }
 
+            properties ??= ImmutableDictionary<string, string?>.Empty
+                .Add(InsertIndexKey, Format(call.TemplateIndex))
+                .Add(TailStartKey, Format(call.ParamsIndex));
             context.ReportDiagnostic(DiagnosticHelper.Create(
                 CorrectnessRules.ExceptionAsTemplateArgument,
                 argument.SyntaxTree,
@@ -261,7 +268,7 @@ public sealed class LoggerCallAnalyzer : DiagnosticAnalyzer
     /// <summary>Reports a two-way swap between tail arguments named after the placeholders (SST2440).</summary>
     /// <param name="context">The syntax node context.</param>
     /// <param name="call">The described call.</param>
-    private static void ReportTransposedArguments(in SyntaxNodeAnalysisContext context, LogCall call)
+    private static void ReportTransposedArguments(in SyntaxNodeAnalysisContext context, in LogCall call)
     {
         var arguments = call.Arguments;
         var placeholders = call.Placeholders;
@@ -296,7 +303,7 @@ public sealed class LoggerCallAnalyzer : DiagnosticAnalyzer
     /// <param name="call">The described call.</param>
     /// <param name="index">The tail position being examined.</param>
     /// <returns>The partner position, or <c>-1</c> when this value is in the right slot.</returns>
-    private static int FindSwapPartner(LogCall call, int index)
+    private static int FindSwapPartner(in LogCall call, int index)
     {
         var placeholders = call.Placeholders;
         if (GetValueName(call.Arguments[call.ParamsIndex + index].Expression) is not { } name
@@ -324,7 +331,7 @@ public sealed class LoggerCallAnalyzer : DiagnosticAnalyzer
     /// <param name="floors">The per-tree level floor cache.</param>
     private static void ReportDiscardedException(
         in SyntaxNodeAnalysisContext context,
-        LogCall call,
+        in LogCall call,
         LoggingState state,
         ConcurrentDictionary<SyntaxTree, LogLevelFloorOptions> floors)
     {
@@ -385,7 +392,7 @@ public sealed class LoggerCallAnalyzer : DiagnosticAnalyzer
     /// <returns><see langword="true"/> when the exception is discarded and should be reported.</returns>
     private static bool IsExceptionDiscarded(
         in SyntaxNodeAnalysisContext context,
-        LogCall call,
+        in LogCall call,
         ISymbol local,
         CatchClauseSyntax catchClause,
         out int degradedArgument)
@@ -409,7 +416,7 @@ public sealed class LoggerCallAnalyzer : DiagnosticAnalyzer
     /// <returns><see langword="true"/> when the exception is discarded and should be reported.</returns>
     private static bool TryClassifyDiscard(
         in SyntaxNodeAnalysisContext context,
-        LogCall call,
+        in LogCall call,
         ISymbol local,
         CatchClauseSyntax catchClause,
         out int degradedArgument)
@@ -438,7 +445,7 @@ public sealed class LoggerCallAnalyzer : DiagnosticAnalyzer
     /// <param name="exceptionName">The caught exception's name.</param>
     /// <param name="degradedArgument">The degraded projection's argument position, or -1.</param>
     /// <returns>The diagnostic properties.</returns>
-    private static ImmutableDictionary<string, string?> BuildDiscardProperties(LogCall call, string exceptionName, int degradedArgument)
+    private static ImmutableDictionary<string, string?> BuildDiscardProperties(in LogCall call, string exceptionName, int degradedArgument)
     {
         var placeholderIndex = degradedArgument < 0 ? -1 : degradedArgument - call.ParamsIndex;
         var degradedForFix = degradedArgument >= 0 && placeholderIndex >= 0 && placeholderIndex < call.Placeholders.Length
@@ -677,16 +684,16 @@ public sealed class LoggerCallAnalyzer : DiagnosticAnalyzer
             : literal.GetLocation();
 
     /// <summary>One logging call, described once so every rule reads the same bound facts.</summary>
-    private sealed class LogCall
+    private readonly struct LogCall
     {
         /// <summary>Gets the invocation.</summary>
-        public InvocationExpressionSyntax Invocation { get; init; } = null!;
+        public InvocationExpressionSyntax Invocation { get; init; }
 
         /// <summary>Gets the invoked member's name token.</summary>
         public SyntaxToken NameToken { get; init; }
 
         /// <summary>Gets the logging method's name.</summary>
-        public string MethodName { get; init; } = string.Empty;
+        public string MethodName { get; init; }
 
         /// <summary>Gets the call's arguments.</summary>
         public SeparatedSyntaxList<ArgumentSyntax> Arguments { get; init; }
@@ -701,13 +708,13 @@ public sealed class LoggerCallAnalyzer : DiagnosticAnalyzer
         public int ExceptionIndex { get; init; }
 
         /// <summary>Gets the template literal.</summary>
-        public LiteralExpressionSyntax Literal { get; init; } = null!;
+        public LiteralExpressionSyntax Literal { get; init; }
 
         /// <summary>Gets the template's value text.</summary>
-        public string Text { get; init; } = string.Empty;
+        public string Text { get; init; }
 
         /// <summary>Gets the parsed placeholders.</summary>
-        public LogPlaceholder[] Placeholders { get; init; } = [];
+        public LogPlaceholder[] Placeholders { get; init; }
     }
 
     /// <summary>The resolved logging symbols shared across a compilation's calls.</summary>

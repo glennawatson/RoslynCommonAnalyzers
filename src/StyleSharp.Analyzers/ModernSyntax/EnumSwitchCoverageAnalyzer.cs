@@ -60,6 +60,7 @@ public sealed class EnumSwitchCoverageAnalyzer : DiagnosticAnalyzer
         missingMembers = string.Empty;
         needsCatchAll = false;
         System.Text.StringBuilder? builder = null;
+        string? prefix = null;
         var members = enumType.GetMembers();
         for (var i = 0; i < members.Length; i++)
         {
@@ -75,7 +76,7 @@ public sealed class EnumSwitchCoverageAnalyzer : DiagnosticAnalyzer
                 return false;
             }
 
-            AppendMember(ref builder, field, model, switchStatement.SpanStart);
+            AppendMember(ref builder, ref prefix, field, model, switchStatement.SpanStart);
         }
 
         if (builder is null)
@@ -142,6 +143,7 @@ public sealed class EnumSwitchCoverageAnalyzer : DiagnosticAnalyzer
     {
         missingMembers = string.Empty;
         System.Text.StringBuilder? builder = null;
+        string? prefix = null;
         var members = enumType.GetMembers();
         for (var i = 0; i < members.Length; i++)
         {
@@ -151,7 +153,7 @@ public sealed class EnumSwitchCoverageAnalyzer : DiagnosticAnalyzer
                 continue;
             }
 
-            AppendMember(ref builder, field, model, switchExpression.SpanStart);
+            AppendMember(ref builder, ref prefix, field, model, switchExpression.SpanStart);
         }
 
         if (builder is null)
@@ -208,23 +210,9 @@ public sealed class EnumSwitchCoverageAnalyzer : DiagnosticAnalyzer
         var arms = switchExpression.Arms;
         for (var i = 0; i < arms.Count; i++)
         {
-            if (arms[i].Pattern is not ConstantPatternSyntax constantPattern)
-            {
-                continue;
-            }
-
-            var name = constantPattern.Expression switch
-            {
-                SimpleNameSyntax simple => simple.Identifier.ValueText,
-                MemberAccessExpressionSyntax member => member.Name.Identifier.ValueText,
-                _ => null,
-            };
-            if (name is not null && name != field.Name)
-            {
-                continue;
-            }
-
-            if (SymbolEqualityComparer.Default.Equals(field, model.GetSymbolInfo(constantPattern.Expression, cancellationToken).Symbol))
+            // A value named inside an 'or' or parenthesised pattern is covered too; adding another arm for it
+            // would be unreachable (CS8510).
+            if (EnumSwitchCoverage.PatternNames(field, arms[i].Pattern, model, cancellationToken))
             {
                 return true;
             }
@@ -235,18 +223,19 @@ public sealed class EnumSwitchCoverageAnalyzer : DiagnosticAnalyzer
 
     /// <summary>Appends a displayable enum member expression to the encoded property value.</summary>
     /// <param name="builder">The lazily allocated string builder.</param>
+    /// <param name="prefix">The enum type as the file writes it, worked out for the first missing value and reused.</param>
     /// <param name="field">The enum field.</param>
     /// <param name="model">The semantic model.</param>
     /// <param name="position">The position the label is written at.</param>
-    private static void AppendMember(ref System.Text.StringBuilder? builder, IFieldSymbol field, SemanticModel model, int position)
+    private static void AppendMember(ref System.Text.StringBuilder? builder, ref string? prefix, IFieldSymbol field, SemanticModel model, int position)
     {
-        var memberName = EnumSwitchCoverage.NameFor(field, model, position);
-        builder ??= new System.Text.StringBuilder(memberName.Length);
+        prefix ??= EnumSwitchCoverage.TypePrefixFor(field, model, position);
+        builder ??= new System.Text.StringBuilder(prefix.Length + 1 + field.Name.Length);
         if (builder.Length > 0)
         {
             _ = builder.Append(MissingMembersSeparator);
         }
 
-        _ = builder.Append(memberName);
+        _ = builder.Append(prefix).Append('.').Append(field.Name);
     }
 }

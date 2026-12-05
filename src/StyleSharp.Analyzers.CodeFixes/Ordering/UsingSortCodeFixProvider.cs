@@ -99,8 +99,8 @@ public sealed class UsingSortCodeFixProvider : CodeFixProvider
         }
 
         var newContainer = WithUsings(container, SyntaxFactory.List(ordered));
-        var root = await document.GetSyntaxRootAsync(cancellationToken).ConfigureAwait(false);
-        return document.WithSyntaxRoot(root!.ReplaceNode(container, newContainer));
+        var root = await document.GetRequiredSyntaxRootAsync(cancellationToken).ConfigureAwait(false);
+        return document.WithSyntaxRoot(root.ReplaceNode(container, newContainer));
     }
 
     /// <summary>Returns whether a directive stands among the using directives.</summary>

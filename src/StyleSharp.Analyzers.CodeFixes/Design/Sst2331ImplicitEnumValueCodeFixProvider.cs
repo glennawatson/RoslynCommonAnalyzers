@@ -39,12 +39,8 @@ public sealed class Sst2331ImplicitEnumValueCodeFixProvider : CodeFixProvider
     /// <returns>The updated document.</returns>
     private static async Task<Document> AssignExplicitValuesAsync(Document document, EnumDeclarationSyntax declaration, CancellationToken cancellationToken)
     {
-        var model = await document.GetSemanticModelAsync(cancellationToken).ConfigureAwait(false);
-        var root = await document.GetSyntaxRootAsync(cancellationToken).ConfigureAwait(false);
-        if (model is null || root is null)
-        {
-            return document;
-        }
+        var model = await document.GetRequiredSemanticModelAsync(cancellationToken).ConfigureAwait(false);
+        var root = await document.GetRequiredSyntaxRootAsync(cancellationToken).ConfigureAwait(false);
 
         var members = declaration.Members;
         var values = new Dictionary<EnumMemberDeclarationSyntax, string>(members.Count);

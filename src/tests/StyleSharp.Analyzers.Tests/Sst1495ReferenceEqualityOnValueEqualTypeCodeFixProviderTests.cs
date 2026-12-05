@@ -36,7 +36,7 @@ public class Sst1495ReferenceEqualityOnValueEqualTypeCodeFixProviderTests
         await provider.RegisterCodeFixesAsync(new(document, diagnostic, (action, _) => actions.Add(action), CancellationToken.None));
         await Assert.That(actions).IsEmpty();
         var editor = await DocumentEditor.CreateAsync(document);
-        BatchEditRegistration.Register<Sst1495ReferenceEqualityOnValueEqualTypeCodeFixProvider>(editor, diagnostic);
+        BatchEditRegistration.Register<Sst1495ReferenceEqualityOnValueEqualTypeCodeFixProvider>(editor, diagnostic, CancellationToken.None);
         await Assert.That(editor.GetChangedRoot().ToFullString()).IsEqualTo(root.ToFullString());
     }
 

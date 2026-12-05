@@ -180,6 +180,8 @@ public class RemoveIntermediateToStringAnalyzerUnitTest
     [Arguments("void M(int value) => Use(value.ToString()); void Use(string value) { } void Use(int value, int other) { }")]
     [Arguments("void M(int value) => new System.Text.StringBuilder().Append(value.ToString());")]
     [Arguments("System.FormattableString M(int value) => $\"Value: {value.ToString()}\";")]
+    [Arguments("System.FormattableString M(int value) => (System.FormattableString)$\"Value: {value.ToString()}\";")]
+    [Arguments("System.FormattableString M(int value) => ((System.FormattableString)($\"Value: {value.ToString()}\"));")]
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public Task IncompatibleConsumersAreSilentAsync(string members) => VerifyAsync($"class C {{ {members} }}");
 

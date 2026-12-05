@@ -35,11 +35,7 @@ public sealed class Sst2306ReturnEmptyCollectionNotNullCodeFixProvider : CodeFix
     /// <inheritdoc/>
     public override async Task RegisterCodeFixesAsync(CodeFixContext context)
     {
-        var root = await context.Document.GetSyntaxRootAsync(context.CancellationToken).ConfigureAwait(false);
-        if (root is null)
-        {
-            return;
-        }
+        var root = await context.Document.GetRequiredSyntaxRootAsync(context.CancellationToken).ConfigureAwait(false);
 
         SemanticModel? model = null;
         foreach (var diagnostic in context.Diagnostics)
@@ -60,7 +56,7 @@ public sealed class Sst2306ReturnEmptyCollectionNotNullCodeFixProvider : CodeFix
             {
                 // Named replacements still need speculative binding: a visible type does not prove
                 // that the suggested expression resolves in this scope.
-                model ??= await context.Document.GetSemanticModelAsync(context.CancellationToken).ConfigureAwait(false);
+                model ??= await context.Document.GetRequiredSemanticModelAsync(context.CancellationToken).ConfigureAwait(false);
                 if (model is null || !Compiles(model, nullLiteral, SyntaxFactory.ParseExpression(replacementText)))
                 {
                     continue;

@@ -28,6 +28,21 @@ public class LoggerExceptionAsTemplateArgumentAnalyzerUnitTest
             }
             """));
 
+    /// <summary>Verifies a call that already passes an exception is left alone, since a second one has nowhere to go.</summary>
+    /// <returns>A task representing the asynchronous test.</returns>
+    [Test]
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    public Task CallWithAnExistingExceptionIsCleanAsync() =>
+        VerifyLogger.VerifyAnalyzerAsync(LoggingTestSource.Wrap("""
+            class C
+            {
+                void M(ILogger logger, System.Exception ex, System.Exception other)
+                {
+                    logger.LogError(other, "failed {Ex}", ex);
+                }
+            }
+            """));
+
     /// <summary>Verifies an exception passed as a value is hoisted into the exception argument.</summary>
     /// <returns>A task that represents the asynchronous test operation.</returns>
     [Test]

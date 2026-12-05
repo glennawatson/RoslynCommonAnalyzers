@@ -54,7 +54,7 @@ public sealed class ExpressionBodyCodeFixProviderTests
         await provider.RegisterCodeFixesAsync(new(document, diagnostic, (action, _) => actions.Add(action), CancellationToken.None));
         await Assert.That(actions).IsEmpty();
         var editor = await DocumentEditor.CreateAsync(document);
-        BatchEditRegistration.Register<ExpressionBodyCodeFixProvider>(editor, diagnostic);
+        BatchEditRegistration.Register<ExpressionBodyCodeFixProvider>(editor, diagnostic, CancellationToken.None);
         await Assert.That(editor.GetChangedRoot().ToFullString()).IsEqualTo(source);
     }
 
@@ -77,7 +77,7 @@ public sealed class ExpressionBodyCodeFixProviderTests
         await provider.RegisterCodeFixesAsync(new(document, diagnostic, (action, _) => actions.Add(action), CancellationToken.None));
         await Assert.That(actions.Count).IsEqualTo(1);
         var editor = await DocumentEditor.CreateAsync(document);
-        BatchEditRegistration.Register<ExpressionBodyCodeFixProvider>(editor, diagnostic);
+        BatchEditRegistration.Register<ExpressionBodyCodeFixProvider>(editor, diagnostic, CancellationToken.None);
         await Assert.That(editor.GetChangedRoot().ToFullString()).IsEqualTo(Expected);
     }
 }

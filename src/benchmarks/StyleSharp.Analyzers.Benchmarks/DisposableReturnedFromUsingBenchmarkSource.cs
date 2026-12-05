@@ -46,6 +46,14 @@ internal static class DisposableReturnedFromUsingBenchmarkSource
                    using var r = new Res();
                    return r.Name;
                }
+
+               public string Borrowed()
+               {
+                   using var r = new Res();
+                   return Use(() => r);
+               }
+
+               private static string Use(System.Func<Res> borrow) => borrow().Name;
            }
            """;
 

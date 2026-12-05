@@ -37,7 +37,10 @@ public sealed class Sst1424FieldShouldBeReadonlyAnalyzer : DiagnosticAnalyzer
         for (var i = 0; i < declaration.Declaration.Variables.Count; i++)
         {
             var variable = declaration.Declaration.Variables[i];
+
+            // The element field of an [InlineArray] struct is written through the indexer and its Span conversion.
             if (context.SemanticModel.GetDeclaredSymbol(variable, context.CancellationToken) is not IFieldSymbol field
+                || (InlineArrayElementField.CouldBeInlineArray(type) && InlineArrayElementField.Is(field))
                 || HasWriteOutsideConstructor(context.SemanticModel, type, field, context.CancellationToken))
             {
                 return;
@@ -74,10 +77,13 @@ public sealed class Sst1424FieldShouldBeReadonlyAnalyzer : DiagnosticAnalyzer
         // 'readonly' would run that member against a defensive copy and silently drop the mutation.
         var mutableStruct = field.Type is INamedTypeSymbol { TypeKind: TypeKind.Struct, IsReadOnly: false, SpecialType: SpecialType.None };
 
+        // An inline array field converts to a writable Span<T> only while it is writable, so every use may be a write.
+        var inlineArray = mutableStruct && InlineArrayElementField.IsInlineArrayType(field.Type);
+
         var references = FieldReferenceAnalysis.FieldNameReferences(type, field.Name);
         for (var i = 0; i < references.Count; i++)
         {
-            if (IsDisqualifyingUseOutsideConstructor(references[i], model, type, field, mutableStruct, cancellationToken))
+            if (IsDisqualifyingUseOutsideConstructor(references[i], model, type, field, mutableStruct, inlineArray, cancellationToken))
             {
                 return true;
             }
@@ -92,6 +98,7 @@ public sealed class Sst1424FieldShouldBeReadonlyAnalyzer : DiagnosticAnalyzer
     /// <param name="type">The containing type.</param>
     /// <param name="field">The field symbol.</param>
     /// <param name="mutableStruct">Whether the field is a non-readonly struct that can be mutated in place.</param>
+    /// <param name="inlineArray">Whether the field is an inline array, whose every use may write through a span.</param>
     /// <param name="cancellationToken">A token that cancels the operation.</param>
     /// <returns><see langword="true"/> when the identifier disqualifies the field from a readonly suggestion.</returns>
     private static bool IsDisqualifyingUseOutsideConstructor(
@@ -100,11 +107,56 @@ public sealed class Sst1424FieldShouldBeReadonlyAnalyzer : DiagnosticAnalyzer
         TypeDeclarationSyntax type,
         IFieldSymbol field,
         bool mutableStruct,
-        CancellationToken cancellationToken) =>
-        identifier.Identifier.ValueText == field.Name
-            && SymbolEqualityComparer.Default.Equals(model.GetSymbolInfo(identifier, cancellationToken).Symbol, field)
-            && (FieldReferenceAnalysis.IsWrite(identifier) || (mutableStruct && MutatesReceiver(identifier, model, cancellationToken)))
-            && IsOutsideInstanceConstructor(identifier, type);
+        bool inlineArray,
+        CancellationToken cancellationToken)
+    {
+        if (identifier.Identifier.ValueText != field.Name || !IsOutsideInstanceConstructor(identifier, type))
+        {
+            return false;
+        }
+
+        // A plain read of an ordinary field cannot stop it being readonly, so only a use that could write is resolved.
+        var write = FieldReferenceAnalysis.IsWrite(identifier);
+        var receiver = mutableStruct && IsAccessReceiver(identifier);
+        return (write || inlineArray || receiver)
+            && RefersToField(identifier, model, field, cancellationToken)
+            && (write || inlineArray || MutatesReceiver(identifier, model, cancellationToken));
+    }
+
+    /// <summary>Returns whether an identifier is the receiver of a member or element access.</summary>
+    /// <param name="identifier">The identifier to inspect.</param>
+    /// <returns><see langword="true"/> for <c>x.Member</c> or <c>x[i]</c> where the identifier is <c>x</c>.</returns>
+    private static bool IsAccessReceiver(IdentifierNameSyntax identifier) =>
+        (identifier.Parent is MemberAccessExpressionSyntax { Expression: var memberReceiver } && memberReceiver == identifier)
+            || (identifier.Parent is ElementAccessExpressionSyntax { Expression: var elementReceiver } && elementReceiver == identifier);
+
+    /// <summary>Returns whether an identifier refers to the field.</summary>
+    /// <param name="identifier">The identifier with the field's name.</param>
+    /// <param name="model">The semantic model.</param>
+    /// <param name="field">The field symbol.</param>
+    /// <param name="cancellationToken">A token that cancels the operation.</param>
+    /// <returns><see langword="true"/> when the identifier names the field.</returns>
+    /// <remarks>
+    /// A simple name means whatever name lookup finds at its position, and lookup reads the scope without binding the
+    /// statement around it. A name after a dot depends on the receiver, so only that form is bound.
+    /// </remarks>
+    private static bool RefersToField(IdentifierNameSyntax identifier, SemanticModel model, IFieldSymbol field, CancellationToken cancellationToken)
+    {
+        if (identifier.Parent is MemberAccessExpressionSyntax { Name: var name } && name == identifier)
+        {
+            return SymbolEqualityComparer.Default.Equals(model.GetSymbolInfo(identifier, cancellationToken).Symbol, field);
+        }
+
+        foreach (var found in model.LookupSymbols(identifier.SpanStart, name: field.Name))
+        {
+            if (SymbolEqualityComparer.Default.Equals(found, field))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
 
     /// <summary>Returns whether an identifier lies outside an instance constructor of the field's own type.</summary>
     /// <param name="identifier">The identifier to inspect.</param>

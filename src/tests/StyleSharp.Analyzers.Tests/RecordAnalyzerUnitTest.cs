@@ -324,6 +324,21 @@ public class RecordAnalyzerUnitTest
             }{{IsExternalInit}}
             """);
 
+    /// <summary>Verifies a partial record struct is left alone, because another part may declare a settable member.</summary>
+    /// <returns>A task that represents the asynchronous test operation.</returns>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    [Test]
+    public Task PartialRecordStructIsCleanAsync() =>
+        VerifyRecord.VerifyAnalyzerAsync(
+            $$"""
+            public partial record struct Pair(int X);
+
+            public partial record struct Pair
+            {
+                public int Z { get; set; }
+            }{{IsExternalInit}}
+            """);
+
     /// <summary>Parses a single property declaration for helper-level tests.</summary>
     /// <param name="source">The property declaration source.</param>
     /// <returns>The parsed property declaration.</returns>

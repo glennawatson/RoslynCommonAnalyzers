@@ -7,7 +7,8 @@ namespace PerformanceSharp.Analyzers;
 /// <summary>
 /// Flags <c>stackalloc</c> expressions whose length is neither a compile-time constant nor
 /// visibly bounded by one (PSH1009). Recognized bounds keep the rule false-positive-averse: a
-/// constant or const/static-readonly-field length, a <c>Math.Min</c>/<c>Math.Clamp</c> length, a
+/// constant or const/static-readonly-field length, a source-declared static getter that only returns
+/// a constant, a <c>Math.Min</c>/<c>Math.Clamp</c> length, a
 /// surrounding conditional expression whose condition compares against a constant, or an
 /// enclosing <c>if</c> whose condition does. Anything that looks bounded is trusted; only a raw
 /// data-driven length with no constant in sight is reported.
@@ -71,8 +72,105 @@ public sealed class Psh1009UnboundedStackallocAnalyzer : DiagnosticAnalyzer
             return true;
         }
 
-        return context.SemanticModel.GetSymbolInfo(size, context.CancellationToken).Symbol
-            is IFieldSymbol { IsStatic: true, IsReadOnly: true };
+        return context.SemanticModel.GetSymbolInfo(size, context.CancellationToken).Symbol switch
+        {
+            IFieldSymbol { IsStatic: true, IsReadOnly: true } => true,
+            IPropertySymbol property => IsConstantReturningStaticGetter(context, property),
+            _ => false,
+        };
+    }
+
+    /// <summary>Returns whether a property is a source-declared static getter that only returns a compile-time constant.</summary>
+    /// <param name="context">The syntax node analysis context.</param>
+    /// <param name="property">The property the length reads.</param>
+    /// <returns><see langword="true"/> when the getter can only ever return one constant value.</returns>
+    private static bool IsConstantReturningStaticGetter(in SyntaxNodeAnalysisContext context, IPropertySymbol property)
+    {
+        // A virtual, abstract or extern getter can be replaced or implemented elsewhere, so only a
+        // plain static getter with no setter is pinned to the value its own body returns.
+        if (property is not { IsStatic: true, IsVirtual: false, IsAbstract: false, IsOverride: false, IsExtern: false, IsIndexer: false, SetMethod: null, GetMethod: not null }
+            || property.DeclaringSyntaxReferences.Length != 1
+            || property.DeclaringSyntaxReferences[0].GetSyntax(context.CancellationToken) is not PropertyDeclarationSyntax declaration
+            || GetSingleReturnedExpression(declaration) is not { } returned)
+        {
+            return false;
+        }
+
+        return IsConstantExpression(returned, property.ContainingType);
+    }
+
+    /// <summary>Returns whether an expression in another member's body is built only from constants.</summary>
+    /// <param name="expression">The returned expression.</param>
+    /// <param name="declaringType">The type declaring the getter, used to resolve bare const field names.</param>
+    /// <returns><see langword="true"/> for literals, <c>sizeof</c>, const fields, and arithmetic over them.</returns>
+    /// <remarks>
+    /// The getter may live in another syntax tree, which this callback's semantic model cannot bind, so the
+    /// check is structural and deliberately narrow: anything it does not recognize counts as not constant.
+    /// </remarks>
+    private static bool IsConstantExpression(ExpressionSyntax expression, INamedTypeSymbol declaringType) =>
+        expression switch
+        {
+            LiteralExpressionSyntax { RawKind: (int)SyntaxKind.NumericLiteralExpression } or SizeOfExpressionSyntax { Type: PredefinedTypeSyntax } => true,
+            ParenthesizedExpressionSyntax parenthesized => IsConstantExpression(parenthesized.Expression, declaringType),
+            PrefixUnaryExpressionSyntax { RawKind: (int)SyntaxKind.UnaryMinusExpression or (int)SyntaxKind.UnaryPlusExpression } unary
+                => IsConstantExpression(unary.Operand, declaringType),
+            BinaryExpressionSyntax binary when IsConstantArithmeticKind(binary.Kind())
+                => IsConstantExpression(binary.Left, declaringType) && IsConstantExpression(binary.Right, declaringType),
+            IdentifierNameSyntax identifier => NamesConstField(identifier.Identifier.ValueText, declaringType),
+            _ => false,
+        };
+
+    /// <summary>Returns whether a binary operator kind keeps two constant operands constant.</summary>
+    /// <param name="kind">The syntax kind to classify.</param>
+    /// <returns><see langword="true"/> for the arithmetic and shift operators.</returns>
+    private static bool IsConstantArithmeticKind(SyntaxKind kind) =>
+        kind is SyntaxKind.AddExpression
+            or SyntaxKind.SubtractExpression
+            or SyntaxKind.MultiplyExpression
+            or SyntaxKind.DivideExpression
+            or SyntaxKind.LeftShiftExpression;
+
+    /// <summary>Returns whether a bare name resolves to a const field of the declaring type, its bases, or its containing types.</summary>
+    /// <param name="name">The identifier text.</param>
+    /// <param name="declaringType">The type declaring the getter.</param>
+    /// <returns><see langword="true"/> when the first member found with that name is a const field.</returns>
+    private static bool NamesConstField(string name, INamedTypeSymbol declaringType)
+    {
+        for (var outer = declaringType; outer is not null; outer = outer.ContainingType)
+        {
+            for (var type = outer; type is not null; type = type.BaseType)
+            {
+                var members = type.GetMembers(name);
+                if (!members.IsEmpty)
+                {
+                    return members[0] is IFieldSymbol { IsConst: true };
+                }
+            }
+        }
+
+        return false;
+    }
+
+    /// <summary>Returns the one expression a getter-only property declaration returns, if its body is that simple.</summary>
+    /// <param name="declaration">The property declaration.</param>
+    /// <returns>The returned expression, or <see langword="null"/> for any other getter shape.</returns>
+    private static ExpressionSyntax? GetSingleReturnedExpression(PropertyDeclarationSyntax declaration)
+    {
+        if (declaration.ExpressionBody is { } propertyBody)
+        {
+            return propertyBody.Expression;
+        }
+
+        // The caller admits only a getter-only property, so without an expression body its one accessor is the getter.
+        var getter = declaration.AccessorList!.Accessors[0];
+        if (getter.ExpressionBody is { } getterBody)
+        {
+            return getterBody.Expression;
+        }
+
+        return getter.Body is { Statements.Count: 1 } body && body.Statements[0] is ReturnStatementSyntax { Expression: { } returned }
+            ? returned
+            : null;
     }
 
     /// <summary>Returns whether a surrounding conditional or if statement compares against a constant.</summary>

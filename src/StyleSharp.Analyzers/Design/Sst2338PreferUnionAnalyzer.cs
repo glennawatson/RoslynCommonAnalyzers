@@ -56,17 +56,19 @@ public sealed class Sst2338PreferUnionAnalyzer : DiagnosticAnalyzer
     private static void Analyze(in SyntaxNodeAnalysisContext context, LazyMetadataType unionMarker)
     {
         var declaration = (TypeDeclarationSyntax)context.Node;
-        if (declaration.Members.Count < MinimumPayloads + 1
+        if (!CouldDeclareTwoAlternatives(declaration)
             || !LanguageVersions.SupportsCSharp15(declaration)
             || context.SemanticModel.GetDeclaredSymbol(declaration, context.CancellationToken) is not INamedTypeSymbol type
-            || !IsPrimaryDeclaration(type, declaration)
-            || !HasSingleDiscriminator(type)
-            || !HasExclusiveConstructorAlternatives(type, context.SemanticModel, context.CancellationToken))
+            || !IsPrimaryDeclaration(type, declaration))
         {
             return;
         }
 
-        if (!HasReportablePayloads(context, type, declaration))
+        // Each read of GetMembers builds a new array, so the three member scans share one.
+        var members = type.GetMembers();
+        if (!HasSingleDiscriminator(members)
+            || !HasExclusiveConstructorAlternatives(type, members, context.SemanticModel, context.CancellationToken)
+            || !HasReportablePayloads(context, members, declaration))
         {
             return;
         }
@@ -82,15 +84,53 @@ public sealed class Sst2338PreferUnionAnalyzer : DiagnosticAnalyzer
             type.Name));
     }
 
-    /// <summary>Checks payload count and the setting that permits boxing value-type alternatives.</summary>
+    /// <summary>Returns whether a declaration's syntax allows the two constructors the rule needs.</summary>
+    /// <param name="declaration">The type declaration.</param>
+    /// <returns>
+    /// <see langword="false"/> when a non-partial declaration does not declare exactly two instance constructors;
+    /// a partial declaration may have its constructors in another part, so it always passes.
+    /// </returns>
+    private static bool CouldDeclareTwoAlternatives(TypeDeclarationSyntax declaration)
+    {
+        // Two constructors, a tag and two payloads: a type with fewer members cannot hold the shape in any part.
+        if (declaration.Members.Count < MinimumPayloads + 1)
+        {
+            return false;
+        }
+
+        if (ModifierListHelper.Contains(declaration.Modifiers, SyntaxKind.PartialKeyword))
+        {
+            return true;
+        }
+
+        var constructors = 0;
+        foreach (var member in declaration.Members)
+        {
+            if (member is not ConstructorDeclarationSyntax constructor
+                || ModifierListHelper.Contains(constructor.Modifiers, SyntaxKind.StaticKeyword))
+            {
+                continue;
+            }
+
+            constructors++;
+            if (constructors > MinimumPayloads)
+            {
+                return false;
+            }
+        }
+
+        return constructors == MinimumPayloads;
+    }
+
+    /// <summary>Checks the setting that permits boxing value-type alternatives.</summary>
     /// <param name="context">The current analysis context.</param>
-    /// <param name="type">The candidate type.</param>
+    /// <param name="members">The candidate type's members.</param>
     /// <param name="declaration">The current declaration.</param>
     /// <returns>Whether the payloads can be suggested as union cases.</returns>
-    private static bool HasReportablePayloads(in SyntaxNodeAnalysisContext context, INamedTypeSymbol type, TypeDeclarationSyntax declaration) =>
-        CountDistinctPayloads(type, context.CancellationToken, out var hasValueTypePayload) >= MinimumPayloads
-        && (!hasValueTypePayload
-            || PreferUnionOptions.Read(context.Options.AnalyzerConfigOptionsProvider.GetOptions(declaration.SyntaxTree)).ReportValueTypePayloads);
+    /// <remarks>The constructors have already stored two optional payloads of different types, so the count needs no check.</remarks>
+    private static bool HasReportablePayloads(in SyntaxNodeAnalysisContext context, in ImmutableArray<ISymbol> members, TypeDeclarationSyntax declaration) =>
+        !HasValueTypePayload(members, context.CancellationToken)
+        || PreferUnionOptions.Read(context.Options.AnalyzerConfigOptionsProvider.GetOptions(declaration.SyntaxTree)).ReportValueTypePayloads;
 
     /// <summary>Gets whether a type is the kind of declaration this rule considers at all.</summary>
     /// <param name="type">The declared type.</param>
@@ -107,8 +147,9 @@ public sealed class Sst2338PreferUnionAnalyzer : DiagnosticAnalyzer
     /// <returns>Whether this declaration should be analyzed.</returns>
     private static bool IsPrimaryDeclaration(INamedTypeSymbol type, TypeDeclarationSyntax declaration) =>
         IsEligible(type)
-        && type.DeclaringSyntaxReferences[0].Span == declaration.Span
-        && type.DeclaringSyntaxReferences[0].SyntaxTree == declaration.SyntaxTree;
+        && type.DeclaringSyntaxReferences[0] is var primary
+        && primary.Span == declaration.Span
+        && primary.SyntaxTree == declaration.SyntaxTree;
 
     /// <summary>Gets whether a type already implements the union marker.</summary>
     /// <param name="type">The declared type.</param>
@@ -128,12 +169,12 @@ public sealed class Sst2338PreferUnionAnalyzer : DiagnosticAnalyzer
     }
 
     /// <summary>Gets whether a type declares exactly one enum-typed member that reads as a discriminator.</summary>
-    /// <param name="type">The declared type.</param>
+    /// <param name="members">The declared type's members.</param>
     /// <returns><see langword="true"/> when there is exactly one.</returns>
-    private static bool HasSingleDiscriminator(INamedTypeSymbol type)
+    private static bool HasSingleDiscriminator(in ImmutableArray<ISymbol> members)
     {
         var found = 0;
-        foreach (var member in type.GetMembers())
+        foreach (var member in members)
         {
             var memberType = PayloadType(member);
             if (memberType is { TypeKind: TypeKind.Enum } && IsDiscriminatorName(member.Name))
@@ -147,29 +188,32 @@ public sealed class Sst2338PreferUnionAnalyzer : DiagnosticAnalyzer
 
     /// <summary>Requires constructors to establish distinct, immutable tagged alternatives.</summary>
     /// <param name="type">The candidate type.</param>
+    /// <param name="members">The candidate type's members.</param>
     /// <param name="model">The declaration's semantic model.</param>
     /// <param name="cancellationToken">The analysis cancellation token.</param>
     /// <returns>Whether every constructor stores exactly one payload with a constant enum tag.</returns>
-    private static bool HasExclusiveConstructorAlternatives(INamedTypeSymbol type, SemanticModel model, CancellationToken cancellationToken)
+    private static bool HasExclusiveConstructorAlternatives(INamedTypeSymbol type, in ImmutableArray<ISymbol> members, SemanticModel model, CancellationToken cancellationToken)
     {
-        if (type.InstanceConstructors.Length != MinimumPayloads || !HasImmutableState(type, cancellationToken))
+        // Each read of InstanceConstructors builds a new array, so it is read once.
+        var constructors = type.InstanceConstructors;
+        if (constructors.Length != MinimumPayloads || !HasImmutableState(members, cancellationToken))
         {
             return false;
         }
 
-        return TryGetConstructorAlternative(type.InstanceConstructors[0], model, cancellationToken, out var firstTag, out var firstPayload)
-            && TryGetConstructorAlternative(type.InstanceConstructors[1], model, cancellationToken, out var secondTag, out var secondPayload)
+        return TryGetConstructorAlternative(constructors[0], model, cancellationToken, out var firstTag, out var firstPayload)
+            && TryGetConstructorAlternative(constructors[1], model, cancellationToken, out var secondTag, out var secondPayload)
             && !Equals(firstTag!.ConstantValue, secondTag!.ConstantValue)
             && !SymbolEqualityComparer.Default.Equals(PayloadType(firstPayload!), PayloadType(secondPayload!));
     }
 
     /// <summary>Checks that potential alternatives cannot be assigned independently.</summary>
-    /// <param name="type">The candidate type.</param>
+    /// <param name="members">The candidate type's members.</param>
     /// <param name="cancellationToken">The analysis cancellation token.</param>
     /// <returns>Whether all potential state is immutable and uninitialized.</returns>
-    private static bool HasImmutableState(INamedTypeSymbol type, CancellationToken cancellationToken)
+    private static bool HasImmutableState(in ImmutableArray<ISymbol> members, CancellationToken cancellationToken)
     {
-        foreach (var member in type.GetMembers())
+        foreach (var member in members)
         {
             var memberType = PayloadType(member);
             if (memberType is not null && (IsPayload(memberType) || memberType.TypeKind == TypeKind.Enum)
@@ -222,9 +266,9 @@ public sealed class Sst2338PreferUnionAnalyzer : DiagnosticAnalyzer
         tag = null;
         payload = null;
         return !constructor.IsImplicitlyDeclared
-            && constructor.DeclaringSyntaxReferences.Length == 1
-            && constructor.DeclaringSyntaxReferences[0].SyntaxTree == model.SyntaxTree
-            && constructor.DeclaringSyntaxReferences[0].GetSyntax(cancellationToken) is ConstructorDeclarationSyntax
+            && constructor.DeclaringSyntaxReferences is [var reference]
+            && reference.SyntaxTree == model.SyntaxTree
+            && reference.GetSyntax(cancellationToken) is ConstructorDeclarationSyntax
                 { Initializer: null, Body: { Statements.Count: MinimumPayloads } } declaration
             && TryGetAlternative(declaration, constructor, model, cancellationToken, out tag, out payload);
     }
@@ -324,41 +368,23 @@ public sealed class Sst2338PreferUnionAnalyzer : DiagnosticAnalyzer
         return target is not null && value is not null;
     }
 
-    /// <summary>Counts the distinct payload types held alongside the discriminator.</summary>
-    /// <param name="type">The declared type.</param>
+    /// <summary>Returns whether any payload held alongside the discriminator is a value type, which a union would box.</summary>
+    /// <param name="members">The declared type's members.</param>
     /// <param name="cancellationToken">The analysis cancellation token.</param>
-    /// <param name="hasValueTypePayload">Whether any payload is a value type, which a union would box.</param>
-    /// <returns>The number of distinct nullable or reference-typed members.</returns>
-    private static int CountDistinctPayloads(INamedTypeSymbol type, CancellationToken cancellationToken, out bool hasValueTypePayload)
+    /// <returns><see langword="true"/> when an optional payload member has a value type.</returns>
+    private static bool HasValueTypePayload(in ImmutableArray<ISymbol> members, CancellationToken cancellationToken)
     {
-        hasValueTypePayload = false;
-        ITypeSymbol? first = null;
-        var foundDistinct = false;
-        foreach (var member in type.GetMembers())
+        foreach (var member in members)
         {
-            var memberType = PayloadType(member);
-            if (memberType is null || !IsPayload(memberType) || !IsOptionalState(member, cancellationToken))
+            if (PayloadType(member) is { IsValueType: true } memberType
+                && IsPayload(memberType)
+                && IsOptionalState(member, cancellationToken))
             {
-                continue;
-            }
-
-            hasValueTypePayload |= memberType.IsValueType;
-            if (first is null)
-            {
-                first = memberType;
-            }
-            else if (!SymbolEqualityComparer.Default.Equals(first, memberType))
-            {
-                foundDistinct = true;
+                return true;
             }
         }
 
-        if (foundDistinct)
-        {
-            return MinimumPayloads;
-        }
-
-        return first is null ? 0 : 1;
+        return false;
     }
 
     /// <summary>Gets whether a member stores an optional alternative rather than required metadata or a projection.</summary>

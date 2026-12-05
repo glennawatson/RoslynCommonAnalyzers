@@ -36,14 +36,8 @@ public sealed class Sst1649FileNameCodeFixProvider : CodeFixProvider
             return;
         }
 
-        var root = await context.Document.GetSyntaxRootAsync(context.CancellationToken).ConfigureAwait(false);
-        var tree = await context.Document.GetSyntaxTreeAsync(context.CancellationToken).ConfigureAwait(false);
-        if (root is null || tree is null)
-        {
-            return;
-        }
-
-        var options = context.Document.Project.AnalyzerOptions.AnalyzerConfigOptionsProvider.GetOptions(tree);
+        var root = await context.Document.GetRequiredSyntaxRootAsync(context.CancellationToken).ConfigureAwait(false);
+        var options = context.Document.Project.AnalyzerOptions.AnalyzerConfigOptionsProvider.GetOptions(root.SyntaxTree);
         var useMetadata = TypeFileNaming.UseMetadataConvention(options, DocumentationRules.FileNameMatchesType.Id);
 
         foreach (var diagnostic in context.Diagnostics)
@@ -80,11 +74,7 @@ public sealed class Sst1649FileNameCodeFixProvider : CodeFixProvider
             return document.Project.Solution;
         }
 
-        var root = await document.GetSyntaxRootAsync(cancellationToken).ConfigureAwait(false);
-        if (root is null)
-        {
-            return document.Project.Solution;
-        }
+        var root = await document.GetRequiredSyntaxRootAsync(cancellationToken).ConfigureAwait(false);
 
         // Capture every project that links this file before mutating, since removing a document
         // invalidates the linked ids. The same physical file is recreated under the new name in each
@@ -121,14 +111,8 @@ public sealed class Sst1649FileNameCodeFixProvider : CodeFixProvider
     /// <returns>The updated solution.</returns>
     private static async Task<Solution> FixDocumentAsync(Solution solution, Document document, ImmutableArray<Diagnostic> diagnostics, CancellationToken cancellationToken)
     {
-        var root = await document.GetSyntaxRootAsync(cancellationToken).ConfigureAwait(false);
-        var tree = await document.GetSyntaxTreeAsync(cancellationToken).ConfigureAwait(false);
-        if (root is null || tree is null)
-        {
-            return solution;
-        }
-
-        var options = document.Project.AnalyzerOptions.AnalyzerConfigOptionsProvider.GetOptions(tree);
+        var root = await document.GetRequiredSyntaxRootAsync(cancellationToken).ConfigureAwait(false);
+        var options = document.Project.AnalyzerOptions.AnalyzerConfigOptionsProvider.GetOptions(root.SyntaxTree);
         var useMetadata = TypeFileNaming.UseMetadataConvention(options, DocumentationRules.FileNameMatchesType.Id);
 
         // SST1649 fires once per file (on its first declared type), so the first diagnostic names the file.

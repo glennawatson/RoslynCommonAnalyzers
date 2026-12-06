@@ -138,29 +138,52 @@ public sealed class ExpressionBodyAnalyzer : DiagnosticAnalyzer
     /// <param name="context">The syntax node analysis context.</param>
     private static void AnalyzeCallable(SyntaxNodeAnalysisContext context)
     {
+        if (!LanguageVersions.IsAtLeast(context.Node, LanguageVersion.CSharp6))
+        {
+            return;
+        }
+
         switch (context.Node)
         {
-            case MethodDeclarationSyntax method when LanguageVersions.IsAtLeast(method, LanguageVersion.CSharp6) && TryGetMethodExpression(method, out _):
+            case MethodDeclarationSyntax method:
                 {
-                    Report(context, ModernSyntaxRules.UseExpressionBodyForMethod, method.Identifier);
+                    if (TryGetMethodExpression(method, out _))
+                    {
+                        Report(context, ModernSyntaxRules.UseExpressionBodyForMethod, method.Identifier);
+                    }
+
                     break;
                 }
 
-            case ConstructorDeclarationSyntax constructor when LanguageVersions.IsAtLeast(constructor, LanguageVersion.CSharp7) && TryGetConstructorExpression(constructor, out _):
+            case ConstructorDeclarationSyntax constructor:
                 {
-                    Report(context, ModernSyntaxRules.UseExpressionBodyForConstructor, constructor.Identifier);
+                    if (LanguageVersions.IsAtLeast(constructor, LanguageVersion.CSharp7) && TryGetConstructorExpression(constructor, out _))
+                    {
+                        Report(context, ModernSyntaxRules.UseExpressionBodyForConstructor, constructor.Identifier);
+                    }
+
                     break;
                 }
 
-            case OperatorDeclarationSyntax operatorDeclaration when LanguageVersions.IsAtLeast(operatorDeclaration, LanguageVersion.CSharp6) && TryGetOperatorExpression(operatorDeclaration, out _):
+            case OperatorDeclarationSyntax operatorDeclaration:
                 {
-                    Report(context, ModernSyntaxRules.UseExpressionBodyForOperator, operatorDeclaration.OperatorToken);
+                    if (TryGetOperatorExpression(operatorDeclaration, out _))
+                    {
+                        Report(context, ModernSyntaxRules.UseExpressionBodyForOperator, operatorDeclaration.OperatorToken);
+                    }
+
                     break;
                 }
 
-            case ConversionOperatorDeclarationSyntax conversion when LanguageVersions.IsAtLeast(conversion, LanguageVersion.CSharp6) && TryGetConversionOperatorExpression(conversion, out _):
+            default:
                 {
-                    Report(context, ModernSyntaxRules.UseExpressionBodyForConversionOperator, conversion.OperatorKeyword);
+                    // Conversion operators are the only remaining node kind registered for this callback.
+                    var conversion = (ConversionOperatorDeclarationSyntax)context.Node;
+                    if (TryGetConversionOperatorExpression(conversion, out _))
+                    {
+                        Report(context, ModernSyntaxRules.UseExpressionBodyForConversionOperator, conversion.OperatorKeyword);
+                    }
+
                     break;
                 }
         }
@@ -170,19 +193,26 @@ public sealed class ExpressionBodyAnalyzer : DiagnosticAnalyzer
     /// <param name="context">The property or indexer context.</param>
     private static void AnalyzeGetter(SyntaxNodeAnalysisContext context)
     {
-        switch (context.Node)
+        if (!LanguageVersions.IsAtLeast(context.Node, LanguageVersion.CSharp6))
         {
-            case PropertyDeclarationSyntax property when LanguageVersions.IsAtLeast(property, LanguageVersion.CSharp6) && TryGetPropertyExpression(property, out _):
-                {
-                    Report(context, ModernSyntaxRules.UseExpressionBodyForProperty, property.Identifier);
-                    break;
-                }
+            return;
+        }
 
-            case IndexerDeclarationSyntax indexer when LanguageVersions.IsAtLeast(indexer, LanguageVersion.CSharp6) && TryGetIndexerExpression(indexer, out _):
-                {
-                    Report(context, ModernSyntaxRules.UseExpressionBodyForIndexer, indexer.ThisKeyword);
-                    break;
-                }
+        if (context.Node is PropertyDeclarationSyntax property)
+        {
+            if (TryGetPropertyExpression(property, out _))
+            {
+                Report(context, ModernSyntaxRules.UseExpressionBodyForProperty, property.Identifier);
+            }
+
+            return;
+        }
+
+        // The callback only receives properties and indexers.
+        var indexer = (IndexerDeclarationSyntax)context.Node;
+        if (TryGetIndexerExpression(indexer, out _))
+        {
+            Report(context, ModernSyntaxRules.UseExpressionBodyForIndexer, indexer.ThisKeyword);
         }
     }
 

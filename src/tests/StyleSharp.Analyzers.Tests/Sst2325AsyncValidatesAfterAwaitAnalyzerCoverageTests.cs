@@ -85,6 +85,34 @@ public class Sst2325AsyncValidatesAfterAwaitAnalyzerCoverageTests
             }
             """);
 
+    /// <summary>Checks that a two-way branch and an ordinary assignment are not argument guards.</summary>
+    /// <returns>The verification task.</returns>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    [Test]
+    public Task TwoWayBranchAndAssignmentAreCleanAsync() =>
+        RunAsync("""
+            using System;
+            using System.Threading.Tasks;
+
+            class C
+            {
+                async Task M(string value)
+                {
+                    await Task.Delay(1);
+                    if (value.Length > 10)
+                    {
+                        throw new ArgumentException(nameof(value));
+                    }
+                    else
+                    {
+                        Console.WriteLine(value);
+                    }
+
+                    _ = value.Length;
+                }
+            }
+            """);
+
     /// <summary>Runs the verifier against the .NET 9 reference assemblies.</summary>
     /// <param name="source">The source with diagnostic markup.</param>
     /// <returns>A task that represents the asynchronous test operation.</returns>

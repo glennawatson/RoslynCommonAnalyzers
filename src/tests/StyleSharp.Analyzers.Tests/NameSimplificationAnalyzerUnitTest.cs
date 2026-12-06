@@ -44,6 +44,39 @@ public class NameSimplificationAnalyzerUnitTest
         await Assert.That(NameSimplificationAnalyzer.PatternDeclaresName(variable, "value")).IsEqualTo(shadowsMember);
     }
 
+    /// <summary>Verifies tuple foreach deconstructions preserve <c>this.</c> when an element declares the member name.</summary>
+    /// <returns>A task representing the asynchronous test.</returns>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    [Test]
+    public Task TupleForeachDeconstructionShadowsMemberNameAsync() => VerifyNameSimplification.VerifyAnalyzerAsync(
+        """
+        public sealed class C
+        {
+            private int value;
+
+            public int M((int, int)[] pairs)
+            {
+                int first = 0;
+                foreach ({|CS8186:(first, int second)|} in pairs)
+                {
+                    _ = second;
+                }
+
+                foreach (var (value, other) in pairs)
+                {
+                    _ = this.value + other;
+                }
+
+                foreach ((int other, int value) in pairs)
+                {
+                    _ = other + value;
+                }
+
+                return this.value + first;
+            }
+        }
+        """);
+
     /// <summary>Verifies a bound member in an incomplete script can simplify without an enclosing type declaration.</summary>
     /// <returns>A task representing the asynchronous test.</returns>
     [Test]
@@ -132,7 +165,9 @@ public class NameSimplificationAnalyzerUnitTest
     [Arguments("fixed (int* value = new int[1]) { } _ = this.value;")]
     [Arguments("int other = 0; _ = {|SST1117:this.value|};")]
     [Arguments("_ = {|SST1117:this.value|}; int other = 0;")]
-    [Arguments("foreach ((int other, int third) in new (int, int)[0]) { } _ = {|SST1117:this.value|};")]
+    [Arguments("foreach ((int other, int third) in new (int, int)[0]) { _ = {|SST1117:this.value|}; } _ = {|SST1117:this.value|};")]
+    [Arguments("foreach ((var _, int value) in new (int, int)[0]) { _ = this.value; }")]
+    [Arguments("int existing; foreach ({|CS8186:(existing, int value)|} in new (int, int)[0]) { _ = this.value; }")]
     [Arguments("System.Func<int, int> f = (other) => {|SST1117:this.value|};")]
     [Arguments("System.Func<int, int> f = other => {|SST1117:this.value|};")]
     [Arguments("System.Func<int> f = delegate { return {|SST1117:this.value|}; };")]

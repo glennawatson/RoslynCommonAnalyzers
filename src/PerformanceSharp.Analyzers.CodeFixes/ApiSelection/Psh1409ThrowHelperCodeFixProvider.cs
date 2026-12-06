@@ -101,7 +101,8 @@ public sealed class Psh1409ThrowHelperCodeFixProvider : CodeFixProvider
     /// <returns><see langword="true"/> when <c>this</c> is unavailable.</returns>
     private static bool IsStaticContext(IfStatementSyntax ifStatement)
     {
-        for (SyntaxNode? current = ifStatement.Parent; current is not null; current = current.Parent)
+        // Every statement sits under a type or the compilation unit, and both return below, so the walk never runs off the root.
+        for (var current = ifStatement.Parent!;; current = current.Parent!)
         {
             switch (current)
             {
@@ -119,8 +120,6 @@ public sealed class Psh1409ThrowHelperCodeFixProvider : CodeFixProvider
                     continue;
             }
         }
-
-        return true;
     }
 
     /// <summary>Checks helper availability before binding aliases or choosing the receiver spelling.</summary>

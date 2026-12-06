@@ -201,7 +201,7 @@ public sealed class Sst1461UnusedParameterAnalyzer : DiagnosticAnalyzer
         SyntaxNode node,
         IMethodSymbol? member,
         ConcurrentDictionary<TypeDeclarationSyntax, HashSet<string>>? cache) =>
-        member is not null && (TypeRelations.IsSignatureBoundByContract(member) || IsUsedAsAMethodGroup(node, member.Name, cache));
+        member is not null && (TypeRelations.IsSignatureBoundByContract(member) || IsUsedAsAMethodGroup(node, member.Name, cache!));
 
     /// <summary>Returns whether a method shape should not have parameters removed locally.</summary>
     /// <param name="modifiers">The declaration modifiers.</param>
@@ -344,9 +344,9 @@ public sealed class Sst1461UnusedParameterAnalyzer : DiagnosticAnalyzer
     private static bool IsUsedAsAMethodGroup(
         SyntaxNode node,
         string memberName,
-        ConcurrentDictionary<TypeDeclarationSyntax, HashSet<string>>? cache)
+        ConcurrentDictionary<TypeDeclarationSyntax, HashSet<string>> cache)
     {
-        if (cache is null || node.FirstAncestorOrSelf<TypeDeclarationSyntax>() is not { } declaringType)
+        if (node.FirstAncestorOrSelf<TypeDeclarationSyntax>() is not { } declaringType)
         {
             return false;
         }

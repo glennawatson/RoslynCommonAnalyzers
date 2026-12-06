@@ -2,6 +2,8 @@
 // Glenn Watson and Contributors licenses this file to you under the MIT license.
 // See the LICENSE file in the project root for full license information.
 
+using System.Runtime.CompilerServices;
+
 namespace StyleSharp.Analyzers;
 
 /// <summary>
@@ -78,12 +80,10 @@ public sealed class Sst2409ThrowsGeneralExceptionAnalyzer : DiagnosticAnalyzer
     /// <summary>Gets the expression a throw throws.</summary>
     /// <param name="node">The throw statement or throw expression.</param>
     /// <returns>The thrown expression, or <see langword="null"/> for a rethrow.</returns>
-    private static ExpressionSyntax? GetThrownExpression(SyntaxNode node) => node switch
-    {
-        ThrowStatementSyntax statement => statement.Expression,
-        ThrowExpressionSyntax expression => expression.Expression,
-        _ => null,
-    };
+    /// <remarks>The rule only registers throw statements and throw expressions.</remarks>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    private static ExpressionSyntax? GetThrownExpression(SyntaxNode node) =>
+        node is ThrowStatementSyntax statement ? statement.Expression : ((ThrowExpressionSyntax)node).Expression;
 
     /// <summary>Returns why a thrown type is reserved, or <see langword="null"/> when it is not one this rule reports.</summary>
     /// <param name="name">The thrown type's simple name.</param>
@@ -98,7 +98,7 @@ public sealed class Sst2409ThrowsGeneralExceptionAnalyzer : DiagnosticAnalyzer
     /// <summary>Returns whether a bound type sits directly in the <c>System</c> namespace.</summary>
     /// <param name="type">The thrown type.</param>
     /// <returns><see langword="true"/> when the type is the framework's, not one of the project's own with the same name.</returns>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
     private static bool IsInSystemNamespace(INamedTypeSymbol type) =>
-        type.ContainingNamespace is { Name: SystemNamespace } ns
-            && ns.ContainingNamespace is { IsGlobalNamespace: true };
+        NamespaceChain.IsTopLevel(type.ContainingNamespace, SystemNamespace);
 }

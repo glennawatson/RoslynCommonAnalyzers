@@ -65,31 +65,22 @@ public sealed class Psh1228InvariantInterpolatedStringAnalyzer : DiagnosticAnaly
     /// <summary>Checks for the framework's provider-aware string handler and invariant culture.</summary>
     /// <param name="compilation">The analyzed compilation.</param>
     /// <returns>True when the recommended call can be made.</returns>
+    /// <remarks>
+    /// <c>CultureInfo.InvariantCulture</c> and <c>IFormatProvider</c> exist on every framework. The handler type
+    /// and the public static <c>string.Create(IFormatProvider, ref DefaultInterpolatedStringHandler)</c> overload
+    /// that takes it are the additions this probes for, and string declares no other two-parameter
+    /// <c>Create</c> whose second parameter is that handler.
+    /// </remarks>
     private static bool HasInvariantHandler(Compilation compilation)
     {
-        if (compilation.GetTypeByMetadataName("System.Globalization.CultureInfo") is not { } culture
-            || culture.GetMembers("InvariantCulture") is not [IPropertySymbol { IsStatic: true, DeclaredAccessibility: Accessibility.Public }])
+        if (compilation.GetTypeByMetadataName("System.Runtime.CompilerServices.DefaultInterpolatedStringHandler") is not { } handler)
         {
             return false;
         }
 
-        var text = compilation.GetSpecialType(SpecialType.System_String);
-        var formatProvider = compilation.GetTypeByMetadataName("System.IFormatProvider");
-        var handler = compilation.GetTypeByMetadataName("System.Runtime.CompilerServices.DefaultInterpolatedStringHandler");
-        if (formatProvider is null || handler is null)
+        foreach (var member in compilation.GetSpecialType(SpecialType.System_String).GetMembers("Create"))
         {
-            return false;
-        }
-
-        foreach (var member in text.GetMembers("Create"))
-        {
-            if (member is IMethodSymbol
-                {
-                    IsStatic: true,
-                    DeclaredAccessibility: Accessibility.Public,
-                    Parameters: [var provider, { RefKind: RefKind.Ref } interpolation],
-                }
-                && SymbolEqualityComparer.Default.Equals(provider.Type, formatProvider)
+            if (member is IMethodSymbol { Parameters: [_, { RefKind: RefKind.Ref } interpolation] }
                 && SymbolEqualityComparer.Default.Equals(interpolation.Type, handler))
             {
                 return true;
@@ -132,15 +123,16 @@ public sealed class Psh1228InvariantInterpolatedStringAnalyzer : DiagnosticAnaly
     /// <param name="type">The formatted argument's type.</param>
     /// <returns>True for the supported primitive and enum types.</returns>
     private static bool UsesBuiltInFormatting(ITypeSymbol? type) =>
-        type is { TypeKind: TypeKind.Enum }
-        || type?.SpecialType is SpecialType.System_String or SpecialType.System_Char or SpecialType.System_Boolean
-            or SpecialType.System_Single or SpecialType.System_Double or SpecialType.System_Decimal
-        || IsIntegral(type?.SpecialType);
+        type is not null
+        && (type.TypeKind == TypeKind.Enum
+            || type.SpecialType is SpecialType.System_String or SpecialType.System_Char or SpecialType.System_Boolean
+                or SpecialType.System_Single or SpecialType.System_Double or SpecialType.System_Decimal
+            || IsIntegral(type.SpecialType));
 
     /// <summary>Identifies the built-in fixed-width integer types.</summary>
     /// <param name="type">The argument's special type.</param>
     /// <returns>True for the signed or unsigned integer types from 8 to 64 bits.</returns>
-    private static bool IsIntegral(SpecialType? type) =>
+    private static bool IsIntegral(SpecialType type) =>
         type is SpecialType.System_SByte or SpecialType.System_Byte or SpecialType.System_Int16 or SpecialType.System_UInt16
             or SpecialType.System_Int32 or SpecialType.System_UInt32 or SpecialType.System_Int64 or SpecialType.System_UInt64;
 }

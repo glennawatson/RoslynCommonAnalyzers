@@ -108,14 +108,10 @@ public sealed class Sst2270ArrayCreationTypeStyleAnalyzer : DiagnosticAnalyzer
     /// <returns>The implicit rewrite, or <see langword="null"/> when it is not bind-safe.</returns>
     internal static ImplicitArrayCreationExpressionSyntax? TryConvertToImplicit(SemanticModel model, ArrayCreationExpressionSyntax creation)
     {
-        if (model.GetTypeInfo(creation).Type is not IArrayTypeSymbol arrayType)
-        {
-            return null;
-        }
-
+        var arrayType = (IArrayTypeSymbol)model.GetTypeInfo(creation).Type!;
         var implicitForm = BuildImplicit(creation);
         var bound = model.GetSpeculativeTypeInfo(creation.SpanStart, implicitForm, SpeculativeBindingOption.BindAsExpression).Type;
-        return bound is not null && SymbolEqualityComparer.Default.Equals(bound, arrayType) ? implicitForm : null;
+        return SymbolEqualityComparer.Default.Equals(bound, arrayType) ? implicitForm : null;
     }
 
     /// <summary>Returns the explicit rewrite of an implicit array creation when it binds to the same type.</summary>
@@ -133,7 +129,7 @@ public sealed class Sst2270ArrayCreationTypeStyleAnalyzer : DiagnosticAnalyzer
         var typeName = arrayType.ElementType.ToMinimalDisplayString(model, creation.SpanStart);
         var explicitForm = BuildExplicit(creation, typeName);
         var bound = model.GetSpeculativeTypeInfo(creation.SpanStart, explicitForm, SpeculativeBindingOption.BindAsExpression).Type;
-        return bound is not null && SymbolEqualityComparer.Default.Equals(bound, arrayType) ? explicitForm : null;
+        return SymbolEqualityComparer.Default.Equals(bound, arrayType) ? explicitForm : null;
     }
 
     /// <summary>Reports an array creation whose element-type style does not match the configured one.</summary>
@@ -149,9 +145,9 @@ public sealed class Sst2270ArrayCreationTypeStyleAnalyzer : DiagnosticAnalyzer
                     break;
                 }
 
-            case ArrayCreationExpressionSyntax explicitCreation:
+            default:
                 {
-                    AnalyzeExplicit(context, explicitCreation, style);
+                    AnalyzeExplicit(context, (ArrayCreationExpressionSyntax)context.Node, style);
                     break;
                 }
         }

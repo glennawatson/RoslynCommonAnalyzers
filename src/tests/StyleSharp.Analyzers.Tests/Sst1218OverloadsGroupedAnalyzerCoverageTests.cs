@@ -35,6 +35,12 @@ public class Sst1218OverloadsGroupedAnalyzerCoverageTests
                 public void X() { }
 
                 private static void {|SST1218:S|}(string value) { }
+
+                public virtual void V(int value) { }
+
+                public void W() { }
+
+                public virtual void {|SST1218:V|}(string value) { }
             }
             """);
 }

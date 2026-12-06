@@ -32,6 +32,70 @@ public sealed class Sst2495RedundantFlagsOperandAnalyzer : DiagnosticAnalyzer
         context.RegisterSyntaxNodeAction(Analyze, SyntaxKind.BitwiseOrExpression);
     }
 
+    /// <summary>Reads an enum operand's constant value as a bit pattern.</summary>
+    /// <param name="value">The operand's constant value, boxed as its underlying integral type.</param>
+    /// <param name="bits">The constant's bit pattern.</param>
+    /// <returns><see langword="true"/> when the value is an integral constant.</returns>
+    internal static bool TryGetBits(object? value, out ulong bits)
+    {
+        switch (value)
+        {
+            case int number:
+            {
+                bits = unchecked((ulong)(long)number);
+                return true;
+            }
+
+            case uint number:
+            {
+                bits = number;
+                return true;
+            }
+
+            case long number:
+            {
+                bits = unchecked((ulong)number);
+                return true;
+            }
+
+            case ulong number:
+            {
+                bits = number;
+                return true;
+            }
+
+            case short number:
+            {
+                bits = unchecked((ulong)(long)number);
+                return true;
+            }
+
+            case ushort number:
+            {
+                bits = number;
+                return true;
+            }
+
+            case sbyte number:
+            {
+                bits = unchecked((ulong)(long)number);
+                return true;
+            }
+
+            case byte number:
+            {
+                bits = number;
+                return true;
+            }
+
+            default:
+            {
+                bits = 0;
+                return false;
+            }
+        }
+    }
+
     /// <summary>Reports each operand of a flags combination whose bits another operand already sets.</summary>
     /// <param name="context">The syntax node context.</param>
     private static void Analyze(SyntaxNodeAnalysisContext context)
@@ -137,80 +201,13 @@ public sealed class Sst2495RedundantFlagsOperandAnalyzer : DiagnosticAnalyzer
     /// <returns><see langword="true"/> when an enclosing <c>|</c> already carries the whole chain.</returns>
     private static bool IsInsideBitwiseOr(SyntaxNode node)
     {
-        for (var parent = node.Parent; parent is not null; parent = parent.Parent)
+        // An expression is never the root of a tree, so every step up has a parent.
+        var parent = node.Parent!;
+        while (parent is ParenthesizedExpressionSyntax)
         {
-            if (parent is ParenthesizedExpressionSyntax)
-            {
-                continue;
-            }
-
-            return parent.RawKind == (int)SyntaxKind.BitwiseOrExpression;
+            parent = parent.Parent!;
         }
 
-        return false;
-    }
-
-    /// <summary>Reads an enum operand's constant value as a bit pattern.</summary>
-    /// <param name="value">The operand's constant value, boxed as its underlying integral type.</param>
-    /// <param name="bits">The constant's bit pattern.</param>
-    /// <returns><see langword="true"/> when the value is an integral constant.</returns>
-    private static bool TryGetBits(object? value, out ulong bits)
-    {
-        switch (value)
-        {
-            case int number:
-            {
-                bits = unchecked((ulong)(long)number);
-                return true;
-            }
-
-            case uint number:
-            {
-                bits = number;
-                return true;
-            }
-
-            case long number:
-            {
-                bits = unchecked((ulong)number);
-                return true;
-            }
-
-            case ulong number:
-            {
-                bits = number;
-                return true;
-            }
-
-            case short number:
-            {
-                bits = unchecked((ulong)(long)number);
-                return true;
-            }
-
-            case ushort number:
-            {
-                bits = number;
-                return true;
-            }
-
-            case sbyte number:
-            {
-                bits = unchecked((ulong)(long)number);
-                return true;
-            }
-
-            case byte number:
-            {
-                bits = number;
-                return true;
-            }
-
-            default:
-            {
-                bits = 0;
-                return false;
-            }
-        }
+        return parent.RawKind == (int)SyntaxKind.BitwiseOrExpression;
     }
 }

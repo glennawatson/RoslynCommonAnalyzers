@@ -59,7 +59,7 @@ public sealed class Sst2460DefaultValueOnParameterCodeFixProvider : CodeFixProvi
     /// <returns>Whether the reported shape can be rewritten.</returns>
     private static bool CanRewrite(SyntaxNode root, SemanticModel model, Diagnostic diagnostic)
     {
-        if (root.FindNode(diagnostic.Location.SourceSpan)?.FirstAncestorOrSelf<AttributeSyntax>()is not { } attribute
+        if (root.FindNode(diagnostic.Location.SourceSpan).FirstAncestorOrSelf<AttributeSyntax>()is not { } attribute
             || attribute.ArgumentList is not { Arguments.Count: 1 } argumentList)
         {
             return false;
@@ -80,7 +80,7 @@ public sealed class Sst2460DefaultValueOnParameterCodeFixProvider : CodeFixProvi
     /// <returns>The nodes to swap, or <see langword="null"/> when no safe rewrite exists.</returns>
     private static NodeReplacement? TryRewrite(SyntaxNode root, SemanticModel model, Diagnostic diagnostic)
     {
-        if (root.FindNode(diagnostic.Location.SourceSpan)?.FirstAncestorOrSelf<AttributeSyntax>() is not { } attribute
+        if (root.FindNode(diagnostic.Location.SourceSpan).FirstAncestorOrSelf<AttributeSyntax>() is not { } attribute
             || attribute.ArgumentList is not { Arguments.Count: 1 } argumentList)
         {
             return null;

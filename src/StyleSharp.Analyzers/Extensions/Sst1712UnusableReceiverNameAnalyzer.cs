@@ -70,6 +70,6 @@ public sealed class Sst1712UnusableReceiverNameAnalyzer : DiagnosticAnalyzer
             ExtensionRules.UnusableReceiverName,
             receiver.Identifier.GetLocation(),
             receiver.Identifier.ValueText,
-            ExtensionBlockHelper.ReceiverTypeText(receiverType) ?? receiverType.ToString()));
+            ExtensionBlockHelper.ReceiverTypeText(receiverType)!));
     }
 }

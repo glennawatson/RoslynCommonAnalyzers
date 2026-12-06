@@ -4,6 +4,9 @@
 
 using System.Globalization;
 using System.Text;
+using Microsoft.CodeAnalysis;
+using Microsoft.CodeAnalysis.CSharp;
+using Microsoft.CodeAnalysis.CSharp.Syntax;
 using VerifyIteratorGuard = StyleSharp.Analyzers.Tests.CSharpCodeFixVerifier<
     StyleSharp.Analyzers.Sst2404IteratorValidatesTooLateAnalyzer,
     StyleSharp.Analyzers.Sst2404IteratorValidatesTooLateCodeFixProvider>;
@@ -75,5 +78,34 @@ public class Sst2404IteratorValidatesTooLateCodeFixProviderCoverageTests
             """;
 
         await VerifyIteratorGuard.VerifyCodeFixAsync(source, fixedSource);
+    }
+
+    /// <summary>Verifies the batch rewrite declines an async iterator, which the single fix never offers.</summary>
+    /// <returns>A task that represents the asynchronous test operation.</returns>
+    [Test]
+    public async Task AsyncIteratorIsNotRewrittenAsync()
+    {
+        const string Source = """
+            using System;
+            using System.Collections.Generic;
+
+            public sealed class C
+            {
+                public async IAsyncEnumerable<int> Doubled(int[] values)
+                {
+                    if (values is null)
+                    {
+                        throw new ArgumentNullException(nameof(values));
+                    }
+
+                    yield return 1;
+                }
+            }
+            """;
+        var root = await CSharpSyntaxTree.ParseText(Source).GetRootAsync();
+        var method = root.DescendantNodes().OfType<MethodDeclarationSyntax>().Single();
+        var diagnostic = Diagnostic.Create(CorrectnessRules.IteratorValidatesTooLate, method.Identifier.GetLocation(), method.Identifier.ValueText);
+
+        await Assert.That(Sst2404IteratorValidatesTooLateCodeFixProvider.TryRewrite(root, diagnostic)).IsNull();
     }
 }

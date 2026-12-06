@@ -48,8 +48,61 @@ public class Psh1311RemovePassThroughStateMachineAnalyzerCoverageTests
                     await Work();
                     await Work();
                 }
+
+                public async Task<int> ReturnsValue()
+                {
+                    await Task.Yield();
+                    return 1;
+                }
+
+                public async Task<int> ReturnsPlainValue()
+                {
+                    return 1;
+                }
+
+                public async Task CallsWithoutAwait()
+                {
+                    Work();
+                }
             }
             """);
+
+    /// <summary>Verifies a compilation without the task types is left alone.</summary>
+    /// <param name="frameworkTypes">The framework stand-ins the compilation declares.</param>
+    /// <returns>A task that represents the asynchronous test operation.</returns>
+    [Test]
+    [Arguments("")]
+    [Arguments("namespace System.Threading.Tasks { public class Task { } }")]
+    public async Task CompilationWithoutTaskTypesIsCleanAsync(string frameworkTypes)
+    {
+        var source = $$"""
+                       {{frameworkTypes}}
+                       class C
+                       {
+                           async System.Threading.Tasks.Task<int> Generic(System.Threading.Tasks.Task<int> task) => await task;
+                       }
+                       """;
+        var diagnostics = await ReferencelessCompilationAnalysis.GetAnalyzerDiagnosticsAsync(new Psh1311RemovePassThroughStateMachineAnalyzer(), source);
+        await Assert.That(diagnostics).IsEmpty();
+    }
+
+    /// <summary>Verifies an async method declared to return a type parameter, while the code is being written, is left alone.</summary>
+    /// <returns>A task that represents the asynchronous test operation.</returns>
+    [Test]
+    public async Task TypeParameterReturnIsCleanAsync()
+    {
+        const string Source = """
+                              using System.Threading.Tasks;
+
+                              public class C
+                              {
+                                  public async T Forward<T>(Task<T> task) => await task;
+                              }
+                              """;
+        var test = new Verify.Test { ReferenceAssemblies = AnalyzerFrameworks.Net90, TestCode = Source, CompilerDiagnostics = Microsoft.CodeAnalysis.Testing.CompilerDiagnostics.None };
+
+        await test.RunAsync(CancellationToken.None);
+    }
 
     /// <summary>Verifies an async local function that only forwards a task is reported on its async keyword.</summary>
     /// <returns>A task that represents the asynchronous test operation.</returns>

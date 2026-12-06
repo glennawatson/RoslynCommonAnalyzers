@@ -20,4 +20,17 @@ public class UniqueLineRewritesCoverageTests
         var attribute = type.AttributeLists[0].Attributes[0];
         await Assert.That(UniqueLineRewrites.AttributeArguments(attribute)).IsSameReferenceAs(attribute);
     }
+
+    /// <summary>Verifies single-entry bracketed parameter and argument lists are returned unchanged.</summary>
+    /// <returns>A task representing the asynchronous test.</returns>
+    [Test]
+    public async Task SingleEntryBracketedListsAreUnchangedAsync()
+    {
+        var root = SyntaxFactory.ParseCompilationUnit("class C { int this[int i] => this[i]; }");
+        var type = (ClassDeclarationSyntax)root.Members[0];
+        var indexer = (IndexerDeclarationSyntax)type.Members[0];
+        var access = (ElementAccessExpressionSyntax)indexer.ExpressionBody!.Expression;
+        await Assert.That(UniqueLineRewrites.IndexerParameters(indexer)).IsSameReferenceAs(indexer);
+        await Assert.That(UniqueLineRewrites.ElementAccessArguments(access)).IsSameReferenceAs(access);
+    }
 }

@@ -3,6 +3,7 @@
 // See the LICENSE file in the project root for full license information.
 
 using System.Runtime.CompilerServices;
+using Microsoft.CodeAnalysis.Testing;
 using Verify = StyleSharp.Analyzers.Tests.CSharpAnalyzerVerifier<StyleSharp.Analyzers.Sst2249UseInterpolatedStringAnalyzer>;
 
 namespace StyleSharp.Analyzers.Tests;
@@ -38,8 +39,49 @@ public class Sst2249UseInterpolatedStringAnalyzerCoverageTests
                     var a = 1 + 2 + "x";
                     var b = 'a' + 'b' + "x";
                     var c = 1 + 'b' + "x";
-                    return string.Concat(a, b, c);
+                    var d = {|SST2249:"a" + 1 + "x"|};
+                    var e = {|SST2249:1 + "a" + "x"|};
+                    return string.Concat(a, b, c, d, e);
                 }
             }
             """);
+
+    /// <summary>Verifies LoggerExtensions parameter shapes distinguish template strings from non-string or params arguments.</summary>
+    /// <returns>A task representing the asynchronous operation.</returns>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    [Test]
+    public Task LoggerExtensionsArgumentShapesAreDistinguishedAsync() =>
+        new Verify.Test
+        {
+            CompilerDiagnostics = CompilerDiagnostics.None,
+            TestCode = """
+                namespace Microsoft.Extensions.Logging
+                {
+                    public interface ILogger
+                    {
+                    }
+
+                    public static class LoggerExtensions
+                    {
+                        public static void LogInformation(this ILogger logger, string message, params object[] args)
+                        {
+                        }
+
+                        public static void LogCustom(this ILogger logger, object payload)
+                        {
+                        }
+                    }
+                }
+
+                public class C
+                {
+                    public void M(Microsoft.Extensions.Logging.ILogger logger, int value)
+                    {
+                        Microsoft.Extensions.Logging.LoggerExtensions.LogInformation(logger, "msg" + value, {|SST2249:"arg" + value|});
+                        Microsoft.Extensions.Logging.LoggerExtensions.LogCustom(logger, {|SST2249:"payload" + value|});
+                        Microsoft.Extensions.Logging.LoggerExtensions.LogInformation(logger, extra: {|SST2249:"bad" + value|});
+                    }
+                }
+                """,
+        }.RunAsync(CancellationToken.None);
 }

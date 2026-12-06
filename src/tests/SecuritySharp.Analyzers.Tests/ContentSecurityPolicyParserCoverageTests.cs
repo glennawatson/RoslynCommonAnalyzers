@@ -12,6 +12,32 @@ public class ContentSecurityPolicyParserCoverageTests
     /// <summary>The number of independent permissions the parser describes.</summary>
     private const int PermissionCount = (int)ContentSecurityPolicyParser.Permission.Count;
 
+    /// <summary>Verifies the base64 and base64url data characters, checked at each range edge.</summary>
+    /// <param name="character">The character to classify.</param>
+    /// <param name="expected">Whether it is a base64 data character.</param>
+    /// <returns>A task that represents the asynchronous test operation.</returns>
+    [Test]
+    [Arguments('A', true)]
+    [Arguments('Z', true)]
+    [Arguments('a', true)]
+    [Arguments('z', true)]
+    [Arguments('0', true)]
+    [Arguments('9', true)]
+    [Arguments('+', true)]
+    [Arguments('/', true)]
+    [Arguments('-', true)]
+    [Arguments('_', true)]
+    [Arguments('@', false)]
+    [Arguments('[', false)]
+    [Arguments('`', false)]
+    [Arguments('{', false)]
+    [Arguments(':', false)]
+    [Arguments('=', false)]
+    [Arguments('*', false)]
+    [Arguments(',', false)]
+    public async Task Base64CharactersAreClassifiedAsync(char character, bool expected) =>
+        await Assert.That(ContentSecurityPolicyParser.IsBase64Character(character)).IsEqualTo(expected);
+
     /// <summary>Verifies every permission has distinct enforced and report-only wording.</summary>
     /// <returns>A task that represents the asynchronous test operation.</returns>
     [Test]

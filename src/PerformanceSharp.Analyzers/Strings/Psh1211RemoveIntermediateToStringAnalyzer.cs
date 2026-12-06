@@ -46,7 +46,7 @@ public sealed class Psh1211RemoveIntermediateToStringAnalyzer : DiagnosticAnalyz
     internal static bool IsBareToStringShape(InvocationExpressionSyntax invocation) =>
         invocation.ArgumentList.Arguments.Count == 0
             && SimpleMemberCall.IsNamed(invocation, ToStringMethodName)
-            && invocation.Expression is not MemberAccessExpressionSyntax { Expression: BaseExpressionSyntax };
+            && ((MemberAccessExpressionSyntax)invocation.Expression).Expression is not BaseExpressionSyntax;
 
     /// <summary>Reports PSH1211 for a ToString result feeding a value-capable consumer.</summary>
     /// <param name="context">The syntax node analysis context.</param>
@@ -99,14 +99,12 @@ public sealed class Psh1211RemoveIntermediateToStringAnalyzer : DiagnosticAnalyz
             converted = parenthesized;
         }
 
-        if (converted.Parent is CastExpressionSyntax)
-        {
-            // A cast always has a type, an error type at worst.
-            return context.SemanticModel.GetTypeInfo(converted.Parent, context.CancellationToken).Type!.SpecialType == SpecialType.System_String;
-        }
-
-        var typeInfo = context.SemanticModel.GetTypeInfo(interpolated, context.CancellationToken);
-        return typeInfo.ConvertedType?.SpecialType == SpecialType.System_String;
+        // A cast always has a type, an error type at worst, and an interpolated string always converts
+        // to something: a string, a formattable or a handler.
+        var target = converted.Parent is CastExpressionSyntax cast
+            ? context.SemanticModel.GetTypeInfo(cast, context.CancellationToken).Type!
+            : context.SemanticModel.GetTypeInfo(interpolated, context.CancellationToken).ConvertedType!;
+        return target.SpecialType == SpecialType.System_String;
     }
 
     /// <summary>Returns whether an interpolation hole can hold the receiver without its ToString call.</summary>
@@ -118,15 +116,11 @@ public sealed class Psh1211RemoveIntermediateToStringAnalyzer : DiagnosticAnalyz
     /// Without the handler an interpolated string formats through <c>object</c>, which a ref struct has no
     /// conversion to, so the receiver's own <c>ToString</c> is the only way to reach the hole.
     /// </remarks>
-    private static bool CanFormatReceiverDirectly(in SyntaxNodeAnalysisContext context, InvocationExpressionSyntax invocation, bool hasInterpolationHandler)
-    {
-        if (hasInterpolationHandler || invocation.Expression is not MemberAccessExpressionSyntax access)
-        {
-            return true;
-        }
+    private static bool CanFormatReceiverDirectly(in SyntaxNodeAnalysisContext context, InvocationExpressionSyntax invocation, bool hasInterpolationHandler) =>
+        hasInterpolationHandler
 
-        return context.SemanticModel.GetTypeInfo(access.Expression, context.CancellationToken).Type is not { IsRefLikeType: true };
-    }
+            // IsBareToStringShape only matches a member access call. A receiver with no type is still being typed.
+            || context.SemanticModel.GetTypeInfo(((MemberAccessExpressionSyntax)invocation.Expression).Expression, context.CancellationToken).Type is { IsRefLikeType: false };
 
     /// <summary>Returns whether the outer call's method group has an overload taking the value directly.</summary>
     /// <param name="context">The syntax node analysis context.</param>

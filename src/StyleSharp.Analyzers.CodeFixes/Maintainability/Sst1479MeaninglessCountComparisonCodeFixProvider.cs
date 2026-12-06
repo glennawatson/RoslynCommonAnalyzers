@@ -36,11 +36,13 @@ public sealed class Sst1479MeaninglessCountComparisonCodeFixProvider : CodeFixPr
     /// <summary>Resolves the reported comparison and replaces it with the constant it always evaluates to.</summary>
     /// <param name="root">The syntax root.</param>
     /// <param name="diagnostic">The diagnostic to resolve.</param>
-    /// <returns>The nodes to swap, or <see langword="null"/> when the comparison no longer folds.</returns>
-    internal static NodeReplacement? TryRewrite(SyntaxNode root, Diagnostic diagnostic) =>
-        TryGetComparison(root, diagnostic, out var binary, out var result)
-            ? new NodeReplacement(binary!, BuildLiteral(binary!, result))
-            : null;
+    /// <returns>The nodes to swap.</returns>
+    /// <remarks>Only runs for a diagnostic the title check accepted against this same root.</remarks>
+    internal static NodeReplacement? TryRewrite(SyntaxNode root, Diagnostic diagnostic)
+    {
+        _ = TryGetComparison(root, diagnostic, out var binary, out var result);
+        return new NodeReplacement(binary!, BuildLiteral(binary!, result));
+    }
 
     /// <summary>Resolves the diagnostic's span back to the comparison, and re-derives its constant.</summary>
     /// <param name="root">The syntax root.</param>
@@ -78,16 +80,18 @@ public sealed class Sst1479MeaninglessCountComparisonCodeFixProvider : CodeFixPr
 
     /// <summary>Replaces a comparison with its constant, folded from the form it has when the batch applies the edit.</summary>
     /// <param name="node">The comparison, including any nested batch edits.</param>
-    /// <returns>The boolean literal, or <paramref name="node"/> when it no longer folds.</returns>
+    /// <returns>The boolean literal.</returns>
     /// <remarks>
     /// The constant depends only on the operator and the literal operand, and no nested edit can reach either,
     /// so this fold always agrees with the one made on the original comparison.
     /// </remarks>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    private static SyntaxNode FoldCurrent(SyntaxNode node) =>
-        node is BinaryExpressionSyntax binary && Sst1479MeaninglessCountComparisonAnalyzer.TryGetConstantResult(binary, out var result)
-            ? BuildLiteral(binary, result)
-            : node;
+    private static LiteralExpressionSyntax FoldCurrent(SyntaxNode node)
+    {
+        var binary = (BinaryExpressionSyntax)node;
+        _ = Sst1479MeaninglessCountComparisonAnalyzer.TryGetConstantResult(binary, out var result);
+        return BuildLiteral(binary, result);
+    }
 
     /// <summary>Builds the boolean literal that takes the comparison's place, keeping its trivia.</summary>
     /// <param name="node">The comparison being replaced, including any nested batch edits.</param>

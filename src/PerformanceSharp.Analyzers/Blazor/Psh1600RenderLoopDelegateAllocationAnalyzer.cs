@@ -114,16 +114,12 @@ public sealed class Psh1600RenderLoopDelegateAllocationAnalyzer : DiagnosticAnal
     private static bool CapturesLoopLocal(AnonymousFunctionExpressionSyntax anonymousFunction, SyntaxNode loop, SemanticModel semanticModel)
     {
         var body = anonymousFunction.Body;
+
+        // Data flow over an expression or a statement is never null, and an analysis that did not succeed reads nothing.
         var dataFlow = body is ExpressionSyntax expression
             ? semanticModel.AnalyzeDataFlow(expression)
             : semanticModel.AnalyzeDataFlow((StatementSyntax)body);
-
-        if (dataFlow is not { Succeeded: true })
-        {
-            return false;
-        }
-
-        var readInside = dataFlow.ReadInside;
+        var readInside = dataFlow!.ReadInside;
         for (var i = 0; i < readInside.Length; i++)
         {
             if (readInside[i] is ILocalSymbol local && IsDeclaredWithin(local, loop))

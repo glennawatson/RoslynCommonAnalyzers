@@ -23,12 +23,8 @@ internal static class UniqueLineCodeFixerHelperExtensions
         /// <returns>An end-of-line <see cref="SyntaxTrivia"/> using <c>\r\n</c> when the source contains a CRLF break, else <c>\n</c>.</returns>
         internal SyntaxTrivia GetEndOfLine(bool elastic)
         {
-            var text = node.SyntaxTree?.GetText();
-            if (text is null)
-            {
-                return elastic ? SyntaxFactory.ElasticEndOfLine("\n") : SyntaxFactory.EndOfLine("\n");
-            }
-
+            // Roslyn gives every node a tree, creating one for a node built outside a parse.
+            var text = node.SyntaxTree.GetText();
             var s = "\n";
             for (var i = 0; i < text.Length; i++)
             {
@@ -75,12 +71,13 @@ internal static class UniqueLineCodeFixerHelperExtensions
     internal static SeparatedSyntaxList<TParam>? SplitEntriesOntoOwnLines<TParam>(SyntaxNode ownerNode, SeparatedSyntaxList<TParam> list, bool elastic)
         where TParam : SyntaxNode
     {
-        if (list.Count <= 1 || ownerNode.SyntaxTree is not { } tree)
+        if (list.Count <= 1)
         {
             return null;
         }
 
         // Start positions are monotonic, so the last entry tells us whether the list stayed on one line.
+        var tree = ownerNode.SyntaxTree;
         var startLine = tree.GetLineSpan(ownerNode.Span).StartLinePosition.Line;
         if (tree.GetLineSpan(list[list.Count - 1].Span).StartLinePosition.Line == startLine)
         {
@@ -171,14 +168,10 @@ internal static class UniqueLineCodeFixerHelperExtensions
 
     /// <summary>Gets the number of leading whitespace characters on the line where the node begins.</summary>
     /// <param name="node">The node to inspect.</param>
-    /// <returns>The count of leading whitespace characters, or zero if it cannot be determined.</returns>
-    private static int GetLeadingSpaces(SyntaxNode? node)
+    /// <returns>The count of leading whitespace characters.</returns>
+    private static int GetLeadingSpaces(SyntaxNode node)
     {
-        if (node?.SyntaxTree is not { } tree)
-        {
-            return 0;
-        }
-
+        var tree = node.SyntaxTree;
         var text = tree.GetText();
         var lineNumber = tree.GetLineSpan(node.Span).StartLinePosition.Line;
         var line = text.Lines[lineNumber];
@@ -216,16 +209,11 @@ internal static class UniqueLineCodeFixerHelperExtensions
     }
 
     /// <summary>Creates comma separators that preserve the owner's line-ending convention.</summary>
-    /// <param name="entryCount">The number of entries in the separated list.</param>
+    /// <param name="entryCount">The number of entries in the separated list, at least two.</param>
     /// <param name="endOfLine">The end-of-line trivia to apply after each comma.</param>
     /// <returns>An array of separators sized for the entry count.</returns>
     private static SyntaxToken[] CreateSeparators(int entryCount, in SyntaxTrivia endOfLine)
     {
-        if (entryCount <= 1)
-        {
-            return [];
-        }
-
         var separators = new SyntaxToken[entryCount - 1];
         for (var i = 0; i < separators.Length; i++)
         {

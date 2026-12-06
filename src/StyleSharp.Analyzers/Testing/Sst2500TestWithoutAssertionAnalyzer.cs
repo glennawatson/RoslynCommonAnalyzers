@@ -85,11 +85,12 @@ public sealed class Sst2500TestWithoutAssertionAnalyzer : DiagnosticAnalyzer
         }
 
         var markers = types.GetMarkers();
-        if (markers.Length == 0
-            || context.SemanticModel.GetDeclaredSymbol(method, context.CancellationToken) is not IMethodSymbol symbol)
+        if (markers.Length == 0)
         {
             return;
         }
+
+        var symbol = context.SemanticModel.GetDeclaredSymbol(method, context.CancellationToken)!;
 
         var expectedException = types.GetExpectedException();
         var facts = new TestFrameworkFacts(markers, expectedException);
@@ -197,13 +198,8 @@ public sealed class Sst2500TestWithoutAssertionAnalyzer : DiagnosticAnalyzer
     /// <summary>Returns whether an assembly is a platform (BCL) assembly.</summary>
     /// <param name="assembly">The method's containing assembly.</param>
     /// <returns><see langword="true"/> for mscorlib, netstandard, System.Private.CoreLib, or a System* assembly.</returns>
-    private static bool IsPlatformAssembly(IAssemblySymbol? assembly)
+    private static bool IsPlatformAssembly(IAssemblySymbol assembly)
     {
-        if (assembly is null)
-        {
-            return false;
-        }
-
         var name = assembly.Name;
         return name is "mscorlib" or "netstandard" or "System.Private.CoreLib" or "System"
             || name.StartsWith("System.", StringComparison.Ordinal);

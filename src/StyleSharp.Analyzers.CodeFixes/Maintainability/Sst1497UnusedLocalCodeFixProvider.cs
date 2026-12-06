@@ -2,6 +2,8 @@
 // Glenn Watson and Contributors licenses this file to you under the MIT license.
 // See the LICENSE file in the project root for full license information.
 
+using System.Runtime.CompilerServices;
+
 namespace StyleSharp.Analyzers;
 
 /// <summary>Removes a local nothing reads (SST1497) without removing what computing it did.</summary>
@@ -98,7 +100,7 @@ public sealed class Sst1497UnusedLocalCodeFixProvider : CodeFixProvider
 
             updated = edits[i].Replacement is { } replacement
                 ? updated.ReplaceNode(current, replacement)
-                : updated.RemoveNode(current, SyntaxRemoveOptions.KeepUnbalancedDirectives) ?? updated;
+                : updated.RemoveNode(current, SyntaxRemoveOptions.KeepUnbalancedDirectives)!;
         }
 
         return document.WithSyntaxRoot(updated);
@@ -137,12 +139,8 @@ public sealed class Sst1497UnusedLocalCodeFixProvider : CodeFixProvider
         List<LocalEdit>? edits,
         CancellationToken cancellationToken)
     {
-        var declaration = root.FindToken(diagnostic.Location.SourceSpan.Start).Parent;
-        if (declaration is null || Sst1497UnusedLocalAnalyzer.GetScope(declaration) is not { } scope)
-        {
-            return false;
-        }
-
+        var declaration = root.FindToken(diagnostic.Location.SourceSpan.Start).Parent!;
+        var scope = Sst1497UnusedLocalAnalyzer.GetScope(declaration);
         if (BuildDeclarationEdit(declaration, model, buildReplacement: edits is not null, cancellationToken) is not { } declarationEdit
             || model.GetDeclaredSymbol(declaration, cancellationToken) is not ILocalSymbol local)
         {
@@ -344,8 +342,9 @@ public sealed class Sst1497UnusedLocalCodeFixProvider : CodeFixProvider
     /// <summary>Returns whether the tree's language version has discards.</summary>
     /// <param name="node">A node of the tree being fixed.</param>
     /// <returns><see langword="true"/> for C# 7 and later.</returns>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
     private static bool SupportsDiscard(SyntaxNode node) =>
-        node.SyntaxTree.Options is CSharpParseOptions { LanguageVersion: >= LanguageVersion.CSharp7 };
+        LanguageVersions.IsAtLeast(node, LanguageVersion.CSharp7);
 
     /// <summary>One node the fix removes or replaces.</summary>
     internal readonly record struct LocalEdit

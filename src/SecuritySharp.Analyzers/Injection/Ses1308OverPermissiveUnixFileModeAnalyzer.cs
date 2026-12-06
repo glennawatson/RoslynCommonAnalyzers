@@ -90,11 +90,12 @@ public sealed class Ses1308OverPermissiveUnixFileModeAnalyzer : DiagnosticAnalyz
             return;
         }
 
+        // Only an '__arglist' argument lacks a parameter, and no framework permission sink declares one.
         var arguments = operation.Arguments;
         for (var i = 0; i < arguments.Length; i++)
         {
             var argument = arguments[i];
-            if (!IsUnixFileMode(argument.Parameter?.Type, modeType) || !GrantsGroupOrOtherWrite(argument.Value.ConstantValue))
+            if (!IsUnixFileMode(argument.Parameter!.Type, modeType) || !GrantsGroupOrOtherWrite(argument.Value.ConstantValue))
             {
                 continue;
             }

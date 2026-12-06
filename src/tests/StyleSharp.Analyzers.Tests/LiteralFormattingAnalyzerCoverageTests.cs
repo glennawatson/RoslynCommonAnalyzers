@@ -3,6 +3,7 @@
 // See the LICENSE file in the project root for full license information.
 
 using System.Runtime.CompilerServices;
+using Microsoft.CodeAnalysis.Testing;
 using VerifyLiteralFormatting = StyleSharp.Analyzers.Tests.CSharpAnalyzerVerifier<StyleSharp.Analyzers.LiteralFormattingAnalyzer>;
 
 namespace StyleSharp.Analyzers.Tests;
@@ -44,7 +45,15 @@ public class LiteralFormattingAnalyzerCoverageTests
             {
                 public const int Hex = 0xAB_CD;
 
+                public const int UpperHex = 0X1a_2F;
+
+                public const uint HexSuffix = 0x12_34U;
+
                 public const int Binary = 0b1_0000;
+
+                public const int UpperBinary = 0B10_01;
+
+                public const int LeadingZeroDecimal = 0_123;
 
                 public const double Fraction = 1_000.5;
 
@@ -67,4 +76,12 @@ public class LiteralFormattingAnalyzerCoverageTests
                 public const double Fraction = 100000.5;
             }
             """);
+
+    /// <summary>Verifies an incomplete two-character numeric literal with a trailing underscore is reported as irregular.</summary>
+    /// <returns>A task that represents the asynchronous test operation.</returns>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    [Test]
+    public Task MalformedShortSeparatorLiteralIsReportedAsync() =>
+        new VerifyLiteralFormatting.Test { CompilerDiagnostics = CompilerDiagnostics.None, TestCode = "public class C { public int Value = {|SST1119:0_|}; }" }
+            .RunAsync(CancellationToken.None);
 }

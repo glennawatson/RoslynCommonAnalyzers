@@ -78,4 +78,22 @@ public class Psh1412UseSharedRandomAnalyzerCoverageTests
                 public Random Create() => new Random();
             }
             """);
+
+    /// <summary>Verifies only a static <c>Shared</c> property with a getter counts as the shared instance.</summary>
+    /// <param name="member">The <c>Shared</c> member the source-declared <c>Random</c> has.</param>
+    /// <param name="expected">Whether the shared instance is available.</param>
+    /// <returns>A task that represents the asynchronous test operation.</returns>
+    [Test]
+    [Arguments("public static Random Shared;", false)]
+    [Arguments("public Random Shared => null;", false)]
+    [Arguments("public static Random Shared { set { } }", false)]
+    [Arguments("public static Random Shared => null;", true)]
+    public async Task SharedInstanceRequiresStaticGetterAsync(string member, bool expected)
+    {
+        var compilation = Microsoft.CodeAnalysis.CSharp.CSharpCompilation.Create(
+            "SharedProbe",
+            [Microsoft.CodeAnalysis.CSharp.CSharpSyntaxTree.ParseText($"namespace System {{ public class Random {{ {member} }} }}")]);
+        var random = compilation.GetTypeByMetadataName("System.Random")!;
+        await Assert.That(Psh1412UseSharedRandomAnalyzer.HasSharedProperty(random)).IsEqualTo(expected);
+    }
 }

@@ -111,8 +111,10 @@ public sealed class Psh1226IterateStringWithoutCopyAnalyzer : DiagnosticAnalyzer
         }
 
         var model = context.SemanticModel;
-        if (model.GetSymbolInfo(invocation, context.CancellationToken).Symbol is not IMethodSymbol copy
-            || !IsStringToCharArray(copy)
+
+        // The call has no arguments, so on string it can only bind the instance ToCharArray(). An extension
+        // named ToCharArray is declared on a static class, so the containing type rules it out.
+        if (model.GetSymbolInfo(invocation, context.CancellationToken).Symbol is not IMethodSymbol { ContainingType.SpecialType: SpecialType.System_String }
             || model.GetDeclaredSymbol(declarator, context.CancellationToken) is not ILocalSymbol local
             || !IsOnlyIterated(model, local, declarator, context.CancellationToken))
         {
@@ -126,17 +128,6 @@ public sealed class Psh1226IterateStringWithoutCopyAnalyzer : DiagnosticAnalyzer
             invocation.Span,
             receiver.ToString()));
     }
-
-    /// <summary>Returns whether a bound member is the framework's parameterless <c>string.ToCharArray()</c>.</summary>
-    /// <param name="copy">The bound copying method.</param>
-    /// <returns><see langword="true"/> when the call is the string copy the rule knows how to drop.</returns>
-    private static bool IsStringToCharArray(IMethodSymbol copy) =>
-        !copy.IsStatic
-            && copy.Parameters.IsEmpty
-            && !copy.IsExtensionMethod
-            && copy.ReducedFrom is null
-            && copy.Name == ToCharArrayMethodName
-            && copy.ContainingType.SpecialType == SpecialType.System_String;
 
     /// <summary>Returns whether every reference to a local, in its scope, is a read-only iteration use.</summary>
     /// <param name="model">The semantic model.</param>
@@ -187,13 +178,15 @@ public sealed class Psh1226IterateStringWithoutCopyAnalyzer : DiagnosticAnalyzer
     /// <summary>Returns whether a reference to the local reads it as a sequence a string would satisfy.</summary>
     /// <param name="identifier">The reference to classify.</param>
     /// <returns><see langword="true"/> for a <c>foreach</c> source, a <c>Length</c> read, or an index read.</returns>
+    /// <remarks>
+    /// The caller already skipped a reference that is a member access's name, and an index argument's parent is
+    /// its argument, so a member or element access parent always holds the local as its receiver.
+    /// </remarks>
     private static bool IsIterationUse(IdentifierNameSyntax identifier) => identifier.Parent switch
     {
         ForEachStatementSyntax forEach => forEach.Expression == identifier,
-        MemberAccessExpressionSyntax { RawKind: (int)SyntaxKind.SimpleMemberAccessExpression } access =>
-            access.Expression == identifier && access.Name.Identifier.ValueText == LengthPropertyName,
-        ElementAccessExpressionSyntax elementAccess =>
-            elementAccess.Expression == identifier && !WriteTargetSyntax.IsElementWriteTarget(elementAccess),
+        MemberAccessExpressionSyntax { RawKind: (int)SyntaxKind.SimpleMemberAccessExpression } access => access.Name.Identifier.ValueText == LengthPropertyName,
+        ElementAccessExpressionSyntax elementAccess => !WriteTargetSyntax.IsElementWriteTarget(elementAccess),
         _ => false,
     };
 

@@ -36,13 +36,13 @@ public sealed class Sst2286RedundantStringToStringCodeFixProvider : CodeFixProvi
     /// <param name="diagnostic">The diagnostic to resolve.</param>
     /// <returns>Whether the reported shape can be rewritten.</returns>
     private static bool CanRewrite(SyntaxNode root, Diagnostic diagnostic) =>
-        root.FindNode(diagnostic.Location.SourceSpan)?.FirstAncestorOrSelf<InvocationExpressionSyntax>()is { Expression: MemberAccessExpressionSyntax { Expression: { } } };
+        root.FindNode(diagnostic.Location.SourceSpan).FirstAncestorOrSelf<InvocationExpressionSyntax>()is { Expression: MemberAccessExpressionSyntax { Expression: { } } };
 
     /// <summary>Resolves the reported call and replaces it with its receiver.</summary>
     /// <param name="root">The syntax root.</param>
     /// <param name="diagnostic">The diagnostic to resolve.</param>
     /// <returns>The node to replace, or <see langword="null"/> when the shape no longer matches.</returns>
-    private static NodeReplacement? TryRewrite(SyntaxNode root, Diagnostic diagnostic) => root.FindNode(diagnostic.Location.SourceSpan)?.FirstAncestorOrSelf<InvocationExpressionSyntax>() is not
+    private static NodeReplacement? TryRewrite(SyntaxNode root, Diagnostic diagnostic) => root.FindNode(diagnostic.Location.SourceSpan).FirstAncestorOrSelf<InvocationExpressionSyntax>() is not
             { Expression: MemberAccessExpressionSyntax { Expression: { } receiver } } invocation
         ? null
         : new NodeReplacement(invocation, receiver.WithTriviaFrom(invocation));

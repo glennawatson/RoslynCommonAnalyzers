@@ -93,18 +93,10 @@ public sealed class Psh1200AvoidCaseConversionComparisonCodeFixProvider : CodeFi
     /// <returns><see langword="true"/> when a replacement was built.</returns>
     private static bool TryGetReplacement(ExpressionSyntax comparison, out ExpressionSyntax? replacement)
     {
-        if (comparison is BinaryExpressionSyntax binary)
-        {
-            return TryGetBinaryReplacement(binary, out replacement);
-        }
-
-        if (comparison is InvocationExpressionSyntax invocation)
-        {
-            return TryGetEqualsReplacement(invocation, out replacement);
-        }
-
-        replacement = null;
-        return false;
+        // TryGetTarget only yields a binary comparison or an invocation.
+        return comparison is BinaryExpressionSyntax binary
+            ? TryGetBinaryReplacement(binary, out replacement)
+            : TryGetEqualsReplacement((InvocationExpressionSyntax)comparison, out replacement);
     }
 
     /// <summary>Builds the replacement for the <c>==</c>/<c>!=</c> shape.</summary>

@@ -259,9 +259,8 @@ public sealed class Sst2273PreferGuardClauseAnalyzer : DiagnosticAnalyzer
     {
         switch (block.Parent)
         {
-            case WhileStatementSyntax loop when loop.Statement == block:
-            case ForStatementSyntax forLoop when forLoop.Statement == block:
-            case CommonForEachStatementSyntax forEach when forEach.Statement == block:
+            // A loop statement's only BlockSyntax child is its body Statement.
+            case WhileStatementSyntax or ForStatementSyntax or CommonForEachStatementSyntax:
             {
                 jumpKind = SyntaxKind.ContinueStatement;
                 return true;

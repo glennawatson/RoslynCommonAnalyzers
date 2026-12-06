@@ -48,17 +48,10 @@ public sealed class Sst2313EnumStorageAnalyzer : DiagnosticAnalyzer
             return;
         }
 
-        if (context.SemanticModel.GetDeclaredSymbol(declaration, context.CancellationToken) is not { EnumUnderlyingType: { } storage })
-        {
-            return;
-        }
-
+        // An enum declaration always declares an enum, and the compiler falls back to int when the named base is
+        // not an integral type, so the underlying type is always one of the eight integral types.
+        var storage = context.SemanticModel.GetDeclaredSymbol(declaration, context.CancellationToken)!.EnumUnderlyingType!;
         var keyword = GetKeyword(storage.SpecialType);
-        if (keyword.Length == 0)
-        {
-            return;
-        }
-
         var options = EnumStorageOptions.Read(context.Options.AnalyzerConfigOptionsProvider.GetOptions(declaration.SyntaxTree));
         if (options.Allows(keyword, storage.Name))
         {
@@ -75,7 +68,8 @@ public sealed class Sst2313EnumStorageAnalyzer : DiagnosticAnalyzer
 
     /// <summary>Gets the C# keyword for an enum's underlying type.</summary>
     /// <param name="storage">The underlying type's special type.</param>
-    /// <returns>The keyword, or an empty string when the type is not one an enum can be stored as.</returns>
+    /// <returns>The keyword.</returns>
+    /// <remarks>An enum's underlying type is always integral, so <c>ulong</c> is the only type left for the last arm.</remarks>
     private static string GetKeyword(SpecialType storage) => storage switch
     {
         SpecialType.System_SByte => "sbyte",
@@ -85,7 +79,6 @@ public sealed class Sst2313EnumStorageAnalyzer : DiagnosticAnalyzer
         SpecialType.System_Int32 => "int",
         SpecialType.System_UInt32 => "uint",
         SpecialType.System_Int64 => "long",
-        SpecialType.System_UInt64 => "ulong",
-        _ => string.Empty,
+        _ => "ulong",
     };
 }

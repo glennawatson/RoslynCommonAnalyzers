@@ -310,4 +310,19 @@ public class OptionalByRefParameterAnalyzerUnitTest
                 }
             }
             """);
+
+    /// <summary>Verifies an unbound <c>[Optional]</c> attribute under error recovery is ignored.</summary>
+    /// <returns>A task that represents the asynchronous test operation.</returns>
+    [Test]
+    public async Task UnboundOptionalAttributeIsCleanAsync()
+    {
+        const string Source = """
+            public sealed class Session
+            {
+                public void Load([Optional] ref int value) => value = 1;
+            }
+            """;
+        var test = new CSharpAnalyzerVerifier<Sst2459OptionalByRefParameterAnalyzer>.Test { CompilerDiagnostics = Microsoft.CodeAnalysis.Testing.CompilerDiagnostics.None, TestCode = Source };
+        await test.RunAsync(CancellationToken.None);
+    }
 }

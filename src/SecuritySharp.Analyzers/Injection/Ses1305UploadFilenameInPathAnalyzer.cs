@@ -178,9 +178,9 @@ public sealed class Ses1305UploadFilenameInPathAnalyzer : DiagnosticAnalyzer
             return true;
         }
 
-        // 'File.Create/OpenWrite/WriteAllBytes/Copy(file.FileName, ...)'.
-        if (SymbolEqualityComparer.Default.Equals(containingType, sinkTypes.File)
-            && method.Name is CreateMethodName or OpenWriteMethodName or WriteAllBytesMethodName or CopyMethodName)
+        // 'File.Create/OpenWrite/WriteAllBytes/Copy(file.FileName, ...)'. The call was matched by one of the sink
+        // names and 'File' declares no 'Combine', so a method bound on 'File' is one of those four.
+        if (SymbolEqualityComparer.Default.Equals(containingType, sinkTypes.File))
         {
             return true;
         }

@@ -2,6 +2,9 @@
 // Glenn Watson and Contributors licenses this file to you under the MIT license.
 // See the LICENSE file in the project root for full license information.
 
+using System.Diagnostics.CodeAnalysis;
+using System.Runtime.CompilerServices;
+
 namespace PerformanceSharp.Analyzers;
 
 /// <summary>
@@ -48,18 +51,33 @@ public sealed class Psh1116AlternateLookupAnalyzer : DiagnosticAnalyzer
     {
         context.EnableConcurrentExecution();
         context.ConfigureGeneratedCodeAnalysis(GeneratedCodeAnalysisFlags.None);
+        RegisterWhenHostSupportsRefStructArguments(context);
+    }
 
-        if (!HostSupportsRefStructArguments)
+    /// <summary>Registers the probe action only when the host compiler can bind the suggested rewrite.</summary>
+    /// <param name="context">The analysis context.</param>
+    /// <remarks>
+    /// Excluded from coverage because the host compiler is fixed for a whole test run: only a host older than
+    /// C# 13 takes the skip path, and no test can load one. The registration itself lives in <see cref="RegisterActions"/>.
+    /// </remarks>
+    [ExcludeFromCodeCoverage]
+    private static void RegisterWhenHostSupportsRefStructArguments(AnalysisContext context)
+    {
+        if (HostSupportsRefStructArguments)
         {
-            return;
+            RegisterActions(context);
         }
+    }
 
+    /// <summary>Registers the invocation action against the compilation's lazily resolved framework support.</summary>
+    /// <param name="context">The analysis context.</param>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    private static void RegisterActions(AnalysisContext context) =>
         CompilationStateRegistration.RegisterSyntaxNodeAction(
             context,
             static compilation => LazyCompilationProbe.Create(compilation, SupportsAlternateLookup),
             AnalyzeInvocation,
             SyntaxKind.InvocationExpression);
-    }
 
     /// <summary>Reports PSH1116 for a probe whose key is materialized from a char span.</summary>
     /// <param name="context">The syntax node analysis context.</param>

@@ -51,7 +51,8 @@ public sealed class Psh1008UselessSuppressFinalizeAnalyzer : DiagnosticAnalyzer
             return;
         }
 
-        if (context.ContainingSymbol?.ContainingType is not { } type || !IsFinalizerFree(type))
+        // The driver only runs node actions under a declared symbol (the global namespace for an assembly attribute).
+        if (context.ContainingSymbol!.ContainingType is not { } type || !IsFinalizerFree(type))
         {
             return;
         }

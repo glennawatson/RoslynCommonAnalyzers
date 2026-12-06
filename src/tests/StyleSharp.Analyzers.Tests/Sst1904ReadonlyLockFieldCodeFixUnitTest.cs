@@ -140,15 +140,19 @@ public class Sst1904ReadonlyLockFieldCodeFixUnitTest
             {
                 private object gate;
                 private object other;
+                private object[] slots = new object[1];
                 public C() { gate = new(); }
                 void M(C c)
                 {
                     other = new();
                     this.other = new();
+                    Swap(ref other);
+                    Swap(ref slots[0]);
                     object gate = new();
                     gate = new();
                     lock ({|SST1904:this.gate|}) { }
                 }
+                static void Swap(ref object value) { }
             }
             """,
             """
@@ -156,15 +160,19 @@ public class Sst1904ReadonlyLockFieldCodeFixUnitTest
             {
                 private readonly object gate;
                 private object other;
+                private object[] slots = new object[1];
                 public C() { gate = new(); }
                 void M(C c)
                 {
                     other = new();
                     this.other = new();
+                    Swap(ref other);
+                    Swap(ref slots[0]);
                     object gate = new();
                     gate = new();
                     lock (this.gate) { }
                 }
+                static void Swap(ref object value) { }
             }
             """);
 }

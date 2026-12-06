@@ -166,13 +166,13 @@ public sealed class Psh1311RemovePassThroughStateMachineAnalyzer : DiagnosticAna
         }
 
         var types = taskTypes.Get();
-        if (types[0] is not { } taskType
-            || context.SemanticModel.GetDeclaredSymbol(node, context.CancellationToken) is not IMethodSymbol declared)
+        if (types[0] is not { } taskType)
         {
             return;
         }
 
-        var returnType = declared.ReturnType;
+        // A method or local function declaration always declares a method.
+        var returnType = ((IMethodSymbol)context.SemanticModel.GetDeclaredSymbol(node, context.CancellationToken)!).ReturnType;
         var isPlainTask = SymbolEqualityComparer.Default.Equals(returnType, taskType);
 
         // A lone `await X;` statement can only forward when the declaration returns the non-generic Task.

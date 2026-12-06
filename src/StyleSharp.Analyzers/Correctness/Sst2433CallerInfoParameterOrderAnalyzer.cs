@@ -2,6 +2,8 @@
 // Glenn Watson and Contributors licenses this file to you under the MIT license.
 // See the LICENSE file in the project root for full license information.
 
+using System.Runtime.CompilerServices;
+
 namespace StyleSharp.Analyzers;
 
 /// <summary>
@@ -79,16 +81,12 @@ public sealed class Sst2433CallerInfoParameterOrderAnalyzer : DiagnosticAnalyzer
     /// <param name="context">The symbol analysis context.</param>
     /// <param name="parameter">The offending parameter.</param>
     /// <param name="clause">The message clause describing the defect.</param>
-    private static void Report(in SymbolAnalysisContext context, IParameterSymbol parameter, string clause)
-    {
-        var locations = parameter.Locations;
-        if (locations.IsEmpty)
-        {
-            return;
-        }
-
-        context.ReportDiagnostic(DiagnosticHelper.Create(CorrectnessRules.CallerInfoParameterOrder, locations[0], clause));
-    }
+    /// <remarks>
+    /// Only a parameter written in source carries a caller-info attribute, and every such parameter has a location.
+    /// </remarks>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    private static void Report(in SymbolAnalysisContext context, IParameterSymbol parameter, string clause) =>
+        context.ReportDiagnostic(DiagnosticHelper.Create(CorrectnessRules.CallerInfoParameterOrder, parameter.Locations[0], clause));
 
     /// <summary>Finds the first parameter after <paramref name="index"/> that is not itself caller-info.</summary>
     /// <param name="parameters">The method's parameters.</param>

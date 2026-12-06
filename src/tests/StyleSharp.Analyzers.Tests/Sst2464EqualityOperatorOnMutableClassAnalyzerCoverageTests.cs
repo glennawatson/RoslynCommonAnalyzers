@@ -24,6 +24,7 @@ public class Sst2464EqualityOperatorOnMutableClassAnalyzerCoverageTests
     [Arguments("=> ReferenceEquals(left, null);")]
     [Arguments("=> ReferenceEquals(left.Value, right.Value);")]
     [Arguments("=> ReferenceEquals(left, left);")]
+    [Arguments("=> object.Equals(left, right);")]
     [Arguments("=> left.Value > 0;")]
     public Task NonIdentityBodiesAreReportedAsync(string body) =>
         VerifyMutable.VerifyAnalyzerAsync($$"""
@@ -86,4 +87,27 @@ public class Sst2464EqualityOperatorOnMutableClassAnalyzerCoverageTests
                 private static bool ReferenceEquals(C first, C second) => first.Value == second.Value;
             }
             """);
+
+    /// <summary>Checks an unresolved two-argument call in <c>operator ==</c> is still reported under error recovery.</summary>
+    /// <returns>The verification task.</returns>
+    [Test]
+    public async Task UnresolvedCallBodyIsReportedAsync()
+    {
+        const string Source = """
+            public class C
+            {
+                public int Value;
+
+                public static bool operator {|SST2464:==|}(C left, C right) => MissingHelper(left, right);
+
+                public static bool operator !=(C left, C right) => !(left == right);
+
+                public override bool Equals(object obj) => base.Equals(obj);
+
+                public override int GetHashCode() => 0;
+            }
+            """;
+        var test = new VerifyMutable.Test { CompilerDiagnostics = Microsoft.CodeAnalysis.Testing.CompilerDiagnostics.None, TestCode = Source };
+        await test.RunAsync(CancellationToken.None);
+    }
 }

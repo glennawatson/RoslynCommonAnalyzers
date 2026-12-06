@@ -45,11 +45,7 @@ public sealed class Sst1452UnusedTypeParameterAnalyzer : DiagnosticAnalyzer
     /// <param name="context">The syntax node analysis context.</param>
     private static void AnalyzeDeclaration(SyntaxNodeAnalysisContext context)
     {
-        if (!TryGetScanShape(context.Node, out var typeParameterList, out var modifiers))
-        {
-            return;
-        }
-
+        GetScanShape(context.Node, out var typeParameterList, out var modifiers);
         if (typeParameterList is not { Parameters.Count: > 0 })
         {
             return;
@@ -88,8 +84,8 @@ public sealed class Sst1452UnusedTypeParameterAnalyzer : DiagnosticAnalyzer
     /// <param name="node">The declaration node.</param>
     /// <param name="typeParameterList">The declaration's type parameter list.</param>
     /// <param name="modifiers">The declaration's modifiers.</param>
-    /// <returns><see langword="true"/> when the node is a supported declaration.</returns>
-    private static bool TryGetScanShape(SyntaxNode node, out TypeParameterListSyntax? typeParameterList, out SyntaxTokenList modifiers)
+    /// <remarks>The rule only registers methods, local functions and type declarations.</remarks>
+    private static void GetScanShape(SyntaxNode node, out TypeParameterListSyntax? typeParameterList, out SyntaxTokenList modifiers)
     {
         switch (node)
         {
@@ -97,28 +93,22 @@ public sealed class Sst1452UnusedTypeParameterAnalyzer : DiagnosticAnalyzer
             {
                 typeParameterList = method.TypeParameterList;
                 modifiers = method.Modifiers;
-                return true;
+                break;
             }
 
             case LocalFunctionStatementSyntax localFunction:
             {
                 typeParameterList = localFunction.TypeParameterList;
                 modifiers = localFunction.Modifiers;
-                return true;
-            }
-
-            case TypeDeclarationSyntax type:
-            {
-                typeParameterList = type.TypeParameterList;
-                modifiers = type.Modifiers;
-                return true;
+                break;
             }
 
             default:
             {
-                typeParameterList = null;
-                modifiers = default;
-                return false;
+                var type = (TypeDeclarationSyntax)node;
+                typeParameterList = type.TypeParameterList;
+                modifiers = type.Modifiers;
+                break;
             }
         }
     }

@@ -169,14 +169,15 @@ public sealed class Psh1603RenderLoopParameterAllocationAnalyzer : DiagnosticAna
         var expression = ExpressionShapes.WalkDownParentheses(value);
         return expression switch
         {
-            ArrayCreationExpressionSyntax
-                or ImplicitArrayCreationExpressionSyntax => true,
+            // A creation always has a type, an error type when it names nothing usable.
             ObjectCreationExpressionSyntax
-                or ImplicitObjectCreationExpressionSyntax => model.GetTypeInfo(expression, cancellationToken).Type is { TypeKind: not TypeKind.Delegate },
+                or ImplicitObjectCreationExpressionSyntax => model.GetTypeInfo(expression, cancellationToken).Type!.TypeKind != TypeKind.Delegate,
             InvocationExpressionSyntax invocation => enumerable is not null
                 && model.GetSymbolInfo(invocation, cancellationToken).Symbol is IMethodSymbol method
                 && SymbolEqualityComparer.Default.Equals(method.ContainingType, enumerable),
-            _ => false,
+
+            // IsAllocationSyntax only lets creations and materializing calls through, so this is an array creation.
+            _ => true,
         };
     }
 

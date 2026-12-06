@@ -36,4 +36,14 @@ public class Psh1224UseConvertToHexStringCodeFixProviderCoverageTests
         await Assert.That(results.Count).IsEqualTo(1);
         await Assert.That(results[0]).IsEqualTo("class Convert { } class C { string M(byte[] b) => global::System.Convert.ToHexString(b); }");
     }
+
+    /// <summary>Verifies no fix is offered when neither spelling of <c>Convert.ToHexString</c> binds because the project has no references.</summary>
+    /// <returns>A task that represents the asynchronous test operation.</returns>
+    [Test]
+    public async Task ProjectWithoutReferencesIsIgnoredAsync()
+    {
+        const string Call = "System.BitConverter.ToString(b).Replace(\"-\", \"\")";
+        const string Source = $"class C {{ string M(byte[] b) => {Call}; }}";
+        await StaleDiagnosticCodeFixRunner.AssertIgnoredAsync<Psh1224UseConvertToHexStringCodeFixProvider>(Source, Call, new() { References = [] });
+    }
 }

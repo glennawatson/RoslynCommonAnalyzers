@@ -2,6 +2,8 @@
 // Glenn Watson and Contributors licenses this file to you under the MIT license.
 // See the LICENSE file in the project root for full license information.
 
+using System.Runtime.CompilerServices;
+
 using Microsoft.CodeAnalysis.Text;
 
 namespace StyleSharp.Analyzers;
@@ -105,7 +107,7 @@ public sealed class Sst2274AsAssignmentToIsPatternAnalyzer : DiagnosticAnalyzer
     {
         var local = (LocalDeclarationStatementSyntax)context.Node;
         if (!TryGetSyntacticCandidate(local, out var candidate)
-            || !SupportsRequiredSyntax(context.Node.SyntaxTree, candidate.IsNegative))
+            || !SupportsRequiredSyntax(local, candidate.IsNegative))
         {
             return;
         }
@@ -135,8 +137,7 @@ public sealed class Sst2274AsAssignmentToIsPatternAnalyzer : DiagnosticAnalyzer
             return;
         }
 
-        if (!ReferencesAreCompatible(model, candidate, localSymbol, token)
-            || !RewrittenPatternBinds(model, candidate, operand))
+        if (!ReferencesAreCompatible(model, candidate, localSymbol, token))
         {
             return;
         }
@@ -192,15 +193,12 @@ public sealed class Sst2274AsAssignmentToIsPatternAnalyzer : DiagnosticAnalyzer
     }
 
     /// <summary>Returns whether the tree's language version supports the pattern the fix would emit.</summary>
-    /// <param name="tree">The syntax tree.</param>
+    /// <param name="node">A node in the tree.</param>
     /// <param name="isNegative">Whether the negated <c>is not</c> pattern (C# 9) is required.</param>
     /// <returns><see langword="true"/> when the required pattern syntax is available.</returns>
-    private static bool SupportsRequiredSyntax(SyntaxTree tree, bool isNegative)
-    {
-        // The declaration pattern needs C# 7; the negated 'is not' pattern needs C# 9.
-        var required = isNegative ? LanguageVersion.CSharp9 : LanguageVersion.CSharp7;
-        return tree.Options is CSharpParseOptions parseOptions && parseOptions.LanguageVersion >= required;
-    }
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    private static bool SupportsRequiredSyntax(SyntaxNode node, bool isNegative) =>
+        LanguageVersions.IsAtLeast(node, isNegative ? LanguageVersion.CSharp9 : LanguageVersion.CSharp7);
 
     /// <summary>Reads a null check on a named local, distinguishing the non-null and null polarities.</summary>
     /// <param name="condition">The <c>if</c> condition.</param>
@@ -338,18 +336,6 @@ public sealed class Sst2274AsAssignmentToIsPatternAnalyzer : DiagnosticAnalyzer
 
         var inBody = bodySpan.Contains(reference.Span);
         return isNegative ? !inBody : inBody || conditionSpan.Contains(reference.Span);
-    }
-
-    /// <summary>Speculatively binds the rewritten type test to confirm it still yields a boolean at the check site.</summary>
-    /// <param name="model">The semantic model.</param>
-    /// <param name="candidate">The matched candidate.</param>
-    /// <param name="operand">The <c>as</c> operand re-read by the pattern.</param>
-    /// <returns><see langword="true"/> when <c>operand is T</c> binds as a boolean expression.</returns>
-    private static bool RewrittenPatternBinds(SemanticModel model, in AsAssignmentPatternCandidate candidate, ExpressionSyntax operand)
-    {
-        var typeTest = PatternMatchingAnalyzer.BuildIsTypeTest(operand, candidate.Type);
-        var speculative = model.GetSpeculativeTypeInfo(candidate.IfStatement.Condition.SpanStart, typeTest, SpeculativeBindingOption.BindAsExpression);
-        return speculative.Type is { SpecialType: SpecialType.System_Boolean };
     }
 
     /// <summary>Matched parts for an <c>as</c> assignment followed by a null check on the assigned local.</summary>

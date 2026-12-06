@@ -27,9 +27,9 @@ public sealed class Sst1425PrimaryConstructorParameterMutationAnalyzer : Diagnos
         context.EnableConcurrentExecution();
         context.ConfigureGeneratedCodeAnalysis(GeneratedCodeAnalysisFlags.None);
 
-        context.RegisterSyntaxNodeAction(AnalyzeAssignment, SyntaxKind.SimpleAssignmentExpression);
         context.RegisterSyntaxNodeAction(
             AnalyzeAssignment,
+            SyntaxKind.SimpleAssignmentExpression,
             SyntaxKind.AddAssignmentExpression,
             SyntaxKind.SubtractAssignmentExpression,
             SyntaxKind.MultiplyAssignmentExpression,
@@ -131,17 +131,12 @@ public sealed class Sst1425PrimaryConstructorParameterMutationAnalyzer : Diagnos
     {
         for (var i = 0; i < parameter.DeclaringSyntaxReferences.Length; i++)
         {
-            if (parameter.DeclaringSyntaxReferences[i].GetSyntax() is not ParameterSyntax { Parent: ParameterListSyntax { Parent: TypeDeclarationSyntax type } })
+            if (parameter.DeclaringSyntaxReferences[i].GetSyntax() is ParameterSyntax
+                {
+                    Parent: ParameterListSyntax { Parent: ClassDeclarationSyntax or StructDeclarationSyntax },
+                })
             {
-                continue;
-            }
-
-            switch (type)
-            {
-                case RecordDeclarationSyntax:
-                    return false;
-                case ClassDeclarationSyntax or StructDeclarationSyntax:
-                    return true;
+                return true;
             }
         }
 

@@ -37,7 +37,7 @@ public sealed class Sst1712UnusableReceiverNameCodeFixProvider : CodeFixProvider
     /// <returns>Whether the reported shape can be rewritten.</returns>
     private static bool CanRewrite(SyntaxNode root, Diagnostic diagnostic) =>
         root.FindNode(diagnostic.Location.SourceSpan).FirstAncestorOrSelf<ParameterSyntax>()is { Type: { } } parameter
-            && parameter.Parent?.Parent is TypeDeclarationSyntax block
+            && parameter.Parent!.Parent is TypeDeclarationSyntax block
             && ExtensionBlockHelper.IsExtensionBlock(block)
             && Sst1712UnusableReceiverNameAnalyzer.DeclaresOnlyStaticMembers(block);
 
@@ -54,7 +54,7 @@ public sealed class Sst1712UnusableReceiverNameCodeFixProvider : CodeFixProvider
     private static NodeReplacement? TryRewrite(SyntaxNode root, Diagnostic diagnostic)
     {
         if (root.FindNode(diagnostic.Location.SourceSpan).FirstAncestorOrSelf<ParameterSyntax>() is not { Type: { } receiverType } parameter
-            || parameter.Parent?.Parent is not TypeDeclarationSyntax block
+            || parameter.Parent!.Parent is not TypeDeclarationSyntax block
             || !ExtensionBlockHelper.IsExtensionBlock(block)
             || !Sst1712UnusableReceiverNameAnalyzer.DeclaresOnlyStaticMembers(block))
         {

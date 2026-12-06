@@ -51,4 +51,19 @@ public class Psh1214SplitConcatenatedAppendCodeFixProviderCoverageTests
         await Assert.That(text).IsEqualTo(
             "class C { void M(System.Text.StringBuilder sb, string a, string b, string c) { sb.Append(a).Append(b).Append(c); } }");
     }
+
+    /// <summary>Verifies the fix-all rewrite leaves a node alone when a nested edit has already removed the single concatenated argument.</summary>
+    /// <param name="expression">The current node the fix-all pass hands back.</param>
+    /// <returns>A task that represents the asynchronous test operation.</returns>
+    [Test]
+    [Arguments("sb")]
+    [Arguments("Append(a + b)")]
+    [Arguments("sb.Append(a, b)")]
+    [Arguments("sb.Append(a)")]
+    [Arguments("sb.Append(a - b)")]
+    public async Task CurrentNodeWithoutConcatenatedArgumentIsUnchangedAsync(string expression)
+    {
+        var current = Microsoft.CodeAnalysis.CSharp.SyntaxFactory.ParseExpression(expression);
+        await Assert.That(Psh1214SplitConcatenatedAppendCodeFixProvider.RewriteCurrent(current, depth: 1)).IsSameReferenceAs(current);
+    }
 }

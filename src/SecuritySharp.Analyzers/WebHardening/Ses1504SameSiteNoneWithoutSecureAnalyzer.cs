@@ -2,6 +2,8 @@
 // Glenn Watson and Contributors licenses this file to you under the MIT license.
 // See the LICENSE file in the project root for full license information.
 
+using System.Runtime.CompilerServices;
+
 namespace SecuritySharp.Analyzers;
 
 /// <summary>
@@ -129,15 +131,11 @@ public sealed class Ses1504SameSiteNoneWithoutSecureAnalyzer : DiagnosticAnalyze
             && SymbolEqualityComparer.Default.Equals(assignedValue, sameSiteNone);
 
     /// <summary>Returns the object initializer of an explicit or implicit object-creation node, if any.</summary>
-    /// <param name="node">The object-creation node.</param>
+    /// <param name="node">The explicit or implicit object-creation node; the rule registers for no other kind.</param>
     /// <returns>The initializer, or <see langword="null"/> when the creation has none.</returns>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
     private static InitializerExpressionSyntax? GetInitializer(SyntaxNode node) =>
-        node switch
-        {
-            ObjectCreationExpressionSyntax objectCreation => objectCreation.Initializer,
-            ImplicitObjectCreationExpressionSyntax implicitCreation => implicitCreation.Initializer,
-            _ => null,
-        };
+        ((BaseObjectCreationExpressionSyntax)node).Initializer;
 
     /// <summary>Returns the initializer member that syntactically assigns <c>SameSite</c> a <c>None</c>-named value.</summary>
     /// <param name="initializer">The object initializer to scan.</param>

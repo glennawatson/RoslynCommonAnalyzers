@@ -61,4 +61,13 @@ public class Psh1305NoConcurrentSnapshotEnumerationCodeFixProviderCoverageTests
         await Assert.That(results.Count).IsEqualTo(1);
         await Assert.That(results[0]).Contains(expected);
     }
+
+    /// <summary>Verifies a compilation with no core library, and so no key/value pair type, cannot use the deconstruction rewrite.</summary>
+    /// <returns>A task that represents the asynchronous test operation.</returns>
+    [Test]
+    public async Task CompilationWithoutPairTypeCannotDeconstructAsync()
+    {
+        var compilation = Microsoft.CodeAnalysis.CSharp.CSharpCompilation.Create("NoCoreLibrary");
+        await Assert.That(Psh1305NoConcurrentSnapshotEnumerationCodeFixProvider.PairSupportsDeconstruct(compilation)).IsFalse();
+    }
 }

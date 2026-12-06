@@ -3,6 +3,9 @@
 // See the LICENSE file in the project root for full license information.
 
 using System.Runtime.CompilerServices;
+using VerifyReturnedFromUsing = StyleSharp.Analyzers.Tests.CSharpCodeFixVerifier<
+    StyleSharp.Analyzers.Sst2423DisposableReturnedFromUsingAnalyzer,
+    StyleSharp.Analyzers.Sst2423DisposableReturnedFromUsingCodeFixProvider>;
 
 namespace StyleSharp.Analyzers.Tests;
 
@@ -25,4 +28,39 @@ public class Sst2423DisposableReturnedFromUsingCodeFixProviderCoverageTests
     [Arguments("class C { object M(object[] items) { foreach (var x in items) return [|x|]; return null; } }")]
     public Task NonUsingLocalIsIgnoredAsync(string markedSource) =>
         StaleDiagnosticCodeFixProbe.AssertIgnoredAsync<Sst2423DisposableReturnedFromUsingCodeFixProvider>(markedSource, DiagnosticId);
+
+    /// <summary>Checks an <c>await using</c> declaration loses both keywords and keeps its indentation.</summary>
+    /// <returns>A task representing the asynchronous test.</returns>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    [Test]
+    public Task AwaitUsingDeclarationIsFixedAsync() =>
+        VerifyReturnedFromUsing.VerifyCodeFixAsync(
+            """
+            using System.IO;
+            using System.Threading.Tasks;
+
+            public sealed class C
+            {
+                public async Task<Stream> OpenAsync()
+                {
+                    await Task.Yield();
+                    await using var stream = new MemoryStream();
+                    return {|SST2423:stream|};
+                }
+            }
+            """,
+            """
+            using System.IO;
+            using System.Threading.Tasks;
+
+            public sealed class C
+            {
+                public async Task<Stream> OpenAsync()
+                {
+                    await Task.Yield();
+                    var stream = new MemoryStream();
+                    return stream;
+                }
+            }
+            """);
 }

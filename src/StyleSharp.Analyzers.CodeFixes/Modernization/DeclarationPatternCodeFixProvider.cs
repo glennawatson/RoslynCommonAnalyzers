@@ -54,18 +54,18 @@ public sealed class DeclarationPatternCodeFixProvider : CodeFixProvider
             isExpression.Left.WithoutTrailingTrivia().WithLeadingTrivia(ifStatement.Condition.GetLeadingTrivia()),
             SyntaxFactory.Token(SyntaxFactory.TriviaList(SyntaxFactory.ElasticMarker), SyntaxKind.IsKeyword, SyntaxFactory.TriviaList(SyntaxFactory.ElasticMarker)),
             pattern);
-        return block.RemoveNode(local, SyntaxRemoveOptions.KeepNoTrivia) is { } replacementBlock
-            ? new NodeReplacement(
-                ifStatement,
-                ifStatement.Update(
-                    ifStatement.AttributeLists,
-                    ifStatement.IfKeyword,
-                    ifStatement.OpenParenToken,
-                    condition,
-                    ifStatement.CloseParenToken,
-                    replacementBlock,
-                    ifStatement.Else))
-            : null;
+
+        // Removing a statement from the block, never the block itself, always leaves a block behind.
+        return new NodeReplacement(
+            ifStatement,
+            ifStatement.Update(
+                ifStatement.AttributeLists,
+                ifStatement.IfKeyword,
+                ifStatement.OpenParenToken,
+                condition,
+                ifStatement.CloseParenToken,
+                block.RemoveNode(local, SyntaxRemoveOptions.KeepNoTrivia)!,
+                ifStatement.Else));
     }
 
     /// <summary>Resolves the reported <c>if</c> when it tests a type and its block opens with the single local cast from it.</summary>

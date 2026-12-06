@@ -78,13 +78,10 @@ public sealed class Sst2437RecursiveGenericInheritanceAnalyzer : DiagnosticAnaly
     /// <param name="name">The declaring type's simple name.</param>
     /// <param name="arity">The declaring type's generic arity.</param>
     /// <returns><see langword="true"/> when the type nests inside its own arguments.</returns>
-    private static bool NestsSelfInsideOwnArguments(SyntaxNode? node, string name, int arity)
+    private static bool NestsSelfInsideOwnArguments(SyntaxNode node, string name, int arity)
     {
         switch (node)
         {
-            case null:
-                return false;
-
             case GenericNameSyntax generic:
             {
                 // A reference to the declaring type whose arguments contain it again is the defect.
@@ -124,7 +121,7 @@ public sealed class Sst2437RecursiveGenericInheritanceAnalyzer : DiagnosticAnaly
     /// <param name="arity">The declaring type's generic arity.</param>
     /// <param name="matches">The test applied to each argument with the declaring type's name and arity.</param>
     /// <returns><see langword="true"/> when an argument matches.</returns>
-    private static bool AnyTypeArgument(TypeArgumentListSyntax arguments, string name, int arity, Func<SyntaxNode?, string, int, bool> matches)
+    private static bool AnyTypeArgument(TypeArgumentListSyntax arguments, string name, int arity, Func<SyntaxNode, string, int, bool> matches)
     {
         var list = arguments.Arguments;
         for (var i = 0; i < list.Count; i++)
@@ -152,13 +149,10 @@ public sealed class Sst2437RecursiveGenericInheritanceAnalyzer : DiagnosticAnaly
     /// <param name="name">The declaring type's simple name.</param>
     /// <param name="arity">The declaring type's generic arity.</param>
     /// <returns><see langword="true"/> when the declaring type appears anywhere inside.</returns>
-    private static bool ContainsDeclaringReference(SyntaxNode? node, string name, int arity)
+    private static bool ContainsDeclaringReference(SyntaxNode node, string name, int arity)
     {
         switch (node)
         {
-            case null:
-                return false;
-
             case GenericNameSyntax generic:
             {
                 if (generic.Identifier.ValueText == name && generic.Arity == arity)

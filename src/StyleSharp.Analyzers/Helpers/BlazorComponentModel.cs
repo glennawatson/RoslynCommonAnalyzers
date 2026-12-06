@@ -60,6 +60,6 @@ internal readonly record struct BlazorComponentModel(INamedTypeSymbol ComponentB
     /// <param name="method">The method symbol to test.</param>
     /// <returns><see langword="true"/> when the method is the framework's request-a-rerender call.</returns>
     internal bool IsStateHasChanged(IMethodSymbol? method) =>
-        method is { Name: StateHasChangedName }
+        method is not null
             && SymbolEqualityComparer.Default.Equals(method.ContainingType, ComponentBase);
 }

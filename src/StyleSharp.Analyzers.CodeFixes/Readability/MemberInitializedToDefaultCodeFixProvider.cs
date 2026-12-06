@@ -68,12 +68,11 @@ public sealed class MemberInitializedToDefaultCodeFixProvider : CodeFixProvider
 
         if (initializer.Parent is VariableDeclaratorSyntax declarator)
         {
+            // An initialized variable declarator never carries a fixed-buffer bracketed argument list.
             declaration = declarator;
             trimmed = declarator.Update(
-                declarator.ArgumentList is null
-                    ? declarator.Identifier.WithTrailingTrivia(declarator.GetTrailingTrivia())
-                    : declarator.Identifier,
-                declarator.ArgumentList?.WithTrailingTrivia(declarator.GetTrailingTrivia()),
+                declarator.Identifier.WithTrailingTrivia(declarator.GetTrailingTrivia()),
+                argumentList: null,
                 initializer: null);
             return true;
         }

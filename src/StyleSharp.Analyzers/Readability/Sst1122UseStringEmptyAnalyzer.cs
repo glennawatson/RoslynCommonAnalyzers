@@ -68,5 +68,5 @@ public sealed class Sst1122UseStringEmptyAnalyzer : DiagnosticAnalyzer
     /// <param name="token">The literal token.</param>
     /// <returns><see langword="true"/> for <c>""</c> and <c>@""</c>.</returns>
     private static bool IsEmptyStringLiteral(SyntaxToken token) =>
-        token.Text is ['"', '"'] or ['@', '"', '"'];
+        token.Text is "\"\"" or "@\"\"";
 }

@@ -67,7 +67,7 @@ public sealed class Psh1319PassMemberCancellationTokenAnalyzer : DiagnosticAnaly
     {
         var invocation = (InvocationExpressionSyntax)context.Node;
         var model = context.SemanticModel;
-        if (!SymbolEqualityComparer.Default.Equals(context.ContainingSymbol?.ContainingType, owner)
+        if (!SymbolEqualityComparer.Default.Equals(context.ContainingSymbol!.ContainingType, owner)
             || !CancellationTokenScope.CanUseInstance(invocation, owner.IsReferenceType)
             || ConditionalAccessSpeculation.ReachedThroughConditionalAccess(invocation.Expression)
             || HasTokenParameter(model, invocation, tokenType, context.CancellationToken)

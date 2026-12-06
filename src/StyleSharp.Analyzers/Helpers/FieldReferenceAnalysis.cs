@@ -254,7 +254,7 @@ internal static class FieldReferenceAnalysis
         declarator = null;
         if (candidate.DeclaringSyntaxReferences is not [var syntaxReference]
             || syntaxReference.GetSyntax(cancellationToken) is not VariableDeclaratorSyntax variable
-            || variable.Parent?.Parent is not FieldDeclarationSyntax field)
+            || variable.Parent!.Parent is not FieldDeclarationSyntax field)
         {
             return false;
         }

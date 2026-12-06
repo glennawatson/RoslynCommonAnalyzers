@@ -22,8 +22,7 @@ public sealed class Sst2257SimplifyLambdaBodyAnalyzer : DiagnosticAnalyzer
     {
         context.EnableConcurrentExecution();
         context.ConfigureGeneratedCodeAnalysis(GeneratedCodeAnalysisFlags.None);
-        context.RegisterSyntaxNodeAction(Analyze, SyntaxKind.SimpleLambdaExpression);
-        context.RegisterSyntaxNodeAction(Analyze, SyntaxKind.ParenthesizedLambdaExpression);
+        context.RegisterSyntaxNodeAction(Analyze, SyntaxKind.SimpleLambdaExpression, SyntaxKind.ParenthesizedLambdaExpression);
     }
 
     /// <summary>Returns the single returned expression when a lambda's block body is one <c>return expr;</c>.</summary>

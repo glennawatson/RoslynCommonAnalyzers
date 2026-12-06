@@ -3,6 +3,7 @@
 // See the LICENSE file in the project root for full license information.
 
 using System.Collections.Concurrent;
+using System.Runtime.CompilerServices;
 
 namespace StyleSharp.Analyzers;
 
@@ -122,6 +123,7 @@ internal sealed class ClosedHierarchyTally
     /// <summary>Gets whether a modifier token is the C# 15 <c>closed</c> keyword.</summary>
     /// <param name="modifier">The modifier token.</param>
     /// <returns><see langword="true"/> for the <c>closed</c> keyword.</returns>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
     private static bool IsClosedKeyword(SyntaxToken modifier) =>
-        ClosedKeywordKind != SyntaxKind.None && modifier.IsKind(ClosedKeywordKind);
+        modifier.IsKind(ClosedKeywordKind);
 }

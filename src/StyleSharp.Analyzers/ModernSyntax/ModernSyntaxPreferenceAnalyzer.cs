@@ -268,11 +268,6 @@ public sealed class ModernSyntaxPreferenceAnalyzer : DiagnosticAnalyzer
         }
 
         var containingType = originalMethod.ContainingType;
-        if (containingType is null)
-        {
-            return false;
-        }
-
         var methodCount = 0;
         for (var current = containingType; current is not null; current = current.BaseType)
         {

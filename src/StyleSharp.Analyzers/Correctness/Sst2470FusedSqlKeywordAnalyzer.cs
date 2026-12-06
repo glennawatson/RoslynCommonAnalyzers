@@ -224,5 +224,7 @@ public sealed class Sst2470FusedSqlKeywordAnalyzer : DiagnosticAnalyzer
     /// <param name="value">The character to classify.</param>
     /// <returns><see langword="true"/> when the character can run into an adjacent token.</returns>
     private static bool IsWordChar(char value) =>
-        value is (>= 'a' and <= 'z') or (>= 'A' and <= 'Z') or (>= '0' and <= '9') or '_';
+        ((uint)((value | 0x20) - 'a') <= ('z' - 'a'))
+            || ((uint)(value - '0') <= ('9' - '0'))
+            || value == '_';
 }

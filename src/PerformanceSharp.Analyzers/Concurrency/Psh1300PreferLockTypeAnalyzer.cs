@@ -109,21 +109,13 @@ public sealed class Psh1300PreferLockTypeAnalyzer : DiagnosticAnalyzer
                     return true;
                 }
 
-                switch (ClassifyFieldNameToken(current.Type, token, current.FieldName))
+                var kind = ClassifyFieldNameToken(current.Type, token, current.FieldName);
+                if (kind == FieldNameTokenKind.Conflict)
                 {
-                    case FieldNameTokenKind.Ignore:
-                        break;
-
-                    case FieldNameTokenKind.LockUse:
-                    {
-                        current.HasLockUse = true;
-                        break;
-                    }
-
-                    case FieldNameTokenKind.Conflict:
-                        return false;
+                    return false;
                 }
 
+                current.HasLockUse |= kind == FieldNameTokenKind.LockUse;
                 return true;
             }) && state.HasLockUse;
     }
@@ -223,12 +215,9 @@ public sealed class Psh1300PreferLockTypeAnalyzer : DiagnosticAnalyzer
             return false;
         }
 
+        // The dictionary holds exactly one candidate, so the first move always lands on it.
         using var enumerator = candidates.Values.GetEnumerator();
-        if (!enumerator.MoveNext())
-        {
-            return false;
-        }
-
+        _ = enumerator.MoveNext();
         var candidate = enumerator.Current;
         if (!HasOnlyUnshadowedLockUses(type, candidate.Variable.Identifier.ValueText))
         {
@@ -268,7 +257,7 @@ public sealed class Psh1300PreferLockTypeAnalyzer : DiagnosticAnalyzer
     /// <returns><see langword="true"/> for a parameterless object creation.</returns>
     private static bool IsParameterlessNew(ExpressionSyntax expression) => expression switch
     {
-        ImplicitObjectCreationExpressionSyntax { ArgumentList.Arguments.Count: 0, Initializer: null } => true,
+        ImplicitObjectCreationExpressionSyntax implicitCreation => implicitCreation.ArgumentList.Arguments.Count == 0 && implicitCreation.Initializer is null,
         ObjectCreationExpressionSyntax { ArgumentList.Arguments.Count: 0, Initializer: null } creation => IsObjectType(creation.Type),
         _ => false
     };
@@ -314,7 +303,7 @@ public sealed class Psh1300PreferLockTypeAnalyzer : DiagnosticAnalyzer
             IdentifierNameSyntax identifier => IsLockTarget(identifier)
                 ? FieldNameTokenKind.LockUse
                 : FieldNameTokenKind.Conflict,
-            VariableDeclaratorSyntax variable => variable.Parent?.Parent is BaseFieldDeclarationSyntax
+            VariableDeclaratorSyntax variable => variable.Parent!.Parent is BaseFieldDeclarationSyntax
                 ? FieldNameTokenKind.Ignore
                 : FieldNameTokenKind.Conflict,
             ParameterSyntax or SingleVariableDesignationSyntax or CatchDeclarationSyntax or ForEachStatementSyntax =>

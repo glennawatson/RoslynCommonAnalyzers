@@ -118,6 +118,17 @@ public sealed class Psh1204EmptyStringComparisonAnalyzer : DiagnosticAnalyzer
         style != EmptyStringStyle.Pattern
             || LanguageVersions.IsAtLeast(comparison, comparison.IsKind(SyntaxKind.NotEqualsExpression) ? LanguageVersion.CSharp9 : LanguageVersion.CSharp8);
 
+    /// <summary>Returns whether the comparison binds to string's built-in equality operator.</summary>
+    /// <param name="model">The semantic model.</param>
+    /// <param name="binary">The comparison expression to bind.</param>
+    /// <param name="cancellationToken">A token that cancels the operation.</param>
+    /// <returns><see langword="true"/> for string equality; a user-defined operator on another type is excluded.</returns>
+    internal static bool IsStringEqualityOperator(SemanticModel model, BinaryExpressionSyntax binary, CancellationToken cancellationToken) =>
+        model.GetSymbolInfo(binary, cancellationToken).Symbol is IMethodSymbol
+        {
+            ContainingType.SpecialType: SpecialType.System_String
+        };
+
     /// <summary>Reports PSH1204 for a comparison of a string against the empty string.</summary>
     /// <param name="context">The syntax node analysis context.</param>
     /// <param name="expressionOfTType">The deferred expression-tree type lookup.</param>
@@ -177,17 +188,6 @@ public sealed class Psh1204EmptyStringComparisonAnalyzer : DiagnosticAnalyzer
             ? configured
             : EmptyStringStyle.Pattern;
     }
-
-    /// <summary>Returns whether the comparison binds to string's built-in equality operator.</summary>
-    /// <param name="model">The semantic model.</param>
-    /// <param name="binary">The comparison expression to bind.</param>
-    /// <param name="cancellationToken">A token that cancels the operation.</param>
-    /// <returns><see langword="true"/> for string equality; a user-defined operator on another type is excluded.</returns>
-    private static bool IsStringEqualityOperator(SemanticModel model, BinaryExpressionSyntax binary, CancellationToken cancellationToken) =>
-        model.GetSymbolInfo(binary, cancellationToken).Symbol is IMethodSymbol
-        {
-            ContainingType.SpecialType: SpecialType.System_String
-        };
 
     /// <summary>Returns whether the comparison sits inside a lambda converted to an expression tree.</summary>
     /// <param name="model">The semantic model.</param>

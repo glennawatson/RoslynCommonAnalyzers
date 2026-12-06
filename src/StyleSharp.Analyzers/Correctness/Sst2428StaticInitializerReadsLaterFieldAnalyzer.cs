@@ -57,7 +57,6 @@ public sealed class Sst2428StaticInitializerReadsLaterFieldAnalyzer : Diagnostic
 
         var variables = field.Declaration.Variables;
         INamedTypeSymbol? containingType = null;
-        var resolvedType = false;
         for (var i = 0; i < variables.Count; i++)
         {
             var variable = variables[i];
@@ -66,16 +65,8 @@ public sealed class Sst2428StaticInitializerReadsLaterFieldAnalyzer : Diagnostic
                 continue;
             }
 
-            if (!resolvedType)
-            {
-                resolvedType = true;
-                containingType = context.SemanticModel.GetDeclaredSymbol(variable, context.CancellationToken)?.ContainingType;
-            }
-
-            if (containingType is null)
-            {
-                return;
-            }
+            // A field declarator in source always binds to a field symbol on an enclosing named type.
+            containingType ??= ((IFieldSymbol)context.SemanticModel.GetDeclaredSymbol(variable, context.CancellationToken)!).ContainingType;
 
             var scan = new InitializerScan(context, containingType, variable.Identifier.ValueText, variable.SpanStart, field.SyntaxTree);
             _ = DescendantTraversalHelper.VisitDescendants<IdentifierNameSyntax, InitializerScan>(initializer.Value, ref scan, VisitIdentifier);

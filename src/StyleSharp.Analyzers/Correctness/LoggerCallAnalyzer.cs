@@ -476,6 +476,17 @@ public sealed class LoggerCallAnalyzer : DiagnosticAnalyzer
             "LogDebug" => LogLevelFloorOptions.Debug,
             "LogInformation" => LogLevelFloorOptions.Information,
             "LogWarning" => LogLevelFloorOptions.Warning,
+            _ => SevereOrDynamicLevelOf(context, methodName, arguments),
+        };
+
+    /// <summary>Returns the level ordinal for an error, critical, or general <c>Log</c> call.</summary>
+    /// <param name="context">The syntax node context.</param>
+    /// <param name="methodName">The logging method's name.</param>
+    /// <param name="arguments">The call's arguments.</param>
+    /// <returns>The level ordinal, or -1.</returns>
+    private static int SevereOrDynamicLevelOf(in SyntaxNodeAnalysisContext context, string methodName, SeparatedSyntaxList<ArgumentSyntax> arguments) =>
+        methodName switch
+        {
             "LogError" => LogLevelFloorOptions.Error,
             "LogCritical" => LogLevelFloorOptions.Critical,
             "Log" => ConstantLevel(context, arguments),
@@ -504,7 +515,8 @@ public sealed class LoggerCallAnalyzer : DiagnosticAnalyzer
     /// <returns>The enclosing catch clause, or <see langword="null"/>.</returns>
     private static CatchClauseSyntax? FindEnclosingCatch(InvocationExpressionSyntax invocation)
     {
-        for (var node = invocation.Parent; node is not null; node = node.Parent)
+        // Every bound logger call sits inside a member or global statement declaration.
+        for (SyntaxNode node = invocation.Parent!;; node = node.Parent!)
         {
             switch (node)
             {
@@ -516,20 +528,13 @@ public sealed class LoggerCallAnalyzer : DiagnosticAnalyzer
                     continue;
             }
         }
-
-        return null;
     }
 
     /// <summary>Returns whether a block throws anywhere within it.</summary>
     /// <param name="block">The catch block.</param>
     /// <returns><see langword="true"/> when a throw is present.</returns>
-    private static bool ContainsThrow(BlockSyntax? block)
+    private static bool ContainsThrow(BlockSyntax block)
     {
-        if (block is null)
-        {
-            return false;
-        }
-
         var found = false;
         _ = DescendantTraversalHelper.VisitDescendantTokens(block, ref found, VisitThrow);
         return found;
@@ -555,8 +560,9 @@ public sealed class LoggerCallAnalyzer : DiagnosticAnalyzer
     /// <param name="catchClause">The enclosing catch.</param>
     /// <param name="local">The caught exception local.</param>
     /// <returns><see langword="true"/> when the local is referenced.</returns>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
     private static bool ReferencedInBlock(in SyntaxNodeAnalysisContext context, CatchClauseSyntax catchClause, ISymbol local) =>
-        catchClause.Block is { } block && IdentifierReferences.References(block, local, context.SemanticModel, context.CancellationToken);
+        IdentifierReferences.References(catchClause.Block, local, context.SemanticModel, context.CancellationToken);
 
     /// <summary>Returns whether every placeholder is named and no name repeats.</summary>
     /// <param name="text">The template's value text.</param>

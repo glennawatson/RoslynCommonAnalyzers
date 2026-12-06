@@ -246,6 +246,18 @@ public class ModernSyntaxReadabilityAnalysisTests
         await Assert.That(ModernSyntaxReadabilityAnalysis.IsGetHashCodeBody(expression, CreateModel(tree), CancellationToken.None)).IsEqualTo(expected);
     }
 
+    /// <summary>Checks TryGetStatementIndex returns false when a statement does not belong to the block.</summary>
+    /// <returns>The assertion task.</returns>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    [Test]
+    public async Task StatementIndexReturnsFalseWhenAbsentAsync()
+    {
+        var block = SyntaxFactory.Block();
+        var statement = SyntaxFactory.ParseStatement("return;");
+        await Assert.That(ModernSyntaxReadabilityAnalysis.TryGetStatementIndex(block, statement, out var index)).IsFalse();
+        await Assert.That(index).IsEqualTo(-1);
+    }
+
     /// <summary>Creates a semantic model using the shared cached runtime references.</summary>
     /// <param name="tree">The source syntax tree.</param>
     /// <returns>The semantic model.</returns>

@@ -46,6 +46,7 @@ public class ConstLocalUsageSafetyCoverageTests
     [Arguments("var r = x + int.MaxValue; _ = r;", false)]
     [Arguments("var r = x + 1; _ = r;", true)]
     [Arguments("_ = this.x;", true)]
+    [Arguments("var t = (x, 1); _ = t;", true)]
     public async Task ReadsAreSafeOnlyWhenConstantFoldingCannotChangeThemAsync(string body, bool expected) => await Assert.That(IsSafe(body)).IsEqualTo(expected);
 
     /// <summary>Verifies a condition nested deeper than the check follows is treated as foldable.</summary>

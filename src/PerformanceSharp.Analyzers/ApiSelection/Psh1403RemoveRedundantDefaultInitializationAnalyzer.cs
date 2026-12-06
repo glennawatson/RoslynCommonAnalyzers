@@ -81,12 +81,8 @@ public sealed class Psh1403RemoveRedundantDefaultInitializationAnalyzer : Diagno
             return true;
         }
 
-        fieldType ??= context.SemanticModel.GetTypeInfo(field.Declaration.Type, context.CancellationToken).Type;
-        if (fieldType is null)
-        {
-            return false;
-        }
-
+        // A declared type always binds to a type, an error type when it names nothing usable.
+        fieldType ??= context.SemanticModel.GetTypeInfo(field.Declaration.Type, context.CancellationToken).Type!;
         if (value is DefaultExpressionSyntax
             && SymbolEqualityComparer.Default.Equals(context.SemanticModel.GetTypeInfo(value, context.CancellationToken).Type, fieldType))
         {
@@ -101,8 +97,7 @@ public sealed class Psh1403RemoveRedundantDefaultInitializationAnalyzer : Diagno
     /// <param name="field">The field declaration.</param>
     /// <returns><see langword="true"/> when the containing type is a struct.</returns>
     private static bool IsDeclaredInStruct(FieldDeclarationSyntax field) =>
-        field.Parent is { } parent
-            && (parent.IsKind(SyntaxKind.StructDeclaration) || parent.IsKind(SyntaxKind.RecordStructDeclaration));
+        field.Parent!.Kind() is SyntaxKind.StructDeclaration or SyntaxKind.RecordStructDeclaration;
 
     /// <summary>Returns whether an initializer shape can never produce a constant default value.</summary>
     /// <param name="kind">The initializer expression kind.</param>
@@ -149,8 +144,9 @@ public sealed class Psh1403RemoveRedundantDefaultInitializationAnalyzer : Diagno
     private static bool IsDefaultForSpecialType(SpecialType specialType, object value) =>
         specialType switch
         {
-            SpecialType.System_Boolean => value is false,
-            SpecialType.System_Char => value is '\0',
+            // A constant of a special type is boxed as exactly that type.
+            SpecialType.System_Boolean => !(bool)value,
+            SpecialType.System_Char => (char)value == '\0',
             SpecialType.System_Single or SpecialType.System_Double => IsPositiveZeroFloating(value),
             SpecialType.System_Decimal => IsDecimalZero(value),
             >= SpecialType.System_SByte and <= SpecialType.System_UInt64 => IsIntegralZero(value),

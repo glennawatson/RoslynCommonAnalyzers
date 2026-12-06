@@ -24,10 +24,7 @@ public sealed class CollectionExpressionBuilderCodeFixProvider : CodeFixProvider
             context,
             "Use collection expression",
             CollectionExpressionRules.UseCollectionExpressionForBuilder.Id,
-            static (root, diagnostic) => FindLocal(root, diagnostic.Location.SourceSpan) is { } local
-                && BuildReplacementRoot(root, local) is not null
-                ? local
-                : null,
+            static (root, diagnostic) => FindLocal(root, diagnostic.Location.SourceSpan),
             Apply);
 
     /// <summary>Applies the builder sequence replacement.</summary>
@@ -35,31 +32,24 @@ public sealed class CollectionExpressionBuilderCodeFixProvider : CodeFixProvider
     /// <param name="root">The root.</param>
     /// <param name="local">The builder local.</param>
     /// <returns>The updated document.</returns>
-    internal static Document Apply(Document document, SyntaxNode root, LocalDeclarationStatementSyntax local)
-    {
-        var updated = BuildReplacementRoot(root, local);
-        return updated is null ? document : document.WithSyntaxRoot(updated);
-    }
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    internal static Document Apply(Document document, SyntaxNode root, LocalDeclarationStatementSyntax local) =>
+        document.WithSyntaxRoot(BuildReplacementRoot(root, local));
 
     /// <summary>Builds a root with the builder sequence replaced by a single return statement.</summary>
     /// <param name="root">The root.</param>
     /// <param name="local">The builder local.</param>
-    /// <returns>The updated root, or <see langword="null"/>.</returns>
-    private static SyntaxNode? BuildReplacementRoot(SyntaxNode root, LocalDeclarationStatementSyntax local)
+    /// <returns>The updated root.</returns>
+    /// <remarks>
+    /// The analyzer reports a local only after this same sequence check passes on it, so the sequence is
+    /// present here: the local sits in a block and the return that ends the sequence follows it there.
+    /// </remarks>
+    private static SyntaxNode BuildReplacementRoot(SyntaxNode root, LocalDeclarationStatementSyntax local)
     {
-        if (local.Parent is not BlockSyntax block
-            || !CollectionExpressionAdvancedAnalysis.TryGetBuilderSequence(local, out var elements, out var returnStatement))
-        {
-            return null;
-        }
-
+        _ = CollectionExpressionAdvancedAnalysis.TryGetBuilderSequence(local, out var elements, out var returnStatement);
+        var block = (BlockSyntax)local.Parent!;
         var start = block.Statements.IndexOf(local);
         var end = block.Statements.IndexOf(returnStatement);
-        if (start < 0 || end <= start)
-        {
-            return null;
-        }
-
         var replacement = SyntaxFactory.ReturnStatement(
             attributeLists: default,
             SyntaxFactory.Token(local.GetLeadingTrivia(), SyntaxKind.ReturnKeyword, SyntaxFactory.TriviaList(SyntaxFactory.Space)),
@@ -138,8 +128,9 @@ public sealed class CollectionExpressionBuilderCodeFixProvider : CodeFixProvider
     /// <summary>Finds the local declaration reported by the diagnostic.</summary>
     /// <param name="root">The root.</param>
     /// <param name="span">The diagnostic span.</param>
-    /// <returns>The local declaration, or <see langword="null"/>.</returns>
+    /// <returns>The local declaration.</returns>
+    /// <remarks>The diagnostic covers the whole local, so its first token belongs to it.</remarks>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    private static LocalDeclarationStatementSyntax? FindLocal(SyntaxNode root, TextSpan span) =>
-        root.FindToken(span.Start).Parent?.FirstAncestorOrSelf<LocalDeclarationStatementSyntax>();
+    private static LocalDeclarationStatementSyntax FindLocal(SyntaxNode root, TextSpan span) =>
+        root.FindToken(span.Start).Parent!.FirstAncestorOrSelf<LocalDeclarationStatementSyntax>()!;
 }

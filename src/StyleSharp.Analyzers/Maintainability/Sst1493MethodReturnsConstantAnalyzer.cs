@@ -153,7 +153,9 @@ public sealed class Sst1493MethodReturnsConstantAnalyzer : DiagnosticAnalyzer
     /// <param name="context">The syntax node context.</param>
     /// <returns><see langword="true"/> when an interface dictates that the member is a method.</returns>
     /// <remarks>Runs last: only a method that already looks like a constant pays for the bind and the walk.</remarks>
-    private static bool ImplementsInterfaceMember(MethodDeclarationSyntax method, in SyntaxNodeAnalysisContext context) =>
-        context.SemanticModel.GetDeclaredSymbol(method, context.CancellationToken) is { ContainingType: { } containingType } symbol
-            && InterfaceImplementationLookup.FindImplementedInterfaceMember(containingType, symbol) is not null;
+    private static bool ImplementsInterfaceMember(MethodDeclarationSyntax method, in SyntaxNodeAnalysisContext context)
+    {
+        var symbol = context.SemanticModel.GetDeclaredSymbol(method, context.CancellationToken)!;
+        return InterfaceImplementationLookup.FindImplementedInterfaceMember(symbol.ContainingType, symbol) is not null;
+    }
 }

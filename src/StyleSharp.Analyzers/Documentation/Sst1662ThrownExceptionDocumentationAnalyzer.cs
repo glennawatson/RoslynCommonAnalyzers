@@ -73,13 +73,12 @@ public sealed class Sst1662ThrownExceptionDocumentationAnalyzer : DiagnosticAnal
         }
 
         var documented = CollectDocumentedExceptionNames(documentation);
-        if (!TrySelectMissing(thrown, documented, out var missing, out var descriptions)
-            || MemberName(member) is not { } named)
+        if (!TrySelectMissing(thrown, documented, out var missing, out var descriptions))
         {
             return;
         }
 
-        var (nameToken, name) = named;
+        var (nameToken, name) = MemberName(member);
         var properties = ImmutableDictionary<string, string?>.Empty
             .Add(ThrownTypesKey, missing)
             .Add(ThrownDescriptionsKey, descriptions);
@@ -335,8 +334,7 @@ public sealed class Sst1662ThrownExceptionDocumentationAnalyzer : DiagnosticAnal
         var attributes = node switch
         {
             XmlElementSyntax element => element.StartTag.Attributes,
-            XmlEmptyElementSyntax element => element.Attributes,
-            _ => default,
+            _ => ((XmlEmptyElementSyntax)node).Attributes,
         };
 
         foreach (var attribute in attributes)
@@ -394,16 +392,15 @@ public sealed class Sst1662ThrownExceptionDocumentationAnalyzer : DiagnosticAnal
             : ReadOnlyMemory<char>.Empty;
     }
 
-    /// <summary>Returns the reported name token and text for a member.</summary>
+    /// <summary>Returns the reported name token and text for a registered method-like member.</summary>
     /// <param name="member">The member declaration.</param>
-    /// <returns>The token to report at and the member name, or <see langword="null"/>.</returns>
-    private static MemberNameToken? MemberName(BaseMethodDeclarationSyntax member) => member switch
+    /// <returns>The token to report at and the member name.</returns>
+    private static MemberNameToken MemberName(BaseMethodDeclarationSyntax member) => member switch
     {
         MethodDeclarationSyntax method => new MemberNameToken(method.Identifier, method.Identifier.ValueText),
         ConstructorDeclarationSyntax constructor => new MemberNameToken(constructor.Identifier, constructor.Identifier.ValueText),
         OperatorDeclarationSyntax @operator => new MemberNameToken(@operator.OperatorToken, $"operator {@operator.OperatorToken.ValueText}"),
-        ConversionOperatorDeclarationSyntax conversion => new MemberNameToken(conversion.OperatorKeyword, $"operator {conversion.Type}"),
-        _ => null,
+        _ => new MemberNameToken(((ConversionOperatorDeclarationSyntax)member).OperatorKeyword, $"operator {((ConversionOperatorDeclarationSyntax)member).Type}"),
     };
 
     /// <summary>An exception a member throws directly, retaining its syntax until a description is needed.</summary>

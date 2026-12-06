@@ -28,8 +28,10 @@ public class ExtensionBlockAnalyzerUnitTest
     [Arguments("int first, int second")]
     public async Task IncompleteReceiverListIsIgnoredAsync(string parameters)
     {
-        var source = $"static class CExtensions {{ extension({parameters}) {{ public static int Value => 1; }} }}";
+        var source = $"static class CExtensions {{ {{|SST1700:extension|}}({parameters}) {{ }} }}";
         var test = new VerifyExtensionBlock.Test { TestCode = source, CompilerDiagnostics = CompilerDiagnostics.None };
+        test.SolutionTransforms.Add(static (solution, projectId) =>
+            solution.WithProjectParseOptions(projectId, ((CSharpParseOptions)solution.GetProject(projectId)!.ParseOptions!).WithLanguageVersion(LanguageVersion.Preview)));
         await test.RunAsync(CancellationToken.None);
     }
 
@@ -505,6 +507,20 @@ public class ExtensionBlockAnalyzerUnitTest
     {
         await Assert.That(ExtensionBlockAnalyzer.IsDuplicateImmediateReceiver(StringReceiverShape, StringReceiverShape)).IsTrue();
         await Assert.That(ExtensionBlockAnalyzer.IsDuplicateImmediateReceiver(StringReceiverShape, "int")).IsFalse();
+    }
+
+    /// <summary>Verifies an incomplete parameterless extension block under error recovery is skipped cleanly.</summary>
+    /// <returns>A task that represents the asynchronous test operation.</returns>
+    [Test]
+    public async Task IncompleteExtensionBlockWithoutReceiverIsSkippedAsync()
+    {
+        var test = new VerifyExtensionBlock.Test
+        {
+            CompilerDiagnostics = Microsoft.CodeAnalysis.Testing.CompilerDiagnostics.None,
+            TestCode = "public static class StringExtensions { extension { public static void M() { } } }",
+        };
+        ApplyExtensionBlockParseOptions(test.SolutionTransforms);
+        await test.RunAsync(CancellationToken.None);
     }
 
     /// <summary>Runs the analyzer verifier with the language version set to one that supports extension blocks.</summary>

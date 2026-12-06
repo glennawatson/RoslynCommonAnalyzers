@@ -3,6 +3,7 @@
 // See the LICENSE file in the project root for full license information.
 
 using System.Runtime.CompilerServices;
+using Microsoft.CodeAnalysis.Testing;
 using VerifyExclusiveOr = StyleSharp.Analyzers.Tests.CSharpAnalyzerVerifier<StyleSharp.Analyzers.Sst2261UseExclusiveOrAnalyzer>;
 
 namespace StyleSharp.Analyzers.Tests;
@@ -67,4 +68,23 @@ public class Sst2261UseExclusiveOrAnalyzerCoverageTests
                 }
             }
             """);
+
+    /// <summary>Verifies typeless method-group operands under error recovery are ignored.</summary>
+    /// <returns>A task that represents the asynchronous test operation.</returns>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    [Test]
+    public Task TypelessMethodGroupOperandIsCleanAsync() =>
+        new VerifyExclusiveOr.Test
+        {
+            CompilerDiagnostics = CompilerDiagnostics.None,
+            TestCode = """
+                internal class C
+                {
+                    public void M(bool flag)
+                    {
+                        _ = (M && !flag) || (!M && flag);
+                    }
+                }
+                """,
+        }.RunAsync(CancellationToken.None);
 }

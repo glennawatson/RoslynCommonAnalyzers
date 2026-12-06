@@ -86,6 +86,12 @@ public class Sst2713UnstoredDotNetObjectReferenceAnalyzerCoverageTests
                                   public void Register()
                                   {
                                       new Factory().Create(this);
+                                      _ = new Wrapper(Microsoft.JSInterop.DotNetObjectReference.Create(this));
+                                  }
+
+                                  private sealed class Wrapper
+                                  {
+                                      public Wrapper(object value) => _ = value;
                                   }
                               }
                               """;

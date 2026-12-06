@@ -97,7 +97,7 @@ public sealed class Psh1410AggressiveInliningCodeFixProvider : CodeFixProvider
     /// <param name="diagnostic">The diagnostic to resolve.</param>
     /// <returns>The member, or <see langword="null"/> when the shape no longer matches.</returns>
     private static BaseMethodDeclarationSyntax? Resolve(CompilationUnitSyntax unit, Diagnostic diagnostic) =>
-        unit.FindNode(diagnostic.Location.SourceSpan)?.FirstAncestorOrSelf<BaseMethodDeclarationSyntax>() is { } declaration
+        unit.FindNode(diagnostic.Location.SourceSpan).FirstAncestorOrSelf<BaseMethodDeclarationSyntax>() is { } declaration
             && Psh1410AggressiveInliningAnalyzer.IsEligibleForwarder(declaration)
             ? declaration
             : null;
@@ -166,7 +166,8 @@ public sealed class Psh1410AggressiveInliningCodeFixProvider : CodeFixProvider
         var usings = unit.Usings;
         for (var i = 0; i < usings.Count; i++)
         {
-            if (IsPlainImport(usings[i]) && usings[i].Name?.ToString() == CompilerServicesNamespace)
+            // Only an alias directive can lack a name, and IsPlainImport has already rejected those.
+            if (IsPlainImport(usings[i]) && usings[i].Name!.ToString() == CompilerServicesNamespace)
             {
                 return true;
             }
@@ -227,11 +228,7 @@ public sealed class Psh1410AggressiveInliningCodeFixProvider : CodeFixProvider
     /// </remarks>
     private static CompilationUnitSyntax InsertFirstImport(CompilationUnitSyntax unit, UsingDirectiveSyntax directive, in SyntaxTrivia lineBreak)
     {
-        if (unit.Members.Count == 0)
-        {
-            return unit.WithUsings(SyntaxFactory.SingletonList(directive));
-        }
-
+        // The attributed method lives under one of the file's members, so the file always has a first member.
         // A conditional that chooses the member — the namespace an '#if' selects, say — has to keep the
         // member, because an import written below the '#if' belongs to one arm and the file compiles in
         // both. Only the header ahead of the first directive travels with the import.

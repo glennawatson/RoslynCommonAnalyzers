@@ -43,6 +43,21 @@ public class ModifierRemovalTests
         await Assert.That(updated.ToFullString()).IsEqualTo(expected);
     }
 
+    /// <summary>Verifies an extension block, which has no type keyword to carry the trivia, keeps it on itself.</summary>
+    /// <returns>A task representing the asynchronous test.</returns>
+    [Test]
+    public async Task ExtensionBlockModifierIsRemovedAsync()
+    {
+        var root = SyntaxFactory.ParseCompilationUnit(
+            "static class S {\n    public extension(int i) { }\n}",
+            options: new(LanguageVersion.Preview));
+        var declaration = root.DescendantNodes().OfType<TypeDeclarationSyntax>().First(static member => member.Modifiers.Any(SyntaxKind.PublicKeyword));
+
+        var updated = root.ReplaceNode(declaration, ModifierRemoval.RemoveKind(declaration, SyntaxKind.PublicKeyword));
+
+        await Assert.That(updated.ToFullString()).IsEqualTo("static class S {\n    extension(int i) { }\n}");
+    }
+
     /// <summary>Verifies a modifier the declaration does not carry leaves the same instance.</summary>
     /// <returns>A task representing the asynchronous test.</returns>
     [Test]

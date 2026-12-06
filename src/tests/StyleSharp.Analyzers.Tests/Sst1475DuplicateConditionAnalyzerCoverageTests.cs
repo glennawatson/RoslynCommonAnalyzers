@@ -49,4 +49,49 @@ public class Sst1475DuplicateConditionAnalyzerCoverageTests
                 }
             }
             """);
+
+    /// <summary>Verifies bare side-effect branches, unguarded repeated arms, and property writes are handled.</summary>
+    /// <returns>A task representing the asynchronous operation.</returns>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    [Test]
+    public Task BareSideEffectUnguardedArmAndPropertyWriteAsync() =>
+        Verify.VerifyAnalyzerAsync("""
+            public sealed class Box
+            {
+                public int Value { get; set; }
+            }
+
+            public class C
+            {
+                public int M(int value, bool flag, Box box)
+                {
+                    if (flag)
+                        Touch();
+
+                    if (flag)
+                        Touch();
+
+                    if (flag)
+                    {
+                        box.Value = 1;
+                    }
+
+                    if (flag)
+                    {
+                        box.Value = 2;
+                    }
+
+                    return value switch
+                    {
+                        1 => 10,
+                        {|SST1475:{|CS8510:1|}|} => 20,
+                        _ => 30,
+                    };
+                }
+
+                private static void Touch()
+                {
+                }
+            }
+            """);
 }

@@ -2,6 +2,8 @@
 // Glenn Watson and Contributors licenses this file to you under the MIT license.
 // See the LICENSE file in the project root for full license information.
 
+using System.Runtime.CompilerServices;
+
 namespace StyleSharp.Analyzers.Tests;
 
 /// <summary>Tests the SST1530 code fix for tokens outside a base list and for colons with a comment before them.</summary>
@@ -25,4 +27,11 @@ public class Sst1530BaseListOnDeclarationLineCodeFixProviderCoverageTests
             Sst1530BaseListOnDeclarationLineCodeFixProvider.RegisterTextChanges);
         await Assert.That(changes).IsEmpty();
     }
+
+    /// <summary>Verifies no action is offered for a diagnostic that does not point into a base list.</summary>
+    /// <returns>A task representing the asynchronous test.</returns>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    [Test]
+    public Task TokenOutsideBaseListOffersNoActionAsync() =>
+        StaleDiagnosticCodeFixProbe.AssertIgnoredAsync<Sst1530BaseListOnDeclarationLineCodeFixProvider>("[|class|] C { }", DiagnosticId);
 }

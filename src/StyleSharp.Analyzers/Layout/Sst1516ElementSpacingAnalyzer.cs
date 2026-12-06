@@ -63,7 +63,7 @@ public sealed class Sst1516ElementSpacingAnalyzer : DiagnosticAnalyzer
         {
             var current = members[index];
             var previousEnd = previous.GetLastToken().Span.End;
-            var previousEndLine = LayoutHelpers.LineOfOrLater(text, previousEnd > 0 ? previousEnd - 1 : 0, ref lineNumber, ref line);
+            var previousEndLine = LayoutHelpers.LineOfOrLater(text, previousEnd - 1, ref lineNumber, ref line);
             var currentStartLine = LayoutHelpers.ContentStartLineOrLater(text, current, ref lineNumber, ref line);
 
             if (ShouldReportSpacing(previousEndLine, currentStartLine))
@@ -83,7 +83,6 @@ public sealed class Sst1516ElementSpacingAnalyzer : DiagnosticAnalyzer
         TypeDeclarationSyntax type => type.Members,
         NamespaceDeclarationSyntax ns => ns.Members,
         FileScopedNamespaceDeclarationSyntax file => file.Members,
-        CompilationUnitSyntax unit => unit.Members,
-        _ => default
+        _ => ((CompilationUnitSyntax)node).Members,
     };
 }

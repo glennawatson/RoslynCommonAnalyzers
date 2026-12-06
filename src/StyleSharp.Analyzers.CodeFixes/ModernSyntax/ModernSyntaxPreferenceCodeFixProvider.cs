@@ -45,15 +45,11 @@ public sealed class ModernSyntaxPreferenceCodeFixProvider : CodeFixProvider
                 : null;
         }
 
-        if (diagnostic.Id == ModernSyntaxRules.SimplifyPropertyAccessor.Id)
-        {
-            return FindAncestor<AccessorDeclarationSyntax>(root, diagnostic) is { } accessor
-                && ModernSyntaxPreferenceAnalyzer.TryGetAccessorExpression(accessor, out var expression)
-                ? new NodeReplacement(accessor, SimplifyAccessor(accessor, expression))
-                : null;
-        }
-
-        return null;
+        // The only other id this provider fixes is the accessor simplification.
+        return FindAncestor<AccessorDeclarationSyntax>(root, diagnostic) is { } accessor
+            && ModernSyntaxPreferenceAnalyzer.TryGetAccessorExpression(accessor, out var expression)
+            ? new NodeReplacement(accessor, SimplifyAccessor(accessor, expression))
+            : null;
     }
 
     /// <summary>Gets the code action title.</summary>
@@ -68,22 +64,13 @@ public sealed class ModernSyntaxPreferenceCodeFixProvider : CodeFixProvider
     /// <param name="root">The syntax root.</param>
     /// <param name="diagnostic">The diagnostic to resolve.</param>
     /// <returns>Whether the lambda or accessor can be simplified.</returns>
-    private static bool CanRewrite(SyntaxNode root, Diagnostic diagnostic)
-    {
-        if (diagnostic.Id == ModernSyntaxRules.UseImplicitLambdaParameterTypes.Id)
-        {
-            return FindAncestor<ParenthesizedLambdaExpressionSyntax>(root, diagnostic) is { } lambda
-                && ModernSyntaxPreferenceAnalyzer.CanUseImplicitParameterTypes(lambda);
-        }
-
-        if (diagnostic.Id == ModernSyntaxRules.SimplifyPropertyAccessor.Id)
-        {
-            return FindAncestor<AccessorDeclarationSyntax>(root, diagnostic) is { } accessor
+    /// <remarks>The only other id this provider fixes is the accessor simplification.</remarks>
+    private static bool CanRewrite(SyntaxNode root, Diagnostic diagnostic) =>
+        diagnostic.Id == ModernSyntaxRules.UseImplicitLambdaParameterTypes.Id
+            ? FindAncestor<ParenthesizedLambdaExpressionSyntax>(root, diagnostic) is { } lambda
+                && ModernSyntaxPreferenceAnalyzer.CanUseImplicitParameterTypes(lambda)
+            : FindAncestor<AccessorDeclarationSyntax>(root, diagnostic) is { } accessor
                 && ModernSyntaxPreferenceAnalyzer.TryGetAccessorExpression(accessor, out _);
-        }
-
-        return false;
-    }
 
     /// <summary>Finds the nearest node of one type enclosing the token a diagnostic starts at.</summary>
     /// <typeparam name="T">The node type to find.</typeparam>
@@ -93,7 +80,7 @@ public sealed class ModernSyntaxPreferenceCodeFixProvider : CodeFixProvider
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     private static T? FindAncestor<T>(SyntaxNode root, Diagnostic diagnostic)
         where T : SyntaxNode =>
-        root.FindToken(diagnostic.Location.SourceSpan.Start).Parent?.FirstAncestorOrSelf<T>();
+        root.FindToken(diagnostic.Location.SourceSpan.Start).Parent!.FirstAncestorOrSelf<T>();
 
     /// <summary>Rewrites an accessor body as an expression body.</summary>
     /// <param name="accessor">The accessor.</param>
@@ -101,7 +88,8 @@ public sealed class ModernSyntaxPreferenceCodeFixProvider : CodeFixProvider
     /// <returns>The updated accessor.</returns>
     private static AccessorDeclarationSyntax SimplifyAccessor(AccessorDeclarationSyntax accessor, ExpressionSyntax expression)
     {
-        var trailingTrivia = accessor.Body?.CloseBraceToken.TrailingTrivia ?? accessor.SemicolonToken.TrailingTrivia;
+        // TryGetAccessorExpression only accepts an accessor with a one-statement block body.
+        var trailingTrivia = accessor.Body!.CloseBraceToken.TrailingTrivia;
         return accessor.Update(
             accessor.AttributeLists,
             accessor.Modifiers,

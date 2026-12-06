@@ -121,16 +121,17 @@ public sealed class Sst2446DiscardedStreamReadCodeFixProvider : CodeFixProvider
     /// <summary>Replaces the invoked read method's name with the read-exactly name.</summary>
     /// <param name="invocation">The read invocation.</param>
     /// <returns>The rewritten invocation.</returns>
+    /// <remarks>
+    /// The read was matched by name and is awaited through <c>ConfigureAwait</c> as a statement, so it is called
+    /// through a member access or by a bare name. A conditional <c>?.</c> read sits under the conditional access,
+    /// never directly under the configured await, so it never reaches here.
+    /// </remarks>
     private static InvocationExpressionSyntax ReplaceInvokedName(InvocationExpressionSyntax invocation)
     {
         var replacement = SyntaxFactory.IdentifierName(Sst2446DiscardedStreamReadAnalyzer.ReadExactlyAsyncName);
-        var expression = invocation.Expression switch
-        {
-            MemberAccessExpressionSyntax access => access.WithName(replacement.WithTriviaFrom(access.Name)),
-            MemberBindingExpressionSyntax binding => binding.WithName(replacement.WithTriviaFrom(binding.Name)),
-            SimpleNameSyntax simple => (ExpressionSyntax)replacement.WithTriviaFrom(simple),
-            var other => other,
-        };
+        ExpressionSyntax expression = invocation.Expression is MemberAccessExpressionSyntax access
+            ? access.WithName(replacement.WithTriviaFrom(access.Name))
+            : replacement.WithTriviaFrom(invocation.Expression);
 
         return invocation.WithExpression(expression);
     }

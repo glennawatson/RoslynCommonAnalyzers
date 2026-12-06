@@ -122,10 +122,12 @@ public sealed class Sst1473FloatingPointEqualityCodeFixProvider : CodeFixProvide
     /// <param name="root">The syntax root.</param>
     /// <param name="diagnostic">The diagnostic to resolve.</param>
     /// <returns>The nodes to swap, or <see langword="null"/> when the comparison no longer matches.</returns>
-    private static NodeReplacement? TryRewrite(SyntaxNode root, Diagnostic diagnostic) =>
-        TryGetRewrite(root, diagnostic, out var binary, out var keyword, out var negated)
-            ? new NodeReplacement(binary!, Rewrite(binary!, keyword, negated))
-            : null;
+    /// <remarks>Only runs for a diagnostic the title check accepted against this same root.</remarks>
+    private static NodeReplacement? TryRewrite(SyntaxNode root, Diagnostic diagnostic)
+    {
+        _ = TryGetRewrite(root, diagnostic, out var binary, out var keyword, out var negated);
+        return new NodeReplacement(binary!, Rewrite(binary!, keyword, negated));
+    }
 
     /// <summary>Builds the <c>IsNaN</c> call that replaces the comparison.</summary>
     /// <param name="binary">The reported comparison.</param>

@@ -63,11 +63,8 @@ public sealed class Ses1007HomeRolledCryptographyAnalyzer : DiagnosticAnalyzer
             return;
         }
 
-        if (context.SemanticModel.GetDeclaredSymbol(classDeclaration, context.CancellationToken) is not { } classSymbol)
-        {
-            return;
-        }
-
+        // A class declaration always declares a named type.
+        var classSymbol = context.SemanticModel.GetDeclaredSymbol(classDeclaration, context.CancellationToken)!;
         if (FindPrimitiveBase(classSymbol, primitiveBases) is not { } primitiveBase)
         {
             return;

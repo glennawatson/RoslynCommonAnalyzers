@@ -227,6 +227,103 @@ public class Psh1219UseIsNullOrWhiteSpaceAnalyzerCoverageTests
             }
             """);
 
+    /// <summary>Verifies trimmed values that feed anything but an emptiness test are left alone.</summary>
+    /// <returns>A task that represents the asynchronous test operation.</returns>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    [Test]
+    public Task NonEmptinessUsesAreSilentAsync() =>
+        VerifyAsync(
+            """
+            public class Holder
+            {
+                public static string Empty => "";
+
+                public string Other = "";
+            }
+
+            public class Instance
+            {
+                public string Empty = "";
+            }
+
+            public class Wrapper
+            {
+                public Wrapper(string value)
+                {
+                }
+            }
+
+            public class C
+            {
+                public bool NonConstantLength(string text, int count) => text.Trim().Length == count;
+
+                public bool NullLiteral(string text) => text.Trim() == null;
+
+                public bool OtherMember(string text, Holder holder) => text.Trim() == holder.Other;
+
+                public bool EmptyProperty(string text) => text.Trim() == Holder.Empty;
+
+                public bool InstanceEmptyField(string text, Instance instance) => text.Trim() == instance.Empty;
+
+                public bool Ordering(string text) => text.Trim().Length > 0;
+
+                public string LengthText(string text) => text.Trim().Length.ToString();
+
+                public Wrapper Creation(string text) => new Wrapper(text.Trim());
+            }
+            """);
+
+    /// <summary>Verifies a <c>Trim</c> on a receiver with no type, while the code is being written, is left alone.</summary>
+    /// <returns>A task that represents the asynchronous test operation.</returns>
+    [Test]
+    public async Task UnboundTrimIsSilentAsync()
+    {
+        const string Source = """
+            public class C
+            {
+                public bool M() => missing.Trim().Length == 0;
+            }
+            """;
+        var test = new Verify.Test { ReferenceAssemblies = AnalyzerFrameworks.Net90, TestCode = Source, CompilerDiagnostics = Microsoft.CodeAnalysis.Testing.CompilerDiagnostics.None };
+        await test.RunAsync(CancellationToken.None);
+    }
+
+    /// <summary>Verifies the rule reports only when the core library's string declares <c>IsNullOrWhiteSpace</c>.</summary>
+    /// <param name="replacement">The replacement member the core library declares, if any.</param>
+    /// <param name="expected">The number of diagnostics expected.</param>
+    /// <returns>A task that represents the asynchronous test operation.</returns>
+    [Test]
+    [Arguments("", 0)]
+    [Arguments("public static bool IsNullOrWhiteSpace(string value) => false;", 1)]
+    public async Task ReportsOnlyWhenCoreLibraryHasIsNullOrWhiteSpaceAsync(string replacement, int expected)
+    {
+        var source = $$"""
+            namespace System
+            {
+                public class Object { }
+                public class ValueType { }
+                public struct Void { }
+                public struct Boolean { }
+                public struct Int32 { }
+                public sealed class String
+                {
+                    public int Length => 0;
+
+                    public string Trim() => this;
+
+                    {{replacement}}
+                }
+            }
+
+            public class C
+            {
+                public bool M(string text) => text.Trim().Length == 0;
+            }
+            """;
+        var diagnostics = await ReferencelessCompilationAnalysis.GetAnalyzerDiagnosticsAsync(new Psh1219UseIsNullOrWhiteSpaceAnalyzer(), source);
+        await Assert.That(diagnostics.Length).IsEqualTo(expected);
+    }
+
     /// <summary>Runs an analyzer-only verification.</summary>
     /// <param name="source">The source with diagnostic markup.</param>
     /// <returns>A task that represents the asynchronous test operation.</returns>

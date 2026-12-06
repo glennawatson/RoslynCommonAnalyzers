@@ -90,11 +90,6 @@ public sealed class Sst2304EventHandlerSignatureAnalyzer : DiagnosticAnalyzer
             return;
         }
 
-        if (@event.Locations.IsEmpty || !@event.Locations[0].IsInSource)
-        {
-            return;
-        }
-
         // The delegate the rule asks for is only asked for once the compilation is known to have it. The
         // lookup sits behind every other test, so it runs only for an event that would otherwise report.
         if (types.Get() is null)
@@ -138,7 +133,7 @@ public sealed class Sst2304EventHandlerSignatureAnalyzer : DiagnosticAnalyzer
     /// <returns><see langword="true"/> for <c>EventHandler</c> and <c>EventHandler&lt;T&gt;</c>.</returns>
     private static bool IsFrameworkHandler(INamedTypeSymbol handler) =>
         string.Equals(handler.Name, EventHandlerName, StringComparison.Ordinal)
-            && handler.ContainingNamespace is { Name: nameof(System), ContainingNamespace.IsGlobalNamespace: true };
+            && NamespaceChain.IsTopLevel(handler.ContainingNamespace, nameof(System));
 
     /// <summary>Returns whether a delegate's invoke method has the shape every event consumer assumes.</summary>
     /// <param name="invoke">The delegate's invoke method.</param>
@@ -192,5 +187,5 @@ public sealed class Sst2304EventHandlerSignatureAnalyzer : DiagnosticAnalyzer
     /// <returns><see langword="true"/> for the framework's event payload base.</returns>
     private static bool IsSystemEventArgs(ITypeSymbol type) =>
         string.Equals(type.Name, EventArgsName, StringComparison.Ordinal)
-            && type.ContainingNamespace is { Name: nameof(System), ContainingNamespace.IsGlobalNamespace: true };
+            && NamespaceChain.IsTopLevel(type.ContainingNamespace, nameof(System));
 }

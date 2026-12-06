@@ -3,6 +3,7 @@
 // See the LICENSE file in the project root for full license information.
 
 using System.Runtime.CompilerServices;
+using Microsoft.CodeAnalysis.Testing;
 using Verify = StyleSharp.Analyzers.Tests.CSharpAnalyzerVerifier<StyleSharp.Analyzers.Sst1469ValueTypeNullComparisonAnalyzer>;
 
 namespace StyleSharp.Analyzers.Tests;
@@ -45,4 +46,21 @@ public class Sst1469ValueTypeNullComparisonAnalyzerCoverageTests
                 public bool N(int value) => {|SST1469:null != value|};
             }
             """);
+
+    /// <summary>Verifies a struct-constrained type parameter under error recovery is excluded by TypeKind.TypeParameter.</summary>
+    /// <returns>A task representing the asynchronous operation.</returns>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    [Test]
+    public Task StructConstrainedTypeParameterComparisonIsCleanAsync() =>
+        new Verify.Test
+        {
+            CompilerDiagnostics = CompilerDiagnostics.None,
+            TestCode = """
+                public class C
+                {
+                    public bool M<T>(T value)
+                        where T : struct => value == null;
+                }
+                """,
+        }.RunAsync(CancellationToken.None);
 }

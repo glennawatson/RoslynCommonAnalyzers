@@ -30,6 +30,8 @@ public class SealDeclarationShapeTests
         enum Small : byte { }
         class Outer { class Inner : Widget { } }
         class WithDelegate { delegate void Callback(); }
+        partial class Spread<T> : Widget where T : Widget { }
+        partial class Spread<T> { }
         """;
 
     /// <summary>Verifies each declaration's base list, type constraints and constrained methods are read from syntax.</summary>
@@ -52,6 +54,7 @@ public class SealDeclarationShapeTests
     [Arguments("Small", false, false, false, false)]
     [Arguments("Outer", false, false, false, true)]
     [Arguments("WithDelegate", false, false, false, true)]
+    [Arguments("Spread`1", true, true, false, false)]
     public async Task ShapeIsReadFromEveryDeclarationAsync(string metadataName, bool hasBaseList, bool hasTypeConstraints, bool hasConstrainedMethod, bool hasNestedType)
     {
         var type = CreateCompilation().GetTypeByMetadataName(metadataName)!;

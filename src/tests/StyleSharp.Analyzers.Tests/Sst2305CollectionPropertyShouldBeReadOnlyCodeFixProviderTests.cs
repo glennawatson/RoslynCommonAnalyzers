@@ -189,6 +189,7 @@ public sealed class Sst2305CollectionPropertyShouldBeReadOnlyCodeFixProviderTest
                                   {
                                       Items[0] = 1;
                                       Items.Add(2);
+                                      _ = string.Join(",", Items);
                                       other.Items = Items;
                                       _ = new C { Items = { 3 } };
                                   }
@@ -204,11 +205,36 @@ public sealed class Sst2305CollectionPropertyShouldBeReadOnlyCodeFixProviderTest
                                        {
                                            Items[0] = 1;
                                            Items.Add(2);
+                                           _ = string.Join(",", Items);
                                            other.Items = Items;
                                            _ = new C { Items = { 3 } };
                                        }
                                    }
                                    class Other { public List<int> Items; }
+                                   """;
+        await VerifyCollectionProperty.VerifyCodeFixAsync(Source, FixedSource);
+    }
+
+    /// <summary>Verifies the batch fix removes the setter from every reported property in one pass.</summary>
+    /// <returns>A task representing the asynchronous test.</returns>
+    [Test]
+    public async Task BatchFixRemovesEverySetterAsync()
+    {
+        const string Source = """
+                              using System.Collections.Generic;
+                              class C
+                              {
+                                  public List<int> {|SST2305:First|} { get; set; } = new List<int>();
+                                  public List<int> {|SST2305:Second|} { get; set; } = new List<int>();
+                              }
+                              """;
+        const string FixedSource = """
+                                   using System.Collections.Generic;
+                                   class C
+                                   {
+                                       public List<int> First { get; } = new List<int>();
+                                       public List<int> Second { get; } = new List<int>();
+                                   }
                                    """;
         await VerifyCollectionProperty.VerifyCodeFixAsync(Source, FixedSource);
     }

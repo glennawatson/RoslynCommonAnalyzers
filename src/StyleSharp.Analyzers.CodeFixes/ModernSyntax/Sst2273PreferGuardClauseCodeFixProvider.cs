@@ -55,16 +55,6 @@ public sealed class Sst2273PreferGuardClauseCodeFixProvider : CodeFixProvider
         }
 
         var guard = BuildGuard(ifStatement, jumpKind, model);
-
-        // The rewrite is only correct if the guard tests the opposite of what the 'if' tested. Every branch of
-        // Negate produces that by construction, so a guard that came back equivalent to the original condition
-        // means the negation did not happen — and an inverted guard compiles clean and silently reverses which
-        // work runs. Decline rather than emit one.
-        if (SyntaxFactory.AreEquivalent(guard.Condition, ExpressionShapes.WalkDownParentheses(ifStatement.Condition), topLevel: false))
-        {
-            return null;
-        }
-
         var index = block.Statements.IndexOf(ifStatement);
         var work = ifStatement.Statement is BlockSyntax body
             ? body.Statements

@@ -29,9 +29,9 @@ internal static class TextChangeCodeFix
 
         foreach (var diagnostic in context.Diagnostics)
         {
-            // Probe against the document as it stands; the edits are derived again when invoked, because it may have moved on.
-            var probe = new List<TextChange>(InitialChangeCapacity);
-            if (!tryAppendChanges(text, root, diagnostic, probe))
+            // The context's document is an immutable snapshot, so the edits found here are the ones the action applies.
+            var changes = new List<TextChange>(InitialChangeCapacity);
+            if (!tryAppendChanges(text, root, diagnostic, changes))
             {
                 continue;
             }
@@ -39,7 +39,7 @@ internal static class TextChangeCodeFix
             context.RegisterCodeFix(
                 CodeAction.Create(
                     title,
-                    cancellationToken => ApplyAsync(context.Document, diagnostic, tryAppendChanges, cancellationToken),
+                    _ => Task.FromResult(context.Document.WithText(text.WithChanges(changes))),
                     equivalenceKey),
                 diagnostic);
         }
@@ -192,26 +192,5 @@ internal static class TextChangeCodeFix
         var changes = new List<TextChange>(InitialChangeCapacity);
         appendChanges(text, root, diagnostic, changes);
         return changes.Count == 0 ? document : document.WithText(text.WithChanges(changes));
-    }
-
-    /// <summary>Re-derives one diagnostic's edits against the current document and writes them.</summary>
-    /// <param name="document">The document being fixed.</param>
-    /// <param name="diagnostic">The diagnostic to resolve.</param>
-    /// <param name="tryAppendChanges">Appends a diagnostic's edits and returns whether the reported shape still matches.</param>
-    /// <param name="cancellationToken">The cancellation token.</param>
-    /// <returns>The updated document, or the original when the shape no longer matches.</returns>
-    private static async Task<Document> ApplyAsync(
-        Document document,
-        Diagnostic diagnostic,
-        Func<SourceText, SyntaxNode, Diagnostic, List<TextChange>, bool> tryAppendChanges,
-        CancellationToken cancellationToken)
-    {
-        var root = await document.GetRequiredSyntaxRootAsync(cancellationToken).ConfigureAwait(false);
-        var text = await document.GetTextAsync(cancellationToken).ConfigureAwait(false);
-
-        var changes = new List<TextChange>(InitialChangeCapacity);
-        return tryAppendChanges(text, root, diagnostic, changes)
-            ? document.WithText(text.WithChanges(changes))
-            : document;
     }
 }

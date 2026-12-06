@@ -3,6 +3,9 @@
 // See the LICENSE file in the project root for full license information.
 
 using System.Runtime.CompilerServices;
+using Microsoft.CodeAnalysis;
+using Microsoft.CodeAnalysis.CSharp;
+using Microsoft.CodeAnalysis.CSharp.Syntax;
 using RoslynCommon.Analyzers.Tests;
 using Verify = StyleSharp.Analyzers.Tests.CSharpAnalyzerVerifier<StyleSharp.Analyzers.Sst1445UnnecessaryUsingDirectiveAnalyzer>;
 
@@ -37,5 +40,32 @@ public class Sst1445UnnecessaryUsingDirectiveAnalyzerCoverageTests
         };
 
         await test.RunAsync(CancellationToken.None);
+    }
+
+    /// <summary>Verifies canceling directive binding after the buffer is rented returns the rented array cleanly.</summary>
+    /// <returns>A task representing the asynchronous operation.</returns>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    [Test]
+    public async Task CanceledDirectiveBindingReturnsRentedBufferAsync()
+    {
+        var tree = CSharpSyntaxTree.ParseText(
+            """
+            using Alias = System.String;
+            using System;
+
+            public class C
+            {
+            }
+            """);
+        var compilation = CSharpCompilation.Create(
+            "CancelProbe",
+            [tree],
+            [MetadataReference.CreateFromFile(typeof(object).Assembly.Location)],
+            new(OutputKind.DynamicallyLinkedLibrary));
+        var model = compilation.GetSemanticModel(tree);
+        var root = (CompilationUnitSyntax)await tree.GetRootAsync(CancellationToken.None);
+
+        await Assert.That(() => Sst1445UnnecessaryUsingDirectiveAnalyzer.CreateTracker(root, model, new(canceled: true)))
+            .Throws<OperationCanceledException>();
     }
 }

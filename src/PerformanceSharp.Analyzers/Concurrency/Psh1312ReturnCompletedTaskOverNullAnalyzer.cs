@@ -111,9 +111,10 @@ public sealed class Psh1312ReturnCompletedTaskOverNullAnalyzer : DiagnosticAnaly
     /// <summary>Finds the declared return type of the non-async function enclosing a return statement.</summary>
     /// <param name="returnStatement">The return statement being analyzed.</param>
     /// <returns>The return type syntax, or <see langword="null"/> when the enclosing function is async, a lambda, or out of scope.</returns>
+    /// <remarks>A return statement always sits under a function, a member or a global statement, so the walk always stops at a case.</remarks>
     private static TypeSyntax? FindEnclosingReturnType(ReturnStatementSyntax returnStatement)
     {
-        for (SyntaxNode? node = returnStatement.Parent; node is not null; node = node.Parent)
+        for (var node = returnStatement.Parent!;; node = node.Parent!)
         {
             switch (node)
             {
@@ -129,8 +130,6 @@ public sealed class Psh1312ReturnCompletedTaskOverNullAnalyzer : DiagnosticAnaly
                     return accessor.IsKind(SyntaxKind.GetAccessorDeclaration) ? GetAccessorOwnerType(accessor) : null;
             }
         }
-
-        return null;
     }
 
     /// <summary>Gets the declared return type owning an expression body, skipping async owners and lambdas.</summary>
@@ -149,14 +148,15 @@ public sealed class Psh1312ReturnCompletedTaskOverNullAnalyzer : DiagnosticAnaly
 
     /// <summary>Gets the declared type of the property or indexer owning a get accessor.</summary>
     /// <param name="accessor">The get accessor.</param>
-    /// <returns>The owner's type syntax, or <see langword="null"/> for other accessor owners.</returns>
-    private static TypeSyntax? GetAccessorOwnerType(AccessorDeclarationSyntax accessor) =>
-        accessor.Parent?.Parent switch
-        {
-            PropertyDeclarationSyntax property => property.Type,
-            IndexerDeclarationSyntax indexer => indexer.Type,
-            _ => null,
-        };
+    /// <returns>The owner's type syntax.</returns>
+    /// <remarks>
+    /// Only a property or an indexer can own a get accessor: a <c>get</c> typed into an event parses as an
+    /// unknown accessor instead.
+    /// </remarks>
+    private static TypeSyntax GetAccessorOwnerType(AccessorDeclarationSyntax accessor) =>
+        accessor.Parent!.Parent is PropertyDeclarationSyntax property
+            ? property.Type
+            : ((IndexerDeclarationSyntax)accessor.Parent.Parent!).Type;
 
     /// <summary>Binds the declared return type and reports when it is the reference task type.</summary>
     /// <param name="context">The syntax node analysis context.</param>

@@ -44,7 +44,7 @@ public sealed class Sst2803NewArrayIdentityComparisonAnalyzer : DiagnosticAnalyz
         var cancellationToken = context.CancellationToken;
         if (model.GetTypeInfo(comparison.Left, cancellationToken).Type is IArrayTypeSymbol
             && model.GetTypeInfo(comparison.Right, cancellationToken).Type is IArrayTypeSymbol
-            && model.GetTypeInfo(comparison, cancellationToken).Type?.SpecialType == SpecialType.System_Boolean)
+            && model.GetTypeInfo(comparison, cancellationToken).Type!.SpecialType == SpecialType.System_Boolean)
         {
             context.ReportDiagnostic(Diagnostic.Create(Rule, comparison.OperatorToken.GetLocation()));
         }

@@ -35,14 +35,13 @@ public sealed class ExpressionBodyAnalyzer : DiagnosticAnalyzer
         context.EnableConcurrentExecution();
         context.ConfigureGeneratedCodeAnalysis(GeneratedCodeAnalysisFlags.None);
         context.RegisterSyntaxNodeAction(
-            Analyze,
+            AnalyzeCallable,
             SyntaxKind.MethodDeclaration,
             SyntaxKind.ConstructorDeclaration,
             SyntaxKind.OperatorDeclaration,
-            SyntaxKind.ConversionOperatorDeclaration,
-            SyntaxKind.PropertyDeclaration,
-            SyntaxKind.IndexerDeclaration,
-            SyntaxKind.LocalFunctionStatement);
+            SyntaxKind.ConversionOperatorDeclaration);
+        context.RegisterSyntaxNodeAction(AnalyzeGetter, SyntaxKind.PropertyDeclaration, SyntaxKind.IndexerDeclaration);
+        context.RegisterSyntaxNodeAction(AnalyzeLocalFunction, SyntaxKind.LocalFunctionStatement);
     }
 
     /// <summary>Gets the single expression a method's block body can collapse to.</summary>
@@ -135,53 +134,66 @@ public sealed class ExpressionBodyAnalyzer : DiagnosticAnalyzer
     internal static bool AccessorListCollapsesToExpressionBody(AccessorListSyntax? accessorList) =>
         TryGetSoleGetAccessorExpression(accessorList, out _);
 
-    /// <summary>Reports a member whose block body can collapse to an expression body.</summary>
+    /// <summary>Reports a callable member whose block body can collapse to an expression body.</summary>
     /// <param name="context">The syntax node analysis context.</param>
-    private static void Analyze(SyntaxNodeAnalysisContext context)
+    private static void AnalyzeCallable(SyntaxNodeAnalysisContext context)
     {
         switch (context.Node)
         {
-            case MethodDeclarationSyntax method when SupportsExpressionBody(method, LanguageVersion.CSharp6) && TryGetMethodExpression(method, out _):
+            case MethodDeclarationSyntax method when LanguageVersions.IsAtLeast(method, LanguageVersion.CSharp6) && TryGetMethodExpression(method, out _):
                 {
                     Report(context, ModernSyntaxRules.UseExpressionBodyForMethod, method.Identifier);
                     break;
                 }
 
-            case ConstructorDeclarationSyntax constructor when SupportsExpressionBody(constructor, LanguageVersion.CSharp7) && TryGetConstructorExpression(constructor, out _):
+            case ConstructorDeclarationSyntax constructor when LanguageVersions.IsAtLeast(constructor, LanguageVersion.CSharp7) && TryGetConstructorExpression(constructor, out _):
                 {
                     Report(context, ModernSyntaxRules.UseExpressionBodyForConstructor, constructor.Identifier);
                     break;
                 }
 
-            case OperatorDeclarationSyntax operatorDeclaration when SupportsExpressionBody(operatorDeclaration, LanguageVersion.CSharp6) && TryGetOperatorExpression(operatorDeclaration, out _):
+            case OperatorDeclarationSyntax operatorDeclaration when LanguageVersions.IsAtLeast(operatorDeclaration, LanguageVersion.CSharp6) && TryGetOperatorExpression(operatorDeclaration, out _):
                 {
                     Report(context, ModernSyntaxRules.UseExpressionBodyForOperator, operatorDeclaration.OperatorToken);
                     break;
                 }
 
-            case ConversionOperatorDeclarationSyntax conversion when SupportsExpressionBody(conversion, LanguageVersion.CSharp6) && TryGetConversionOperatorExpression(conversion, out _):
+            case ConversionOperatorDeclarationSyntax conversion when LanguageVersions.IsAtLeast(conversion, LanguageVersion.CSharp6) && TryGetConversionOperatorExpression(conversion, out _):
                 {
                     Report(context, ModernSyntaxRules.UseExpressionBodyForConversionOperator, conversion.OperatorKeyword);
                     break;
                 }
+        }
+    }
 
-            case PropertyDeclarationSyntax property when SupportsExpressionBody(property, LanguageVersion.CSharp6) && TryGetPropertyExpression(property, out _):
+    /// <summary>Reports a property or indexer whose sole getter can become an expression body.</summary>
+    /// <param name="context">The property or indexer context.</param>
+    private static void AnalyzeGetter(SyntaxNodeAnalysisContext context)
+    {
+        switch (context.Node)
+        {
+            case PropertyDeclarationSyntax property when LanguageVersions.IsAtLeast(property, LanguageVersion.CSharp6) && TryGetPropertyExpression(property, out _):
                 {
                     Report(context, ModernSyntaxRules.UseExpressionBodyForProperty, property.Identifier);
                     break;
                 }
 
-            case IndexerDeclarationSyntax indexer when SupportsExpressionBody(indexer, LanguageVersion.CSharp6) && TryGetIndexerExpression(indexer, out _):
+            case IndexerDeclarationSyntax indexer when LanguageVersions.IsAtLeast(indexer, LanguageVersion.CSharp6) && TryGetIndexerExpression(indexer, out _):
                 {
                     Report(context, ModernSyntaxRules.UseExpressionBodyForIndexer, indexer.ThisKeyword);
                     break;
                 }
+        }
+    }
 
-            case LocalFunctionStatementSyntax localFunction when SupportsExpressionBody(localFunction, LanguageVersion.CSharp7) && TryGetLocalFunctionExpression(localFunction, out _):
-                {
-                    Report(context, ModernSyntaxRules.UseExpressionBodyForLocalFunction, localFunction.Identifier);
-                    break;
-                }
+    /// <summary>Reports a local function whose block body can collapse to an expression body.</summary>
+    /// <param name="context">The local function context.</param>
+    private static void AnalyzeLocalFunction(SyntaxNodeAnalysisContext context)
+    {
+        var localFunction = (LocalFunctionStatementSyntax)context.Node;
+        if (LanguageVersions.IsAtLeast(localFunction, LanguageVersion.CSharp7) && TryGetLocalFunctionExpression(localFunction, out _))
+        {
+            Report(context, ModernSyntaxRules.UseExpressionBodyForLocalFunction, localFunction.Identifier);
         }
     }
 
@@ -308,11 +320,4 @@ public sealed class ExpressionBodyAnalyzer : DiagnosticAnalyzer
             or SyntaxKind.MultiLineCommentTrivia
             or SyntaxKind.SingleLineDocumentationCommentTrivia
             or SyntaxKind.MultiLineDocumentationCommentTrivia;
-
-    /// <summary>Returns whether the node's language version supports the expression-bodied member form.</summary>
-    /// <param name="node">A node in the tree under analysis.</param>
-    /// <param name="minimum">The minimum language version that allows the member kind's expression body.</param>
-    /// <returns><see langword="true"/> when the tree parses at or above <paramref name="minimum"/>.</returns>
-    private static bool SupportsExpressionBody(SyntaxNode node, LanguageVersion minimum) =>
-        node.SyntaxTree.Options is CSharpParseOptions { } options && options.LanguageVersion >= minimum;
 }

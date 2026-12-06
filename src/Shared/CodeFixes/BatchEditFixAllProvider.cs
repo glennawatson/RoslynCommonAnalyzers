@@ -141,13 +141,9 @@ internal sealed class BatchEditFixAllProvider : DocumentBasedFixAllProvider
     }
 
     /// <inheritdoc/>
+    /// <remarks>The fix-all engine groups diagnostics by document and only calls a document that has at least one.</remarks>
     protected override async Task<Document?> FixAllAsync(FixAllContext fixAllContext, Document document, ImmutableArray<Diagnostic> diagnostics)
     {
-        if (diagnostics.IsEmpty)
-        {
-            return document;
-        }
-
         var editor = await DocumentEditor.CreateAsync(document, fixAllContext.CancellationToken).ConfigureAwait(false);
         var orderedDiagnostics = GetOrderedDiagnostics(editor.OriginalRoot, diagnostics);
         for (var i = 0; i < orderedDiagnostics.Count; i++)

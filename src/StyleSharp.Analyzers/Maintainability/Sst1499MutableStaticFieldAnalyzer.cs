@@ -54,14 +54,6 @@ public sealed class Sst1499MutableStaticFieldAnalyzer : DiagnosticAnalyzer
             SyntaxKind.FieldDeclaration);
     }
 
-    /// <summary>Returns whether a field declaration can still be changed once it is constructed.</summary>
-    /// <param name="declaration">The field declaration.</param>
-    /// <param name="type">The field's type.</param>
-    /// <param name="mutableTypes">The known mutable collection types.</param>
-    /// <returns><see langword="true"/> when the field, or the collection it holds, can be rewritten.</returns>
-    internal static bool IsMutable(FieldDeclarationSyntax declaration, ITypeSymbol type, MutableCollectionTypes mutableTypes) =>
-        !ModifierListHelper.Contains(declaration.Modifiers, SyntaxKind.ReadOnlyKeyword) || mutableTypes.IsMutable(type);
-
     /// <summary>Reports a visible static field whose value or contents can be changed.</summary>
     /// <param name="context">The syntax node analysis context.</param>
     /// <param name="state">The compilation's collection types and settings, created on first demand.</param>

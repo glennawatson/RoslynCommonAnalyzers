@@ -54,10 +54,6 @@ public sealed class OverrideParameterContractAnalyzer : DiagnosticAnalyzer
 
         var parameters = declaration.ParameterList.Parameters;
         var count = parameters.Count;
-        if (count > method.Parameters.Length || count > baseMethod.Parameters.Length)
-        {
-            return;
-        }
 
         for (var i = 0; i < count; i++)
         {

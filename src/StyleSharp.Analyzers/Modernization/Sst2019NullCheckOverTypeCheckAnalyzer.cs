@@ -2,6 +2,8 @@
 // Glenn Watson and Contributors licenses this file to you under the MIT license.
 // See the LICENSE file in the project root for full license information.
 
+using System.Runtime.CompilerServices;
+
 namespace StyleSharp.Analyzers;
 
 /// <summary>
@@ -112,6 +114,7 @@ public sealed class Sst2019NullCheckOverTypeCheckAnalyzer : DiagnosticAnalyzer
     /// <summary>Returns whether the tree is parsed at a language version that has the <c>not</c> pattern.</summary>
     /// <param name="node">A node in the syntax tree.</param>
     /// <returns><see langword="true"/> for C# 9 or later.</returns>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
     private static bool IsLanguageSupported(SyntaxNode node) =>
-        node.SyntaxTree.Options is CSharpParseOptions options && options.LanguageVersion >= CSharp9;
+        LanguageVersions.IsAtLeast(node, CSharp9);
 }

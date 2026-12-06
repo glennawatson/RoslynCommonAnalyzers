@@ -69,6 +69,7 @@ public class Sst2274AsAssignmentToIsPatternAnalyzerCoverageTests
     /// <returns>A task that represents the asynchronous test operation.</returns>
     [Test]
     [Arguments("s is string")]
+    [Arguments("s is C")]
     [Arguments("s is {}")]
     [Arguments("s != t")]
     [Arguments("null != t")]

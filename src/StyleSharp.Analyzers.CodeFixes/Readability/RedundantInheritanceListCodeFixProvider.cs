@@ -27,7 +27,7 @@ public sealed class RedundantInheritanceListCodeFixProvider : CodeFixProvider
     /// <param name="diagnostic">The diagnostic to resolve.</param>
     /// <returns>Whether the reported shape can be rewritten.</returns>
     private static bool CanRewrite(SyntaxNode root, Diagnostic diagnostic) =>
-        root.FindNode(diagnostic.Location.SourceSpan)?.FirstAncestorOrSelf<BaseTypeSyntax>()is { Parent: BaseListSyntax };
+        root.FindNode(diagnostic.Location.SourceSpan).FirstAncestorOrSelf<BaseTypeSyntax>()is { Parent: BaseListSyntax };
 
     /// <summary>Resolves the reported base type and builds the declaration without it.</summary>
     /// <param name="root">The syntax root.</param>
@@ -35,7 +35,7 @@ public sealed class RedundantInheritanceListCodeFixProvider : CodeFixProvider
     /// <returns>The nodes to swap, or <see langword="null"/> when the shape no longer matches.</returns>
     private static NodeReplacement? TryRewrite(SyntaxNode root, Diagnostic diagnostic)
     {
-        if (root.FindNode(diagnostic.Location.SourceSpan)?.FirstAncestorOrSelf<BaseTypeSyntax>() is not { Parent: BaseListSyntax baseList })
+        if (root.FindNode(diagnostic.Location.SourceSpan).FirstAncestorOrSelf<BaseTypeSyntax>() is not { Parent: BaseListSyntax baseList })
         {
             return null;
         }

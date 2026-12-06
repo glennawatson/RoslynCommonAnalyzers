@@ -253,6 +253,7 @@ public class CollectionExpressionAdvancedAnalyzerUnitTest
     {
         const string Source = """
                               using System;
+                              using System.Collections.Immutable;
                               using System.Linq;
 
                               public sealed class C
@@ -260,6 +261,13 @@ public class CollectionExpressionAdvancedAnalyzerUnitTest
                                   public void M()
                                   {
                                       var values = new[] { 1, 2, 3 }.ToList();
+                                  }
+
+                                  public object ValuesAsObject()
+                                  {
+                                      var builder = ImmutableArray.CreateBuilder<int>();
+                                      builder.Add(1);
+                                      return builder.ToImmutable();
                                   }
                               }
                               """;

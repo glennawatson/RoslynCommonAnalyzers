@@ -97,10 +97,7 @@ public sealed class Sst2302InconsistentOperatorOverloadsAnalyzer : DiagnosticAna
             return;
         }
 
-        if (context.SemanticModel.GetDeclaredSymbol(declaration, context.CancellationToken) is not { ContainingType: { } type })
-        {
-            return;
-        }
+        var type = context.SemanticModel.GetDeclaredSymbol(declaration, context.CancellationToken)!.ContainingType;
 
         var location = declaration.OperatorToken.GetLocation();
         if (isArithmetic)

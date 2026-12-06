@@ -99,13 +99,9 @@ public sealed class Sst1149PreferIsNullPatternCodeFixProvider : CodeFixProvider
         public static readonly PreferIsNullFixAllProvider Instance = new();
 
         /// <inheritdoc/>
+        /// <remarks>The fix-all engine only invokes this method when <paramref name="diagnostics"/> is non-empty.</remarks>
         protected override async Task<Document?> FixAllAsync(FixAllContext fixAllContext, Document document, ImmutableArray<Diagnostic> diagnostics)
         {
-            if (diagnostics.IsEmpty)
-            {
-                return document;
-            }
-
             var root = await document.GetRequiredSyntaxRootAsync(fixAllContext.CancellationToken).ConfigureAwait(false);
 
             var rewrites = new Dictionary<SyntaxNode, SyntaxNode>(diagnostics.Length);

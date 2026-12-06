@@ -35,7 +35,7 @@ public sealed class Sst2496RedundantDisposeCodeFixProvider : CodeFixProvider
     /// <param name="diagnostic">The diagnostic to resolve.</param>
     /// <returns>The statement removal, or <see langword="null"/> when the call is not its own statement.</returns>
     private static NodeRemoval? TrySelectRedundantStatement(SyntaxNode root, Diagnostic diagnostic) =>
-        root.FindNode(diagnostic.Location.SourceSpan)?.FirstAncestorOrSelf<InvocationExpressionSyntax>() is { } invocation
+        root.FindNode(diagnostic.Location.SourceSpan).FirstAncestorOrSelf<InvocationExpressionSyntax>() is { } invocation
             && invocation.Parent is ExpressionStatementSyntax statement
             ? new NodeRemoval(statement, SyntaxRemoveOptions.KeepUnbalancedDirectives)
             : null;

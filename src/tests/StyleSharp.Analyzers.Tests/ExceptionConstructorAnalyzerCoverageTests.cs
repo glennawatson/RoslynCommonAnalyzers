@@ -28,6 +28,13 @@ public class ExceptionConstructorAnalyzerCoverageTests
                                               }
                                               """;
 
+    /// <summary>Verifies a non-exception base type is ignored.</summary>
+    /// <returns>A task representing the asynchronous operation.</returns>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    [Test]
+    public async Task ProbeObsoletionReturnsFalseWhenExceptionSymbolIsNullAsync() =>
+        await Assert.That(ExceptionConstructorAnalyzer.ProbeObsoletion(null)).IsFalse();
+
     /// <summary>Verifies a type whose base list names a non-exception base is ignored.</summary>
     /// <returns>A task representing the asynchronous operation.</returns>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]

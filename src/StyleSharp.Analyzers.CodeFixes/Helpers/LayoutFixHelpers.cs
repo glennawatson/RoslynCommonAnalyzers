@@ -22,13 +22,9 @@ internal static class LayoutFixHelpers
     /// <summary>Returns the newline sequence used by the document (defaults to "\n" when none is found).</summary>
     /// <param name="text">The source text.</param>
     /// <returns>The detected newline string.</returns>
+    /// <remarks>Source text always has at least one line, even when it is empty.</remarks>
     internal static string DetectNewLine(SourceText text)
     {
-        if (text.Lines.Count == 0)
-        {
-            return "\n";
-        }
-
         var firstLine = text.Lines[0];
         return firstLine.EndIncludingLineBreak - firstLine.End == CrLfLength ? "\r\n" : "\n";
     }

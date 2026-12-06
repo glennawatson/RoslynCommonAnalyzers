@@ -37,5 +37,10 @@ public class Sst2336MissingAttributeUsageAnalyzerCoverageTests
                 {
                 }
             }
+
+            [Obsolete]
+            public sealed class {|SST2336:MarkedWithoutUsageAttribute|} : Attribute
+            {
+            }
             """);
 }

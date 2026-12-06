@@ -40,6 +40,14 @@ public sealed class Psh1018RedundantParamsArrayCodeFixProvider : CodeFixProvider
             .WithAdditionalAnnotations(Microsoft.CodeAnalysis.Formatting.Formatter.Annotation);
     }
 
+    /// <summary>Rewrites the current call during batch FixAll composition.</summary>
+    /// <param name="current">The current call node, possibly carrying nested edits.</param>
+    /// <returns>The rewritten call, or the node unchanged when the shape no longer matches.</returns>
+    internal static SyntaxNode RewriteCurrent(SyntaxNode current) =>
+        current is InvocationExpressionSyntax invocation && Psh1018RedundantParamsArrayAnalyzer.TryGetArrayArgument(invocation, out _)
+            ? Rewrite(invocation)
+            : current;
+
     /// <summary>Checks applicability without constructing replacement syntax.</summary>
     /// <param name="root">The syntax root.</param>
     /// <param name="diagnostic">The diagnostic to resolve.</param>
@@ -71,12 +79,4 @@ public sealed class Psh1018RedundantParamsArrayCodeFixProvider : CodeFixProvider
             ? new NodeReplacement(invocation, Rewrite(invocation), RewriteCurrent)
             : null;
     }
-
-    /// <summary>Rewrites the current call during batch FixAll composition.</summary>
-    /// <param name="current">The current call node, possibly carrying nested edits.</param>
-    /// <returns>The rewritten call, or the node unchanged when the shape no longer matches.</returns>
-    private static SyntaxNode RewriteCurrent(SyntaxNode current) =>
-        current is InvocationExpressionSyntax invocation && Psh1018RedundantParamsArrayAnalyzer.TryGetArrayArgument(invocation, out _)
-            ? Rewrite(invocation)
-            : current;
 }

@@ -2,6 +2,8 @@
 // Glenn Watson and Contributors licenses this file to you under the MIT license.
 // See the LICENSE file in the project root for full license information.
 
+using System.Runtime.CompilerServices;
+
 namespace StyleSharp.Analyzers;
 
 /// <summary>
@@ -141,8 +143,7 @@ public sealed class Sst2436NullEventRaiseAnalyzer : DiagnosticAnalyzer
             return false;
         }
 
-        if (GetReceiver(invocation) is not { } receiver
-            || context.SemanticModel.GetSymbolInfo(receiver, context.CancellationToken).Symbol is not IEventSymbol boundEvent)
+        if (context.SemanticModel.GetSymbolInfo(GetReceiver(invocation), context.CancellationToken).Symbol is not IEventSymbol boundEvent)
         {
             return false;
         }
@@ -183,13 +184,16 @@ public sealed class Sst2436NullEventRaiseAnalyzer : DiagnosticAnalyzer
 
     /// <summary>Finds the expression the event delegate is read from.</summary>
     /// <param name="invocation">The invocation.</param>
-    /// <returns>The receiver expression, or <see langword="null"/>.</returns>
-    private static ExpressionSyntax? GetReceiver(InvocationExpressionSyntax invocation) => invocation.Expression switch
-    {
-        MemberAccessExpressionSyntax memberAccess => memberAccess.Expression,
-        MemberBindingExpressionSyntax => invocation.FirstAncestorOrSelf<ConditionalAccessExpressionSyntax>()?.Expression,
-        _ => null,
-    };
+    /// <returns>The receiver expression.</returns>
+    /// <remarks>
+    /// Only reached once <see cref="InvokedName"/> has matched, so the call is a member access or a member
+    /// binding, and a member binding only parses inside a conditional access.
+    /// </remarks>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    private static ExpressionSyntax GetReceiver(InvocationExpressionSyntax invocation) =>
+        invocation.Expression is MemberAccessExpressionSyntax memberAccess
+            ? memberAccess.Expression
+            : invocation.FirstAncestorOrSelf<ConditionalAccessExpressionSyntax>()!.Expression;
 
     /// <summary>Returns whether an expression is a syntactic null literal, seeing through <c>null!</c> and parentheses.</summary>
     /// <param name="expression">The expression to test.</param>

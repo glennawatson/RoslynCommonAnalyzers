@@ -79,8 +79,8 @@ public sealed class Sst2712SetterlessInjectedPropertyAnalyzer : DiagnosticAnalyz
         var attributes = property.GetAttributes();
         for (var i = 0; i < attributes.Length; i++)
         {
-            var attributeClass = attributes[i].AttributeClass;
-            if (attributeClass?.Name is not ("InjectAttribute" or "CascadingParameterAttribute"))
+            var attributeClass = attributes[i].AttributeClass!;
+            if (attributeClass.Name is not ("InjectAttribute" or "CascadingParameterAttribute"))
             {
                 continue;
             }

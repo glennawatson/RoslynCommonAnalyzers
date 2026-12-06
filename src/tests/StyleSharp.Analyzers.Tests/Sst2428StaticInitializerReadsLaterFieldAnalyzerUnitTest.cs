@@ -119,4 +119,23 @@ public class Sst2428StaticInitializerReadsLaterFieldAnalyzerUnitTest
             """));
         await test.RunAsync(CancellationToken.None);
     }
+
+    /// <summary>Verifies a field written directly in a namespace, which declares no field symbol, is not reported.</summary>
+    /// <returns>A task that represents the asynchronous test operation.</returns>
+    [Test]
+    public async Task FieldOutsideTypeIsNotReportedAsync()
+    {
+        var test = new Verify.Test
+        {
+            TestCode = """
+                namespace N
+                {
+                    static int First = Second;
+                    static int Second = 1;
+                }
+                """,
+            CompilerDiagnostics = Microsoft.CodeAnalysis.Testing.CompilerDiagnostics.None,
+        };
+        await test.RunAsync(CancellationToken.None);
+    }
 }

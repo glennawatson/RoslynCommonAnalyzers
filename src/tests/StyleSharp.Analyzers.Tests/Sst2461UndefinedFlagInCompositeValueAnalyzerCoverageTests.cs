@@ -46,4 +46,23 @@ public class Sst2461UndefinedFlagInCompositeValueAnalyzerCoverageTests
                 Both = 3,
             }
             """);
+
+    /// <summary>Checks an enum member without a resolved constant value is skipped under error recovery.</summary>
+    /// <returns>The verification task.</returns>
+    [Test]
+    public async Task UnresolvedEnumConstantIsSkippedAsync()
+    {
+        const string Source = """
+            using System;
+
+            [Flags]
+            public enum Broken
+            {
+                First = 1,
+                MissingValue = UnknownSymbol,
+            }
+            """;
+        var test = new VerifyComposite.Test { CompilerDiagnostics = Microsoft.CodeAnalysis.Testing.CompilerDiagnostics.None, TestCode = Source };
+        await test.RunAsync(CancellationToken.None);
+    }
 }

@@ -56,6 +56,10 @@ public class Sst1315UnionMemberNamingAnalyzerCoverageTests
             {
             }
 
+            public interface badInterface : IUnion
+            {
+            }
+
             public class badName : IUnion
             {
             }
@@ -70,6 +74,10 @@ public class Sst1315UnionMemberNamingAnalyzerCoverageTests
             {{Marker}}
 
             public interface IUnion
+            {
+            }
+
+            public interface badInterface : IUnion
             {
             }
 

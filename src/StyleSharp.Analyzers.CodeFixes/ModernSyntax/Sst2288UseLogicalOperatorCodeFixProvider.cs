@@ -2,6 +2,8 @@
 // Glenn Watson and Contributors licenses this file to you under the MIT license.
 // See the LICENSE file in the project root for full license information.
 
+using System.Runtime.CompilerServices;
+
 namespace StyleSharp.Analyzers;
 
 /// <summary>
@@ -36,7 +38,7 @@ public sealed class Sst2288UseLogicalOperatorCodeFixProvider : CodeFixProvider
     /// <param name="diagnostic">The diagnostic to resolve.</param>
     /// <returns>Whether the reported shape can be rewritten.</returns>
     private static bool CanRewrite(SyntaxNode root, Diagnostic diagnostic) =>
-        root.FindNode(diagnostic.Location.SourceSpan)?.FirstAncestorOrSelf<ConditionalExpressionSyntax>()is { } conditional
+        root.FindNode(diagnostic.Location.SourceSpan).FirstAncestorOrSelf<ConditionalExpressionSyntax>()is { } conditional
             && Sst2288UseLogicalOperatorAnalyzer.TryClassify(conditional, out var _, out var _, out var _);
 
     /// <summary>Resolves the reported conditional and replaces it with the equivalent logical expression.</summary>
@@ -45,7 +47,7 @@ public sealed class Sst2288UseLogicalOperatorCodeFixProvider : CodeFixProvider
     /// <returns>The node to replace, or <see langword="null"/> when the shape no longer matches.</returns>
     private static NodeReplacement? TryRewrite(SyntaxNode root, Diagnostic diagnostic)
     {
-        if (root.FindNode(diagnostic.Location.SourceSpan)?.FirstAncestorOrSelf<ConditionalExpressionSyntax>() is not { } conditional
+        if (root.FindNode(diagnostic.Location.SourceSpan).FirstAncestorOrSelf<ConditionalExpressionSyntax>() is not { } conditional
             || !Sst2288UseLogicalOperatorAnalyzer.TryClassify(conditional, out var negate, out var conjunction, out var other))
         {
             return null;
@@ -136,10 +138,11 @@ public sealed class Sst2288UseLogicalOperatorCodeFixProvider : CodeFixProvider
                         pattern.IsKeyword,
                         PatternNegation.Negate(pattern.Pattern.WithoutTrivia()));
 
-                case BinaryExpressionSyntax { RawKind: (int)SyntaxKind.IsExpression, Right: TypeSyntax type } typeTest:
+                // The right operand of an 'is' binary expression is always parsed as a TypeSyntax.
+                case BinaryExpressionSyntax { RawKind: (int)SyntaxKind.IsExpression } typeTest:
                     return SyntaxFactory.IsPatternExpression(
                         typeTest.Left.WithoutTrivia(),
-                        PatternNegation.Negate(SyntaxFactory.TypePattern(type.WithoutTrivia())));
+                        PatternNegation.Negate(SyntaxFactory.TypePattern(((TypeSyntax)typeTest.Right).WithoutTrivia())));
             }
         }
 
@@ -152,8 +155,9 @@ public sealed class Sst2288UseLogicalOperatorCodeFixProvider : CodeFixProvider
     /// <summary>Returns whether the tree was parsed at a language version that has <c>not</c> patterns.</summary>
     /// <param name="condition">The condition being negated.</param>
     /// <returns><see langword="true"/> from C# 9 on.</returns>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
     private static bool SupportsNotPattern(ExpressionSyntax condition) =>
-        condition.SyntaxTree.Options is CSharpParseOptions { LanguageVersion: >= LanguageVersion.CSharp9 };
+        LanguageVersions.IsAtLeast(condition, LanguageVersion.CSharp9);
 
     /// <summary>Parenthesizes an operand whose own operator would regroup under the one being built.</summary>
     /// <param name="operand">The non-literal branch.</param>

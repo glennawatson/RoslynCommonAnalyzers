@@ -63,9 +63,10 @@ internal sealed class DocumentDiagnosticFixAllProvider : FixAllProvider
         var result = new List<DocumentDiagnostics>(capacity);
         switch (fixAllContext.Scope)
         {
-            case FixAllScope.Document when fixAllContext.Document is { } document:
+            case FixAllScope.Document:
                 {
-                    await AddDocumentAsync(fixAllContext, document, result).ConfigureAwait(false);
+                    // A document-scoped Fix All context is always built from a document.
+                    await AddDocumentAsync(fixAllContext, fixAllContext.Document!, result).ConfigureAwait(false);
                     break;
                 }
 

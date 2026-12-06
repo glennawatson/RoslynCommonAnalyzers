@@ -31,6 +31,19 @@ public class Psh1315NoBlockingWaitCodeFixProviderCoverageTests
         await StaleDiagnosticCodeFixRunner.AssertIgnoredAsync<Psh1315NoBlockingWaitCodeFixProvider>(Source, "t.Wait()");
     }
 
+    /// <summary>Verifies a <c>WaitAll</c> is not rewritten when the framework's task type has no matching <c>WhenAll</c>.</summary>
+    /// <returns>A task that represents the asynchronous test operation.</returns>
+    /// <remarks>The source declares its own task type, which the compilation prefers over the referenced one, with <c>WaitAll</c> but no <c>WhenAll</c>.</remarks>
+    [Test]
+    public async Task WaitAllWithoutWhenAllIsIgnoredAsync()
+    {
+        const string Source = """
+            namespace System.Threading.Tasks { public class Task { public static void WaitAll(params Task[] tasks) { } } }
+            class C { async void M(System.Threading.Tasks.Task t) { System.Threading.Tasks.Task.WaitAll(t); } }
+            """;
+        await StaleDiagnosticCodeFixRunner.AssertIgnoredAsync<Psh1315NoBlockingWaitCodeFixProvider>(Source, "System.Threading.Tasks.Task.WaitAll(t)");
+    }
+
     /// <summary>Verifies applying the fix to an expression that is not a blocking wait returns the document unchanged.</summary>
     /// <returns>A task that represents the asynchronous test operation.</returns>
     [Test]

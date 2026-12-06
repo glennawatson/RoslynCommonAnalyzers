@@ -101,10 +101,14 @@ public sealed class Ses1303RegexInjectionAnalyzer : DiagnosticAnalyzer
     /// <param name="argumentList">The call's argument list.</param>
     /// <param name="method">The bound constructor or static method.</param>
     /// <param name="sink">The message label identifying the call.</param>
+    /// <remarks>
+    /// Every public <c>Regex</c> constructor that takes arguments, and every guarded static overload, has a required
+    /// <c>pattern</c> parameter, so a call that bound to one always supplies the pattern argument.
+    /// </remarks>
     private static void ReportWhenPatternNonConstant(in SyntaxNodeAnalysisContext context, ArgumentListSyntax argumentList, IMethodSymbol method, string sink)
     {
-        if (ArgumentLookup.FindForParameter(argumentList.Arguments, method, PatternParameterName)?.Expression is not { } patternExpression
-            || context.SemanticModel.GetConstantValue(patternExpression, context.CancellationToken).HasValue)
+        var patternExpression = ArgumentLookup.FindForParameter(argumentList.Arguments, method, PatternParameterName)!.Expression;
+        if (context.SemanticModel.GetConstantValue(patternExpression, context.CancellationToken).HasValue)
         {
             return;
         }

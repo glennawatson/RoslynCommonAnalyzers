@@ -85,8 +85,9 @@ public sealed class Sst2265FoldFluentCallChainCodeFixProvider : CodeFixProvider
             return false;
         }
 
+        // The statement's parent is the block, so it is one of the block's statements.
         var index = block.Statements.IndexOf(first);
-        var count = index < 0 ? 0 : Sst2265FoldFluentCallChainAnalyzer.CountFluentRun(model, block, index);
+        var count = Sst2265FoldFluentCallChainAnalyzer.CountFluentRun(model, block, index);
         if (count < Sst2265FoldFluentCallChainAnalyzer.MinimumRunLength)
         {
             return false;

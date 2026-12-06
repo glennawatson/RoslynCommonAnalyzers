@@ -103,6 +103,29 @@ public sealed class Psh1413UseUnixEpochFieldAnalyzer : DiagnosticAnalyzer
             && creation.ArgumentList is { Arguments.Count: >= MinimumComponentCount }
             && creation.Type is NameSyntax;
 
+    /// <summary>Resolves a type only when the compilation's version of it holds the epoch field.</summary>
+    /// <param name="compilation">The compilation being analyzed.</param>
+    /// <param name="metadataName">The type's metadata name.</param>
+    /// <returns>The type, or <see langword="null"/> when it is missing or has no <c>UnixEpoch</c>.</returns>
+    internal static INamedTypeSymbol? GetTypeWithUnixEpoch(Compilation compilation, string metadataName)
+    {
+        if (compilation.GetTypeByMetadataName(metadataName) is not { } type)
+        {
+            return null;
+        }
+
+        var members = type.GetMembers(UnixEpochFieldName);
+        for (var i = 0; i < members.Length; i++)
+        {
+            if (members[i] is IFieldSymbol { IsStatic: true })
+            {
+                return type;
+            }
+        }
+
+        return null;
+    }
+
     /// <summary>Reports PSH1413 for an epoch the framework already holds as a field.</summary>
     /// <param name="context">The syntax node analysis context.</param>
     /// <param name="types">The lazily resolved date types for the compilation.</param>
@@ -175,12 +198,8 @@ public sealed class Psh1413UseUnixEpochFieldAnalyzer : DiagnosticAnalyzer
     /// </remarks>
     private static bool IsEpochArgumentList(SemanticModel model, IMethodSymbol constructor, ArgumentListSyntax arguments, CancellationToken cancellationToken)
     {
+        // No DateTime or DateTimeOffset constructor has optional or params parameters, so each argument fills one.
         var parameters = constructor.Parameters;
-        if (parameters.Length != arguments.Arguments.Count)
-        {
-            return false;
-        }
-
         for (var i = 0; i < parameters.Length; i++)
         {
             var argument = arguments.Arguments[i];
@@ -232,9 +251,11 @@ public sealed class Psh1413UseUnixEpochFieldAnalyzer : DiagnosticAnalyzer
     /// <param name="type">The type to inspect.</param>
     /// <param name="name">The expected simple name.</param>
     /// <returns><see langword="true"/> when the type matches.</returns>
+    /// <remarks>Every type checked here is a named type, so it has a namespace, and a namespace called System is never the global one.</remarks>
     private static bool IsNamedSystemType(ITypeSymbol type, string name) =>
         type.Name == name
-            && type.ContainingNamespace is { Name: nameof(System), ContainingNamespace.IsGlobalNamespace: true };
+            && type.ContainingNamespace.Name == nameof(System)
+            && type.ContainingNamespace.ContainingNamespace.IsGlobalNamespace;
 
     /// <summary>Returns whether an argument binds to a named static field of a <c>System</c> type.</summary>
     /// <param name="model">The semantic model.</param>
@@ -260,27 +281,4 @@ public sealed class Psh1413UseUnixEpochFieldAnalyzer : DiagnosticAnalyzer
         GetTypeWithUnixEpoch(compilation, DateTimeMetadataName),
         GetTypeWithUnixEpoch(compilation, DateTimeOffsetMetadataName)
     ];
-
-    /// <summary>Resolves a type only when the compilation's version of it holds the epoch field.</summary>
-    /// <param name="compilation">The compilation being analyzed.</param>
-    /// <param name="metadataName">The type's metadata name.</param>
-    /// <returns>The type, or <see langword="null"/> when it is missing or has no <c>UnixEpoch</c>.</returns>
-    private static INamedTypeSymbol? GetTypeWithUnixEpoch(Compilation compilation, string metadataName)
-    {
-        if (compilation.GetTypeByMetadataName(metadataName) is not { } type)
-        {
-            return null;
-        }
-
-        var members = type.GetMembers(UnixEpochFieldName);
-        for (var i = 0; i < members.Length; i++)
-        {
-            if (members[i] is IFieldSymbol { IsStatic: true })
-            {
-                return type;
-            }
-        }
-
-        return null;
-    }
 }

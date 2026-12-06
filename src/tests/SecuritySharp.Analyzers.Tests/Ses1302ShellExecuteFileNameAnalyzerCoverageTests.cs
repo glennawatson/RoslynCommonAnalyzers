@@ -61,6 +61,31 @@ public class Ses1302ShellExecuteFileNameAnalyzerCoverageTests
             }
             """);
 
+    /// <summary>Verifies creations typed mid-edit, where the constructor or the shell flag does not bind, are left alone.</summary>
+    /// <param name="creation">The object creation expression.</param>
+    /// <returns>A task that represents the asynchronous test operation.</returns>
+    [Test]
+    [Arguments("new ProcessStartInfo(name, 1, 2) { UseShellExecute = true }")]
+    [Arguments("new object(name) { UseShellExecute = true }")]
+    public async Task UnboundCreationIsSilentAsync(string creation)
+    {
+        var test = new AnalyzeShell.Test
+        {
+            ReferenceAssemblies = AnalyzerFrameworks.Net90,
+            TestCode = $$"""
+                         using System.Diagnostics;
+
+                         public class C
+                         {
+                             public void M(string name) => _ = {{creation}};
+                         }
+                         """,
+            CompilerDiagnostics = Microsoft.CodeAnalysis.Testing.CompilerDiagnostics.None,
+        };
+
+        await test.RunAsync(CancellationToken.None);
+    }
+
     /// <summary>Runs an analyzer-only verification.</summary>
     /// <param name="source">The source with diagnostic markup.</param>
     /// <returns>A task that represents the asynchronous test operation.</returns>

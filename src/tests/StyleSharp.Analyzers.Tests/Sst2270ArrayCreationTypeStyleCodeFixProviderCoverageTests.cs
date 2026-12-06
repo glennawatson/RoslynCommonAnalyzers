@@ -14,6 +14,8 @@ public class Sst2270ArrayCreationTypeStyleCodeFixProviderCoverageTests
     [Test]
     [Arguments("class C { }", "class C")]
     [Arguments("class C { int[] A = new int[3]; }", "new int[3]")]
+    [Arguments("class C { object A = new[] { new { X = 1 } }; }", "new[]")]
+    [Arguments("class C { object[] A = new object[] { 1 }; }", "new object[]")]
     public async Task StaleDiagnosticIsDeclinedAsync(string source, string target)
     {
         await Batch05StaleDiagnosticHarness.VerifyNoRegistrationSemanticAsync<Sst2270ArrayCreationTypeStyleCodeFixProvider>("SST2270", source, target);

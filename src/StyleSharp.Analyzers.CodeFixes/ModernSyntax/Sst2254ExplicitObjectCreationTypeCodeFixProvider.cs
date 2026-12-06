@@ -38,13 +38,13 @@ public sealed class Sst2254ExplicitObjectCreationTypeCodeFixProvider : CodeFixPr
     /// <returns>Whether the reported shape can be rewritten.</returns>
     private static bool CanRewrite(SyntaxNode root, SemanticModel model, Diagnostic diagnostic)
     {
-        if (root.FindToken(diagnostic.Location.SourceSpan.Start).Parent?.FirstAncestorOrSelf<ImplicitObjectCreationExpressionSyntax>()is not { } creation)
+        if (root.FindToken(diagnostic.Location.SourceSpan.Start).Parent!.FirstAncestorOrSelf<ImplicitObjectCreationExpressionSyntax>()is not { } creation)
         {
             return false;
         }
 
-        var typeInfo = model.GetTypeInfo(creation);
-        return Sst2254ExplicitObjectCreationTypeAnalyzer.IsExpressibleTypeName(typeInfo.Type ?? typeInfo.ConvertedType);
+        // A target-typed creation always binds to a type, an error type when no target fits.
+        return Sst2254ExplicitObjectCreationTypeAnalyzer.IsExpressibleTypeName(model.GetTypeInfo(creation).Type);
     }
 
     /// <summary>Resolves the target-typed creation and rewrites it to an explicitly-typed creation.</summary>
@@ -54,13 +54,12 @@ public sealed class Sst2254ExplicitObjectCreationTypeCodeFixProvider : CodeFixPr
     /// <returns>The nodes to swap, or <see langword="null"/> when no safe rewrite exists.</returns>
     private static NodeReplacement? TryRewrite(SyntaxNode root, SemanticModel model, Diagnostic diagnostic)
     {
-        if (root.FindToken(diagnostic.Location.SourceSpan.Start).Parent?.FirstAncestorOrSelf<ImplicitObjectCreationExpressionSyntax>() is not { } creation)
+        if (root.FindToken(diagnostic.Location.SourceSpan.Start).Parent!.FirstAncestorOrSelf<ImplicitObjectCreationExpressionSyntax>() is not { } creation)
         {
             return null;
         }
 
-        var typeInfo = model.GetTypeInfo(creation);
-        var type = typeInfo.Type ?? typeInfo.ConvertedType;
+        var type = model.GetTypeInfo(creation).Type;
         if (!Sst2254ExplicitObjectCreationTypeAnalyzer.IsExpressibleTypeName(type))
         {
             return null;

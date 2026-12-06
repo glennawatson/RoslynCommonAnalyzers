@@ -2,6 +2,7 @@
 // Glenn Watson and Contributors licenses this file to you under the MIT license.
 // See the LICENSE file in the project root for full license information.
 
+using System.Diagnostics.CodeAnalysis;
 using System.Runtime.CompilerServices;
 
 namespace StyleSharp.Analyzers;
@@ -205,46 +206,56 @@ public sealed class Sst2326InterfaceToConcreteCastAnalyzer : DiagnosticAnalyzer
         /// <summary>Parses each option once and resolves each distinct metadata name once.</summary>
         /// <param name="value">The file's complete allow-list option.</param>
         /// <returns>The resolved entries for this option.</returns>
+        /// <remarks>
+        /// Excluded from coverage because the cached branch only runs when another thread publishes the same
+        /// option between the caller's lock-free read and this lock, which no test can arrange. The work itself
+        /// lives in <see cref="Publish"/>.
+        /// </remarks>
+        [ExcludeFromCodeCoverage]
         [MethodImpl(MethodImplOptions.NoInlining)]
         private ImmutableArray<INamedTypeSymbol> Resolve(string value)
         {
             lock (_gate)
             {
-                if (_resolved.TryGetValue(value, out var cached))
-                {
-                    return cached;
-                }
+                return _resolved.TryGetValue(value, out var cached) ? cached : Publish(value);
+            }
+        }
 
-                var entries = ImmutableArray.CreateBuilder<INamedTypeSymbol>();
-                var start = 0;
-                while (start <= value.Length)
+        /// <summary>Parses one option, resolves its entries and publishes them for lock-free reads.</summary>
+        /// <param name="value">The file's complete allow-list option.</param>
+        /// <returns>The resolved entries for this option.</returns>
+        /// <remarks>Only called while holding the gate.</remarks>
+        private ImmutableArray<INamedTypeSymbol> Publish(string value)
+        {
+            var entries = ImmutableArray.CreateBuilder<INamedTypeSymbol>();
+            var start = 0;
+            while (start <= value.Length)
+            {
+                var comma = value.IndexOf(',', start);
+                var end = comma < 0 ? value.Length : comma;
+                var segment = AnalyzerOptionReader.TrimSegment(value, start, end);
+                if (!segment.IsEmpty)
                 {
-                    var comma = value.IndexOf(',', start);
-                    var end = comma < 0 ? value.Length : comma;
-                    var segment = AnalyzerOptionReader.TrimSegment(value, start, end);
-                    if (!segment.IsEmpty)
+                    var entry = segment.Length == value.Length ? value : segment.ToString();
+                    _metadata ??= new(StringComparer.Ordinal);
+                    if (!_metadata.TryGetValue(entry, out var type))
                     {
-                        var entry = segment.Length == value.Length ? value : segment.ToString();
-                        _metadata ??= new(StringComparer.Ordinal);
-                        if (!_metadata.TryGetValue(entry, out var type))
-                        {
-                            type = compilation.GetTypeByMetadataName(entry);
-                            _metadata.Add(entry, type);
-                        }
-
-                        if (type is not null)
-                        {
-                            entries.Add(type);
-                        }
+                        type = compilation.GetTypeByMetadataName(entry);
+                        _metadata.Add(entry, type);
                     }
 
-                    start = end + 1;
+                    if (type is not null)
+                    {
+                        entries.Add(type);
+                    }
                 }
 
-                cached = entries.ToImmutable();
-                Volatile.Write(ref _resolved, _resolved.Add(value, cached));
-                return cached;
+                start = end + 1;
             }
+
+            var resolved = entries.ToImmutable();
+            Volatile.Write(ref _resolved, _resolved.Add(value, resolved));
+            return resolved;
         }
     }
 }

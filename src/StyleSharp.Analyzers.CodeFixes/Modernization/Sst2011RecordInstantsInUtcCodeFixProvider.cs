@@ -69,16 +69,31 @@ public sealed class Sst2011RecordInstantsInUtcCodeFixProvider : CodeFixProvider
         }
 
         var candidate = BuildUtcRead(access, shape);
-        return candidate is not null && PreservesTheRead(model, access, candidate)
+        return PreservesTheRead(model, access, candidate)
             ? new NodeReplacement(access, candidate)
+            : null;
+    }
+
+    /// <summary>Gets the type of an unambiguous public property on a clock type.</summary>
+    /// <param name="type">The clock or projected value type.</param>
+    /// <param name="name">The property name.</param>
+    /// <param name="isStatic">The required receiver form.</param>
+    /// <returns>The property type, or <see langword="null"/> when the member does not match.</returns>
+    internal static ITypeSymbol? GetClockPropertyType(ITypeSymbol type, string name, bool isStatic)
+    {
+        var members = type.GetMembers(name);
+        return members.Length == 1
+            && members[0] is IPropertySymbol { DeclaredAccessibility: Accessibility.Public, Parameters.Length: 0 } property
+            && property.IsStatic == isStatic
+            ? property.Type
             : null;
     }
 
     /// <summary>Builds the UTC read that replaces one local-instant read.</summary>
     /// <param name="access">The reported member access.</param>
-    /// <param name="shape">The local-instant shape it matched.</param>
-    /// <returns>The UTC read, or <see langword="null"/> when the reported shape is not one this fix rewrites.</returns>
-    private static MemberAccessExpressionSyntax? BuildUtcRead(MemberAccessExpressionSyntax access, ClockPropertyAccess.LocalInstant shape)
+    /// <param name="shape">The local-instant shape it matched, never <see cref="ClockPropertyAccess.LocalInstant.None"/>.</param>
+    /// <returns>The UTC read.</returns>
+    private static MemberAccessExpressionSyntax BuildUtcRead(MemberAccessExpressionSyntax access, ClockPropertyAccess.LocalInstant shape)
     {
         switch (shape)
         {
@@ -101,25 +116,17 @@ public sealed class Sst2011RecordInstantsInUtcCodeFixProvider : CodeFixProvider
                         access.GetTrailingTrivia())));
             }
 
-            case ClockPropertyAccess.LocalInstant.OffsetLocalDateTime:
-            {
-                // The clock moves to UtcNow and the projection moves with it: taking '.DateTime' off
-                // 'UtcNow' would hand back the right ticks with DateTimeKind.Unspecified, which is the
-                // ambiguity being fixed. '.UtcDateTime' carries DateTimeKind.Utc.
-                return access.Expression is not MemberAccessExpressionSyntax clock
-                    ? null
-                    : access.Update(
-                        WithName(clock, ClockPropertyAccess.UtcNowName),
-                        access.OperatorToken,
-                        SyntaxFactory.IdentifierName(SyntaxFactory.Identifier(
-                            access.Name.GetLeadingTrivia(),
-                            ClockPropertyAccess.UtcDateTimePropertyName,
-                            access.Name.GetTrailingTrivia())));
-                }
-
             default:
             {
-                return null;
+                // OffsetLocalDateTime is the remaining shape, and MatchLocalInstantSpelling verified access.Expression is a MemberAccessExpressionSyntax.
+                var clock = (MemberAccessExpressionSyntax)access.Expression;
+                return access.Update(
+                    WithName(clock, ClockPropertyAccess.UtcNowName),
+                    access.OperatorToken,
+                    SyntaxFactory.IdentifierName(SyntaxFactory.Identifier(
+                        access.Name.GetLeadingTrivia(),
+                        ClockPropertyAccess.UtcDateTimePropertyName,
+                        access.Name.GetTrailingTrivia())));
             }
         }
     }
@@ -136,14 +143,8 @@ public sealed class Sst2011RecordInstantsInUtcCodeFixProvider : CodeFixProvider
     private static bool PreservesTheRead(SemanticModel model, MemberAccessExpressionSyntax access, MemberAccessExpressionSyntax candidate)
     {
         var speculative = model.GetSpeculativeSymbolInfo(access.SpanStart, candidate, SpeculativeBindingOption.BindAsExpression);
-        if (speculative.Symbol is not IPropertySymbol)
-        {
-            return false;
-        }
-
-        var rewritten = model.GetSpeculativeTypeInfo(access.SpanStart, candidate, SpeculativeBindingOption.BindAsExpression).Type;
-        return rewritten is not null
-            && SymbolEqualityComparer.Default.Equals(model.GetTypeInfo(access).Type, rewritten);
+        return speculative.Symbol is IPropertySymbol property
+            && SymbolEqualityComparer.Default.Equals(model.GetTypeInfo(access).Type, property.Type);
     }
 
     /// <summary>Renames the member a clock read names, keeping the receiver and the trivia as they were written.</summary>
@@ -184,29 +185,14 @@ public sealed class Sst2011RecordInstantsInUtcCodeFixProvider : CodeFixProvider
             {
                 ClockPropertyAccess.LocalInstant.Now => utcType,
                 ClockPropertyAccess.LocalInstant.Today => GetClockPropertyType(utcType, ClockPropertyAccess.DatePropertyName, isStatic: false),
-                ClockPropertyAccess.LocalInstant.OffsetLocalDateTime => GetClockPropertyType(utcType, ClockPropertyAccess.UtcDateTimePropertyName, isStatic: false),
-                _ => null
+
+                // OffsetLocalDateTime is the remaining shape.
+                _ => GetClockPropertyType(utcType, ClockPropertyAccess.UtcDateTimePropertyName, isStatic: false),
             };
-            return rewrittenType is not null
-                && SymbolEqualityComparer.Default.Equals(model.GetTypeInfo(access).Type, rewrittenType);
+            return SymbolEqualityComparer.Default.Equals(model.GetTypeInfo(access).Type, rewrittenType);
         }
 
         // A lookalike may hide members or bind its receiver differently after the rename.
         return TryRewrite(root, model, diagnostic) is not null;
-    }
-
-    /// <summary>Gets the type of an unambiguous public property on a framework clock type.</summary>
-    /// <param name="type">The clock or projected value type.</param>
-    /// <param name="name">The property name.</param>
-    /// <param name="isStatic">The required receiver form.</param>
-    /// <returns>The property type, or null when the member does not match.</returns>
-    private static ITypeSymbol? GetClockPropertyType(ITypeSymbol type, string name, bool isStatic)
-    {
-        var members = type.GetMembers(name);
-        return members.Length == 1
-            && members[0] is IPropertySymbol { DeclaredAccessibility: Accessibility.Public, Parameters.Length: 0 } property
-            && property.IsStatic == isStatic
-            ? property.Type
-            : null;
     }
 }

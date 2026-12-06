@@ -140,5 +140,29 @@ public class Sst2452PureVoidMethodAnalyzerCoverageTests
                     value = 1;
                 }
             }
+
+            class Generic<Task>
+            {
+                [Pure]
+                public Task ReturnsTypeParameterNamedTask() => default;
+            }
             """);
+
+    /// <summary>Checks an unbound <c>[Pure]</c> attribute under error recovery is ignored.</summary>
+    /// <returns>The verification task.</returns>
+    [Test]
+    public async Task UnboundPureAttributeIsCleanAsync()
+    {
+        const string Source = """
+            class C
+            {
+                [Pure]
+                public void M()
+                {
+                }
+            }
+            """;
+        var test = new VerifyPureVoid.Test { CompilerDiagnostics = Microsoft.CodeAnalysis.Testing.CompilerDiagnostics.None, TestCode = Source };
+        await test.RunAsync(CancellationToken.None);
+    }
 }

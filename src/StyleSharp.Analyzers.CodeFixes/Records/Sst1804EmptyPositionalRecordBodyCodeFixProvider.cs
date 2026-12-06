@@ -47,10 +47,7 @@ public sealed class Sst1804EmptyPositionalRecordBodyCodeFixProvider : CodeFixPro
     {
         var semicolon = SyntaxFactory.Token(SyntaxFactory.TriviaList(SyntaxFactory.ElasticMarker), SyntaxKind.SemicolonToken, record.CloseBraceToken.TrailingTrivia);
         var previous = record.OpenBraceToken.GetPreviousToken();
-
-        var updated = previous.IsKind(SyntaxKind.None)
-            ? record
-            : record.ReplaceToken(previous, previous.WithTrailingTrivia(SyntaxFactory.TriviaList()));
+        var updated = record.ReplaceToken(previous, previous.WithTrailingTrivia(SyntaxFactory.TriviaList()));
 
         return updated.Update(
             updated.AttributeLists,

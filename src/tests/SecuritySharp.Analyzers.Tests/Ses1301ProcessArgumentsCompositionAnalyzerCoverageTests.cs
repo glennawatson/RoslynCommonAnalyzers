@@ -60,6 +60,24 @@ public class Ses1301ProcessArgumentsCompositionAnalyzerCoverageTests
             }
             """);
 
+    /// <summary>Verifies a <c>Start</c> call whose second argument names another parameter has no arguments slot to check.</summary>
+    /// <returns>A task that represents the asynchronous test operation.</returns>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    [Test]
+    public Task OtherNamedSecondArgumentIsSilentAsync() =>
+        VerifyAsync(
+            """
+            public class Runner
+            {
+                public void Start(string fileName, string other) { }
+            }
+
+            public class C
+            {
+                public void M(Runner runner, string text) => runner.Start("cmd", other: "a" + text);
+            }
+            """);
+
     /// <summary>Runs an analyzer-only verification.</summary>
     /// <param name="source">The source with diagnostic markup.</param>
     /// <returns>A task that represents the asynchronous test operation.</returns>

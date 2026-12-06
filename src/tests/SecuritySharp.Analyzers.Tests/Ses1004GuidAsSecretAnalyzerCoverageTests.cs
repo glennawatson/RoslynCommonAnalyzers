@@ -49,6 +49,36 @@ public class Ses1004GuidAsSecretAnalyzerCoverageTests
             }
             """);
 
+    /// <summary>Verifies a GUID reaching a secret-named parameter by name or through an indexer is reported, and a tuple element is not.</summary>
+    /// <returns>A task that represents the asynchronous test operation.</returns>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    [Test]
+    public Task NamedIndexerAndTupleArgumentsAreMappedAsync() =>
+        VerifyAsync(
+            """
+            using System;
+
+            public class Store
+            {
+                public string this[Guid secret] => string.Empty;
+            }
+
+            public class C
+            {
+                public void M(Store store)
+                {
+                    var pair = (Guid.NewGuid(), 1);
+                    _ = store[{|SES1004:Guid.NewGuid()|}];
+                    Use(1, secret: {|SES1004:Guid.NewGuid()|});
+                    _ = pair;
+                }
+
+                private static void Use(int count, Guid secret)
+                {
+                }
+            }
+            """);
+
     /// <summary>Runs an analyzer-only verification against the .NET 9 reference assemblies.</summary>
     /// <param name="source">The source with diagnostic markup.</param>
     /// <returns>A task that represents the asynchronous test operation.</returns>

@@ -115,7 +115,8 @@ public sealed class Sst2300DisposePatternAnalyzer : DiagnosticAnalyzer
         // The pattern is owned by the type that first signs the contract. A type whose base is already
         // disposable inherits it and only overrides Dispose(bool) — unless it re-declares a parameterless
         // Dispose() that hides the base's, in which case a `using` on a base-typed variable calls the wrong one.
-        if (ImplementsDisposable(type.BaseType))
+        // A class declared in source always has a base type, object at the least.
+        if (ImplementsDisposable(type.BaseType!))
         {
             ReportHiddenDispose(context, type);
             return;
@@ -241,13 +242,9 @@ public sealed class Sst2300DisposePatternAnalyzer : DiagnosticAnalyzer
     /// <param name="context">The symbol analysis context.</param>
     /// <param name="type">The disposable type.</param>
     /// <param name="disposeBool">The public <c>Dispose(bool)</c> overload.</param>
+    /// <remarks>The overload is a member of a type declared in source, so it is declared in source too.</remarks>
     private static void ReportPublicDisposeBool(in SymbolAnalysisContext context, INamedTypeSymbol type, IMethodSymbol disposeBool)
     {
-        if (disposeBool.Locations.IsEmpty || !disposeBool.Locations[0].IsInSource)
-        {
-            return;
-        }
-
         var replacement = type.IsSealed ? SealedModifiers : OverridableModifiers;
         var properties = type.IsSealed ? SealedDisposeBoolProperties : OverridableDisposeBoolProperties;
         Report(
@@ -262,15 +259,10 @@ public sealed class Sst2300DisposePatternAnalyzer : DiagnosticAnalyzer
     /// <param name="context">The symbol analysis context.</param>
     /// <param name="type">The disposable type.</param>
     /// <param name="clause">The clause the type fails.</param>
-    private static void ReportOnType(in SymbolAnalysisContext context, INamedTypeSymbol type, string clause)
-    {
-        if (type.Locations.IsEmpty || !type.Locations[0].IsInSource)
-        {
-            return;
-        }
-
+    /// <remarks>Symbol actions only see types declared in source, so the first location is in source.</remarks>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    private static void ReportOnType(in SymbolAnalysisContext context, INamedTypeSymbol type, string clause) =>
         Report(context, type.Locations[0], type, clause, null);
-    }
 
     /// <summary>Reports one failed clause.</summary>
     /// <param name="context">The symbol analysis context.</param>
@@ -293,15 +285,10 @@ public sealed class Sst2300DisposePatternAnalyzer : DiagnosticAnalyzer
             clause));
 
     /// <summary>Returns whether a type implements <c>IDisposable</c>.</summary>
-    /// <param name="type">The type to test, which may be null for the base of <c>object</c>.</param>
+    /// <param name="type">The type to test.</param>
     /// <returns><see langword="true"/> when the type signs the disposal contract.</returns>
-    private static bool ImplementsDisposable(INamedTypeSymbol? type)
+    private static bool ImplementsDisposable(INamedTypeSymbol type)
     {
-        if (type is null)
-        {
-            return false;
-        }
-
         var interfaces = type.AllInterfaces;
         for (var i = 0; i < interfaces.Length; i++)
         {
@@ -369,14 +356,11 @@ public sealed class Sst2300DisposePatternAnalyzer : DiagnosticAnalyzer
     /// <summary>Gets the source declaration of a method.</summary>
     /// <param name="method">The method to locate.</param>
     /// <param name="cancellationToken">A token that cancels the operation.</param>
-    /// <returns>The declaration, or <see langword="null"/> when the method has no source.</returns>
-    private static MethodDeclarationSyntax? GetDeclaration(IMethodSymbol method, CancellationToken cancellationToken)
-    {
-        var references = method.DeclaringSyntaxReferences;
-        return references.IsEmpty
-            ? null
-            : references[0].GetSyntax(cancellationToken) as MethodDeclarationSyntax;
-    }
+    /// <returns>The declaration, or <see langword="null"/> when it is not a method declaration.</returns>
+    /// <remarks>The method is a member of a type declared in source, so it has a declaring reference.</remarks>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    private static MethodDeclarationSyntax? GetDeclaration(IMethodSymbol method, CancellationToken cancellationToken) =>
+        method.DeclaringSyntaxReferences[0].GetSyntax(cancellationToken) as MethodDeclarationSyntax;
 
     /// <summary>Reads which of the pattern's two calls a <c>Dispose()</c> body makes.</summary>
     /// <param name="declaration">The <c>Dispose()</c> declaration.</param>

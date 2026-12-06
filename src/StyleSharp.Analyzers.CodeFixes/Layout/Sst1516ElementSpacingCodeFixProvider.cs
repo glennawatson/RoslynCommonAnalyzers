@@ -28,7 +28,7 @@ public sealed class Sst1516ElementSpacingCodeFixProvider : CodeFixProvider
             context,
             "Insert blank line",
             nameof(Sst1516ElementSpacingCodeFixProvider),
-            static (root, diagnostic) => root.FindToken(diagnostic.Location.SourceSpan.Start).Parent?.FirstAncestorOrSelf<MemberDeclarationSyntax>(),
+            static (root, diagnostic) => root.FindToken(diagnostic.Location.SourceSpan.Start).Parent!.FirstAncestorOrSelf<MemberDeclarationSyntax>(),
             InsertBlankLineAsync);
 
     /// <summary>Adds the text changes that fix one diagnostic.</summary>
@@ -38,7 +38,7 @@ public sealed class Sst1516ElementSpacingCodeFixProvider : CodeFixProvider
     /// <param name="changes">The text changes for the whole document.</param>
     internal static void RegisterTextChanges(SourceText text, SyntaxNode root, Diagnostic diagnostic, List<TextChange> changes)
     {
-        if (root.FindToken(diagnostic.Location.SourceSpan.Start).Parent?.FirstAncestorOrSelf<MemberDeclarationSyntax>() is not { } member)
+        if (root.FindToken(diagnostic.Location.SourceSpan.Start).Parent!.FirstAncestorOrSelf<MemberDeclarationSyntax>() is not { } member)
         {
             return;
         }

@@ -95,12 +95,8 @@ public sealed class Sst2420IndexOfSkipsFirstAnalyzer : DiagnosticAnalyzer
     /// <returns><see langword="true"/> for a string, array, span, or list search.</returns>
     private static bool IsIndexSearch(IMethodSymbol method, LazyMetadataType listTypes)
     {
+        // A method a call binds to always belongs to a type.
         var container = method.ContainingType;
-        if (container is null)
-        {
-            return false;
-        }
-
         if (container.SpecialType == SpecialType.System_String
             || container.Name is "Array" or "MemoryExtensions" or "ImmutableArray")
         {

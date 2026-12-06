@@ -2,6 +2,8 @@
 // Glenn Watson and Contributors licenses this file to you under the MIT license.
 // See the LICENSE file in the project root for full license information.
 
+using System.Runtime.CompilerServices;
+
 namespace StyleSharp.Analyzers;
 
 /// <summary>
@@ -35,10 +37,9 @@ public sealed class Sst2439ExceptionAsTemplateArgumentCodeFixProvider : CodeFixP
     /// <param name="diagnostic">The diagnostic to resolve.</param>
     /// <returns>Whether the reported shape can be rewritten.</returns>
     private static bool CanRewrite(SyntaxNode root, Diagnostic diagnostic) =>
-        root.FindNode(diagnostic.Location.SourceSpan)?.FirstAncestorOrSelf<ArgumentSyntax>()is { Parent: ArgumentListSyntax { Parent: InvocationExpressionSyntax } list } argument
+        root.FindNode(diagnostic.Location.SourceSpan).FirstAncestorOrSelf<ArgumentSyntax>()is { Parent: ArgumentListSyntax { Parent: InvocationExpressionSyntax } list } argument
             && DiagnosticPropertyReader.TryGetInt32(diagnostic, LoggerCallAnalyzer.InsertIndexKey, out var insertIndex)
             && DiagnosticPropertyReader.TryGetInt32(diagnostic, LoggerCallAnalyzer.TailStartKey, out _)
-            && list.Arguments.IndexOf(argument) >= 0
             && insertIndex >= 0
             && insertIndex < list.Arguments.Count;
 
@@ -48,7 +49,7 @@ public sealed class Sst2439ExceptionAsTemplateArgumentCodeFixProvider : CodeFixP
     /// <returns>The node replacement, or <see langword="null"/> when the reported shape no longer matches.</returns>
     private static NodeReplacement? TryRewrite(SyntaxNode root, Diagnostic diagnostic)
     {
-        if (root.FindNode(diagnostic.Location.SourceSpan)?.FirstAncestorOrSelf<ArgumentSyntax>() is not { } argument
+        if (root.FindNode(diagnostic.Location.SourceSpan).FirstAncestorOrSelf<ArgumentSyntax>() is not { } argument
             || argument.Parent is not ArgumentListSyntax { Parent: InvocationExpressionSyntax invocation } list
             || !DiagnosticPropertyReader.TryGetInt32(diagnostic, LoggerCallAnalyzer.InsertIndexKey, out var insertIndex)
             || !DiagnosticPropertyReader.TryGetInt32(diagnostic, LoggerCallAnalyzer.TailStartKey, out var tailStart))
@@ -56,27 +57,24 @@ public sealed class Sst2439ExceptionAsTemplateArgumentCodeFixProvider : CodeFixP
             return null;
         }
 
+        // A batch edit nested in the arguments leaves the call's argument count unchanged, so a rewrite that
+        // fitted the original call fits the updated one too.
         var removeIndex = list.Arguments.IndexOf(argument);
-        if (Apply(invocation, insertIndex, removeIndex, tailStart) is not { } rewritten)
-        {
-            return null;
-        }
-
-        return new NodeReplacement(
-            invocation,
-            rewritten,
-            current => current is InvocationExpressionSyntax updated ? Apply(updated, insertIndex, removeIndex, tailStart) ?? current : current);
+        return Apply(invocation, insertIndex, removeIndex, tailStart) is { } rewritten
+            ? new NodeReplacement(
+                invocation,
+                rewritten,
+                current => Apply((InvocationExpressionSyntax)current, insertIndex, removeIndex, tailStart)!)
+            : null;
     }
 
     /// <summary>Hoists the value at a position into the exception argument.</summary>
     /// <param name="invocation">The logging call.</param>
     /// <param name="insertIndex">The position the exception argument is inserted at.</param>
-    /// <param name="removeIndex">The exception value's position.</param>
+    /// <param name="removeIndex">The exception value's position, which is in the call's own argument list.</param>
     /// <param name="tailStart">The first value argument's position.</param>
-    /// <returns>The rewritten call, or <see langword="null"/> when the shape no longer matches.</returns>
-    private static InvocationExpressionSyntax? Apply(InvocationExpressionSyntax invocation, int insertIndex, int removeIndex, int tailStart)
-    {
-        var arguments = invocation.ArgumentList.Arguments;
-        return removeIndex < 0 || removeIndex >= arguments.Count ? null : LoggerExceptionHoist.Rewrite(invocation, arguments[removeIndex].Expression, insertIndex, removeIndex, tailStart);
-    }
+    /// <returns>The rewritten call, or <see langword="null"/> when the insert position is out of range.</returns>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    private static InvocationExpressionSyntax? Apply(InvocationExpressionSyntax invocation, int insertIndex, int removeIndex, int tailStart) =>
+        LoggerExceptionHoist.Rewrite(invocation, invocation.ArgumentList.Arguments[removeIndex].Expression, insertIndex, removeIndex, tailStart);
 }

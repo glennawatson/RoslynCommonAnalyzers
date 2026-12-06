@@ -91,4 +91,24 @@ public class LockTargetAnalyzerCoverageTests
         var test = new VerifyLockTarget.Test { ReferenceAssemblies = AnalyzerFrameworks.Net90, TestCode = Source };
         await test.RunAsync(CancellationToken.None);
     }
+
+    /// <summary>Verifies a typeless lock target under error recovery does not crash weak-identity classification.</summary>
+    /// <returns>The assertion task.</returns>
+    [Test]
+    public async Task NullLiteralLockTargetIsCleanUnderErrorRecoveryAsync()
+    {
+        const string Source = """
+            public class C
+            {
+                public void M()
+                {
+                    lock (null)
+                    {
+                    }
+                }
+            }
+            """;
+        var test = new VerifyLockTarget.Test { ReferenceAssemblies = AnalyzerFrameworks.Net90, CompilerDiagnostics = Microsoft.CodeAnalysis.Testing.CompilerDiagnostics.None, TestCode = Source };
+        await test.RunAsync(CancellationToken.None);
+    }
 }

@@ -23,4 +23,17 @@ public class Sst2800ThrowFromFinallyAnalyzerTests
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public Task ReportsOnlyTheTargetedCaseAsync(string source, CancellationToken cancellationToken) =>
         new Verify.Test { ReferenceAssemblies = AnalyzerFrameworks.Net80, TestCode = source }.RunAsync(cancellationToken);
+
+    /// <summary>Verifies a throw in an assembly attribute argument, outside every member, is not reported.</summary>
+    /// <param name="cancellationToken">A token that cancels the test.</param>
+    /// <returns>A task representing the asynchronous test.</returns>
+    [Test]
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    public Task ThrowOutsideEveryMemberIsNotReportedAsync(CancellationToken cancellationToken) =>
+        new Verify.Test
+        {
+            ReferenceAssemblies = AnalyzerFrameworks.Net80,
+            TestCode = "[assembly: System.Obsolete(null ?? throw null)]",
+            CompilerDiagnostics = Microsoft.CodeAnalysis.Testing.CompilerDiagnostics.None,
+        }.RunAsync(cancellationToken);
 }

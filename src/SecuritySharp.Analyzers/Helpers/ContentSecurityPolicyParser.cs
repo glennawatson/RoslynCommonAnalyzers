@@ -126,6 +126,12 @@ internal static class ContentSecurityPolicyParser
     internal static string DescribePermission(Permission permission, bool reportOnly) =>
         reportOnly ? ReportOnlyDescription(permission) : EnforcedDescription(permission);
 
+    /// <summary>Recognizes an ASCII base64 or base64url data character.</summary>
+    /// <param name="character">The character to classify.</param>
+    /// <returns>Whether the character is allowed before padding.</returns>
+    internal static bool IsBase64Character(char character) =>
+        character is >= 'A' and <= 'Z' or >= 'a' and <= 'z' or >= '0' and <= '9' or '+' or '/' or '-' or '_';
+
     /// <summary>Combines restrictions from policies that the browser enforces together.</summary>
     /// <param name="text">The serialized policy list.</param>
     /// <returns>A permission left unrestricted by every policy, or null.</returns>
@@ -440,12 +446,6 @@ internal static class ContentSecurityPolicyParser
 
         return value.Length > padding;
     }
-
-    /// <summary>Recognizes an ASCII base64 or base64url data character.</summary>
-    /// <param name="character">The character to classify.</param>
-    /// <returns>Whether the character is allowed before padding.</returns>
-    private static bool IsBase64Character(char character) =>
-        character is >= 'A' and <= 'Z' or >= 'a' and <= 'z' or >= '0' and <= '9' or '+' or '/' or '-' or '_';
 
     /// <summary>Reads one token using CSP's ASCII whitespace rules.</summary>
     /// <param name="text">The remaining directive text, advanced past the returned token.</param>

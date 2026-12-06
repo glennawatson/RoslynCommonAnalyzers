@@ -70,11 +70,8 @@ public sealed class RedundantModifierAnalyzer : DiagnosticAnalyzer
     /// <param name="context">The syntax node context.</param>
     private static void AnalyzeRedundantSealedOrPartial(SyntaxNodeAnalysisContext context)
     {
-        if (context.Node is not MemberDeclarationSyntax declaration)
-        {
-            return;
-        }
-
+        // Every kind this action registers is a member declaration.
+        var declaration = (MemberDeclarationSyntax)context.Node;
         var modifiers = declaration.Modifiers;
         var sealedModifier = default(SyntaxToken);
         var partialModifier = default(SyntaxToken);
@@ -150,14 +147,12 @@ public sealed class RedundantModifierAnalyzer : DiagnosticAnalyzer
     /// </remarks>
     private static void AnalyzeRedundantCheckedContext(SyntaxNodeAnalysisContext context)
     {
-        var keyword = context.Node switch
-        {
-            CheckedStatementSyntax statement => statement.Keyword,
-            CheckedExpressionSyntax expression => expression.Keyword,
-            _ => default,
-        };
+        // The action only registers checked and unchecked statements and expressions.
+        var keyword = context.Node is CheckedStatementSyntax statement
+            ? statement.Keyword
+            : ((CheckedExpressionSyntax)context.Node).Keyword;
 
-        if (keyword.RawKind == 0 || ContainsOverflowCapableOperation(context.Node))
+        if (ContainsOverflowCapableOperation(context.Node))
         {
             return;
         }
@@ -229,16 +224,11 @@ public sealed class RedundantModifierAnalyzer : DiagnosticAnalyzer
     /// <param name="context">The syntax node context.</param>
     /// <param name="declaration">The member declaration.</param>
     /// <returns>The declared symbol, or <see langword="null"/> when none is available.</returns>
-    private static ISymbol? GetMemberSymbol(in SyntaxNodeAnalysisContext context, MemberDeclarationSyntax declaration)
-    {
-        if (declaration is BaseFieldDeclarationSyntax field)
-        {
-            var variables = field.Declaration.Variables;
-            return variables.Count == 0 ? null : context.SemanticModel.GetDeclaredSymbol(variables[0], context.CancellationToken);
-        }
-
-        return context.SemanticModel.GetDeclaredSymbol(declaration, context.CancellationToken);
-    }
+    private static ISymbol? GetMemberSymbol(in SyntaxNodeAnalysisContext context, MemberDeclarationSyntax declaration) =>
+        // The parser always gives a field declaration at least one declarator.
+        declaration is BaseFieldDeclarationSyntax field
+            ? context.SemanticModel.GetDeclaredSymbol(field.Declaration.Variables[0], context.CancellationToken)
+            : context.SemanticModel.GetDeclaredSymbol(declaration, context.CancellationToken);
 
     /// <summary>Returns whether a sealed modifier has no effect.</summary>
     /// <param name="declaration">The declaration.</param>
@@ -268,21 +258,14 @@ public sealed class RedundantModifierAnalyzer : DiagnosticAnalyzer
     /// <param name="context">The syntax node context.</param>
     /// <param name="declaration">The declaration.</param>
     /// <returns><see langword="true"/> when only one declaration exists and no partial member requires the modifier.</returns>
-    private static bool IsSinglePart(in SyntaxNodeAnalysisContext context, MemberDeclarationSyntax declaration)
-    {
-        if (declaration is TypeDeclarationSyntax type && HasPartialMember(type))
-        {
-            return false;
-        }
-
-        if (declaration is not TypeDeclarationSyntax
-            && ModifierListHelper.Contains(declaration.Modifiers, SyntaxKind.PartialKeyword))
-        {
-            return false;
-        }
-
-        return context.SemanticModel.GetDeclaredSymbol(declaration, context.CancellationToken)?.DeclaringSyntaxReferences.Length == 1;
-    }
+    /// <remarks>
+    /// Only called for a declaration that carries <c>partial</c>. A partial member always needs its other part,
+    /// so only a type can be a lone part, and a type declaration always declares a symbol.
+    /// </remarks>
+    private static bool IsSinglePart(in SyntaxNodeAnalysisContext context, MemberDeclarationSyntax declaration) =>
+        declaration is TypeDeclarationSyntax type
+            && !HasPartialMember(type)
+            && context.SemanticModel.GetDeclaredSymbol(type, context.CancellationToken)!.DeclaringSyntaxReferences.Length == 1;
 
     /// <summary>Returns whether an immediate member requires its containing type to be partial.</summary>
     /// <param name="type">The type declaration.</param>

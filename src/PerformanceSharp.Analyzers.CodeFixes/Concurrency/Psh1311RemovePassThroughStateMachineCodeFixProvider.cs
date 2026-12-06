@@ -58,14 +58,15 @@ public sealed class Psh1311RemovePassThroughStateMachineCodeFixProvider : CodeFi
     private static NodeReplacement? TryRewrite(SyntaxNode root, Diagnostic diagnostic)
     {
         var node = root.FindNode(diagnostic.Location.SourceSpan);
-        return !Psh1311RemovePassThroughStateMachineAnalyzer.TryGetShape(node, out _, out _, out _)
-            ? null
-            : node switch
+        if (!Psh1311RemovePassThroughStateMachineAnalyzer.TryGetShape(node, out _, out _, out _))
         {
-            MethodDeclarationSyntax method => new NodeReplacement(method, Rewrite(method)),
-            LocalFunctionStatementSyntax localFunction => new NodeReplacement(localFunction, Rewrite(localFunction)),
-            _ => null,
-        };
+            return null;
+        }
+
+        // TryGetShape accepts only methods and local functions.
+        return node is MethodDeclarationSyntax method
+            ? new NodeReplacement(method, Rewrite(method))
+            : new NodeReplacement(node, Rewrite((LocalFunctionStatementSyntax)node));
     }
 
     /// <summary>Builds the non-async replacement for a pass-through method declaration.</summary>

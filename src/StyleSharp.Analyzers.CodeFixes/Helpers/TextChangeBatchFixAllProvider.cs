@@ -28,13 +28,9 @@ internal sealed class TextChangeBatchFixAllProvider : DocumentBasedFixAllProvide
     }
 
     /// <inheritdoc/>
+    /// <remarks>The fix-all engine groups diagnostics by document and only calls a document that has at least one.</remarks>
     protected override async Task<Document?> FixAllAsync(FixAllContext fixAllContext, Document document, ImmutableArray<Diagnostic> diagnostics)
     {
-        if (diagnostics.IsEmpty)
-        {
-            return document;
-        }
-
         var root = await document.GetRequiredSyntaxRootAsync(fixAllContext.CancellationToken).ConfigureAwait(false);
         var text = await document.GetTextAsync(fixAllContext.CancellationToken).ConfigureAwait(false);
 

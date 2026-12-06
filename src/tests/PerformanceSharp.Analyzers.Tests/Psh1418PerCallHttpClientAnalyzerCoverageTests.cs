@@ -109,6 +109,27 @@ public class Psh1418PerCallHttpClientAnalyzerCoverageTests
         await RunAsync(Source, null, OutputKind.DynamicallyLinkedLibrary);
     }
 
+    /// <summary>Verifies a target-typed construction with no target type to spell, while the code is being written, is left alone.</summary>
+    /// <param name="statement">The incomplete statement.</param>
+    /// <returns>A task that represents the asynchronous test operation.</returns>
+    [Test]
+    [Arguments("using (new()) { }")]
+    [Arguments("new().Dispose();")]
+    public async Task TargetTypedConstructionWithoutTargetIsCleanAsync(string statement)
+    {
+        var source = $$"""
+                       public class C
+                       {
+                           public void M()
+                           {
+                               {{statement}}
+                           }
+                       }
+                       """;
+        var test = new Verify.Test { ReferenceAssemblies = AnalyzerFrameworks.Net90, TestCode = source, CompilerDiagnostics = Microsoft.CodeAnalysis.Testing.CompilerDiagnostics.None };
+        await test.RunAsync(CancellationToken.None);
+    }
+
     /// <summary>Runs the analyzer over a console application, with an optional extra source file.</summary>
     /// <param name="source">The source with diagnostic markup.</param>
     /// <param name="extraSource">An extra source file, or null.</param>

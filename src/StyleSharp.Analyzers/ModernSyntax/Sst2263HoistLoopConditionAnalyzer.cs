@@ -24,9 +24,15 @@ public sealed class Sst2263HoistLoopConditionAnalyzer : DiagnosticAnalyzer
     {
         context.EnableConcurrentExecution();
         context.ConfigureGeneratedCodeAnalysis(GeneratedCodeAnalysisFlags.None);
-        context.RegisterSyntaxNodeAction(Analyze, SyntaxKind.WhileStatement);
-        context.RegisterSyntaxNodeAction(Analyze, SyntaxKind.ForStatement);
+        context.RegisterSyntaxNodeAction(Analyze, SyntaxKind.WhileStatement, SyntaxKind.ForStatement);
     }
+
+    /// <summary>Returns whether a loop is an infinite loop with a hoistable leading guard.</summary>
+    /// <param name="loop">The loop statement.</param>
+    /// <returns><see langword="true"/> when the loop is a condition-hoist shape.</returns>
+    internal static bool CanHoist(StatementSyntax loop) =>
+        IsInfiniteLoop(loop, out var block)
+            && (IsIfElseBreak(block) || IsGuardThenBreak(block));
 
     /// <summary>Matches a hoistable infinite loop and returns the header condition and the resulting body.</summary>
     /// <param name="loop">The loop statement.</param>
@@ -46,13 +52,30 @@ public sealed class Sst2263HoistLoopConditionAnalyzer : DiagnosticAnalyzer
     private static void Analyze(SyntaxNodeAnalysisContext context)
     {
         var loop = (StatementSyntax)context.Node;
-        if (!TryGetHoist(loop, out _, out _))
+        if (!CanHoist(loop))
         {
             return;
         }
 
         context.ReportDiagnostic(DiagnosticHelper.Create(ModernSyntaxRules.HoistLoopCondition, loop.GetFirstToken().GetLocation()));
     }
+
+    /// <summary>Returns whether a block matches the <c>if (cond) { work } else break;</c> shape without constructing syntax.</summary>
+    /// <param name="block">The loop body block.</param>
+    /// <returns><see langword="true"/> when the block matches.</returns>
+    private static bool IsIfElseBreak(BlockSyntax block) =>
+        block.Statements.Count == 1
+            && block.Statements[0] is IfStatementSyntax { Else: { } elseClause } ifElse
+            && IsBreakOnly(elseClause.Statement)
+            && !IsEmpty(ifElse.Statement);
+
+    /// <summary>Returns whether a block matches a leading <c>if (!cond) break;</c> guard followed by work.</summary>
+    /// <param name="block">The loop body block.</param>
+    /// <returns><see langword="true"/> when the block matches.</returns>
+    private static bool IsGuardThenBreak(BlockSyntax block) =>
+        block.Statements.Count >= 2
+            && block.Statements[0] is IfStatementSyntax { Else: null } guard
+            && IsBreakOnly(guard.Statement);
 
     /// <summary>Matches the <c>if (cond) { work } else break;</c> shape, where the else only breaks.</summary>
     /// <param name="block">The loop body block.</param>
@@ -61,16 +84,14 @@ public sealed class Sst2263HoistLoopConditionAnalyzer : DiagnosticAnalyzer
     /// <returns><see langword="true"/> when the block matches.</returns>
     private static bool TryMatchIfElseBreak(BlockSyntax block, out ExpressionSyntax condition, out StatementSyntax body)
     {
-        condition = null!;
-        body = null!;
-        if (block.Statements.Count != 1
-            || block.Statements[0] is not IfStatementSyntax { Else: { } elseClause } ifElse
-            || !IsBreakOnly(elseClause.Statement)
-            || IsEmpty(ifElse.Statement))
+        if (!IsIfElseBreak(block))
         {
+            condition = null!;
+            body = null!;
             return false;
         }
 
+        var ifElse = (IfStatementSyntax)block.Statements[0];
         condition = ifElse.Condition;
         body = ifElse.Statement;
         return true;
@@ -83,15 +104,14 @@ public sealed class Sst2263HoistLoopConditionAnalyzer : DiagnosticAnalyzer
     /// <returns><see langword="true"/> when the block matches.</returns>
     private static bool TryMatchGuardThenBreak(BlockSyntax block, out ExpressionSyntax condition, out StatementSyntax body)
     {
-        condition = null!;
-        body = null!;
-        if (block.Statements.Count < 2
-            || block.Statements[0] is not IfStatementSyntax { Else: null } guard
-            || !IsBreakOnly(guard.Statement))
+        if (!IsGuardThenBreak(block))
         {
+            condition = null!;
+            body = null!;
             return false;
         }
 
+        var guard = (IfStatementSyntax)block.Statements[0];
         condition = Negate(guard.Condition);
         body = block.WithStatements(block.Statements.RemoveAt(0));
         return true;

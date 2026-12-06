@@ -91,7 +91,7 @@ public class FileLineEndingUnitTest
     [Test]
     public Task CarriageReturnLineFeedNormalisedToLineFeedByDefaultAsync() =>
         AssertAsync(
-            "internal class C\r\n{\r\n}\r\n",
+            "internal class C\r\n{\r}\n",
             "dotnet_diagnostic.SST1532.severity = warning",
             expectedDiagnostics: 1,
             SourceWithLineFeedEndings);

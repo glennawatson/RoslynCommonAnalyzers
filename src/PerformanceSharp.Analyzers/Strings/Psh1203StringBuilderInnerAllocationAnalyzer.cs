@@ -110,15 +110,7 @@ public sealed class Psh1203StringBuilderInnerAllocationAnalyzer : DiagnosticAnal
             return;
         }
 
-        var suggestion = shape switch
-        {
-            InnerCallShape.Format when IsStringFormat(context.SemanticModel, inner!, context.CancellationToken) => AppendFormatSuggestion,
-            InnerCallShape.ToString when IsTypedAppendToString(context.SemanticModel, inner!, innerAccess!, surface, context.CancellationToken) => TypedAppendSuggestion,
-            InnerCallShape.Substring when IsStringSubstring(context.SemanticModel, inner!, context.CancellationToken) => AppendSegmentSuggestion,
-            _ => null,
-        };
-
-        if (suggestion is null)
+        if (SelectSuggestion(context.SemanticModel, shape, inner!, innerAccess!, surface, context.CancellationToken) is not { } suggestion)
         {
             return;
         }
@@ -129,6 +121,30 @@ public sealed class Psh1203StringBuilderInnerAllocationAnalyzer : DiagnosticAnal
             name.Span,
             suggestion));
     }
+
+    /// <summary>Binds the inner call and returns the builder method the user should call instead.</summary>
+    /// <param name="model">The semantic model.</param>
+    /// <param name="shape">The matched inner call shape, never <see cref="InnerCallShape.None"/>.</param>
+    /// <param name="inner">The inner call passed as the Append argument.</param>
+    /// <param name="innerAccess">The inner call's member access.</param>
+    /// <param name="surface">The string builder overloads available in this compilation.</param>
+    /// <param name="cancellationToken">A token that cancels the operation.</param>
+    /// <returns>The suggested builder method, or <see langword="null"/> when the inner call binds to something else.</returns>
+    private static string? SelectSuggestion(
+        SemanticModel model,
+        InnerCallShape shape,
+        InvocationExpressionSyntax inner,
+        MemberAccessExpressionSyntax innerAccess,
+        in StringBuilderAppendSurface surface,
+        CancellationToken cancellationToken) =>
+        shape switch
+        {
+            InnerCallShape.Format => IsStringFormat(model, inner, cancellationToken) ? AppendFormatSuggestion : null,
+            InnerCallShape.ToString => IsTypedAppendToString(model, inner, innerAccess, surface, cancellationToken) ? TypedAppendSuggestion : null,
+
+            // The caller returned on None, so the remaining shape is Substring.
+            _ => IsStringSubstring(model, inner, cancellationToken) ? AppendSegmentSuggestion : null,
+        };
 
     /// <summary>Runs the syntax-only checks: member name, argument count, and inner call shape.</summary>
     /// <param name="invocation">The invocation to inspect.</param>
@@ -250,11 +266,8 @@ public sealed class Psh1203StringBuilderInnerAllocationAnalyzer : DiagnosticAnal
             return false;
         }
 
-        if (model.GetTypeInfo(innerAccess.Expression, cancellationToken).Type is not { } receiverType)
-        {
-            return false;
-        }
-
+        // ToString bound as an instance method, so its receiver is a typed value.
+        var receiverType = model.GetTypeInfo(innerAccess.Expression, cancellationToken).Type!;
         return receiverType.SpecialType == SpecialType.System_String || surface.HasTypedAppend(receiverType.SpecialType);
     }
 

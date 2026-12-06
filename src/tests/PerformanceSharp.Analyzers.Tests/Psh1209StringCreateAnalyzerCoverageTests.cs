@@ -175,6 +175,27 @@ public class Psh1209StringCreateAnalyzerCoverageTests
         await test.RunAsync(CancellationToken.None);
     }
 
+    /// <summary>Verifies a buffer copied from a receiver with no type, while the code is being written, is left alone.</summary>
+    /// <returns>A task that represents the asynchronous test operation.</returns>
+    [Test]
+    public async Task ReceiverWithoutTypeIsCleanAsync()
+    {
+        const string Source = """
+            public class C
+            {
+                public string M()
+                {
+                    var chars = System.ToCharArray();
+                    chars[0] = 'x';
+                    return new string(chars);
+                }
+            }
+            """;
+        var test = new Verify.Test { ReferenceAssemblies = AnalyzerFrameworks.Net90, TestCode = Source, CompilerDiagnostics = Microsoft.CodeAnalysis.Testing.CompilerDiagnostics.None };
+
+        await test.RunAsync(CancellationToken.None);
+    }
+
     /// <summary>Runs an analyzer verification against the .NET 9 reference assemblies.</summary>
     /// <param name="source">The source with diagnostic markup.</param>
     /// <returns>A task that represents the asynchronous test operation.</returns>

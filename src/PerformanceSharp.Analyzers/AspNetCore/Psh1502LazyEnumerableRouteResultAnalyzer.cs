@@ -145,12 +145,8 @@ public sealed class Psh1502LazyEnumerableRouteResultAnalyzer : DiagnosticAnalyze
             return;
         }
 
-        if (method.Body is not { } body)
-        {
-            return;
-        }
-
-        AnalyzeReturnStatements(context, body, model);
+        // IsCandidateActionShape already rejected a method with neither body form.
+        AnalyzeReturnStatements(context, method.Body!, model);
     }
 
     /// <summary>Analyzes a lambda body, whether it is an expression or a block of return statements.</summary>
@@ -165,12 +161,8 @@ public sealed class Psh1502LazyEnumerableRouteResultAnalyzer : DiagnosticAnalyze
             return;
         }
 
-        if (body is not BlockSyntax block)
-        {
-            return;
-        }
-
-        AnalyzeReturnStatements(context, block, model);
+        // A lambda body that is not an expression is a block.
+        AnalyzeReturnStatements(context, (BlockSyntax)body, model);
     }
 
     /// <summary>Reports every deferred returned expression in a block, skipping nested function bodies.</summary>
@@ -298,11 +290,12 @@ public sealed class Psh1502LazyEnumerableRouteResultAnalyzer : DiagnosticAnalyze
     /// <summary>Returns whether a namespace is <c>Microsoft.AspNetCore.Builder</c>.</summary>
     /// <param name="ns">The namespace to test.</param>
     /// <returns><see langword="true"/> when the namespace is the ASP.NET Core routing namespace.</returns>
+    /// <remarks>A namespace with a non-empty name is never the global one, so it always has a containing namespace.</remarks>
     private static bool IsRoutingNamespace(INamespaceSymbol ns) =>
-        ns is { Name: "Builder" }
-            && ns.ContainingNamespace is { Name: "AspNetCore" } aspNetCore
-            && aspNetCore.ContainingNamespace is { Name: "Microsoft" } microsoft
-            && microsoft.ContainingNamespace is { IsGlobalNamespace: true };
+        ns.Name == "Builder"
+            && ns.ContainingNamespace.Name == "AspNetCore"
+            && ns.ContainingNamespace.ContainingNamespace.Name == "Microsoft"
+            && ns.ContainingNamespace.ContainingNamespace.ContainingNamespace.IsGlobalNamespace;
 
     /// <summary>Returns whether a return type, after unwrapping a task wrapper, is exactly <c>IEnumerable&lt;T&gt;</c>.</summary>
     /// <param name="returnType">The declared or inferred return type.</param>

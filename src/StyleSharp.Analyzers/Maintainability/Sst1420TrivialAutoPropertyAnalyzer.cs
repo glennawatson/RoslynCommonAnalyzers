@@ -149,7 +149,7 @@ public sealed class Sst1420TrivialAutoPropertyAnalyzer : DiagnosticAnalyzer
                 out _,
                 out var variable,
                 out var field)
-            || ((property.AccessorList is not { Accessors.Count: > 1 } || variable?.Initializer is not null)
+            || ((property.AccessorList is not { Accessors.Count: > 1 } || variable!.Initializer is not null)
                 && !LanguageVersions.IsAtLeast(property, LanguageVersion.CSharp6))
             || !HasPropertyType(context.SemanticModel, property, field!, context.CancellationToken)
             || !HasOnlyTrivialAccessors(

@@ -24,7 +24,9 @@ public class Sst2326InterfaceToConcreteCastAnalyzerCoverageTests
                     void Use(IEnumerable<int> items)
                     {
                         var list = ({|SST2326:List<int>|})items;
+                        var queue = (Queue<int>)items;
                         _ = list;
+                        _ = queue;
                     }
                 }
                 """,

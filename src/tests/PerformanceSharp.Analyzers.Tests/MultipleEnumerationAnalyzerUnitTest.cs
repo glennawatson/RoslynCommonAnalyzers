@@ -94,6 +94,7 @@ public class MultipleEnumerationAnalyzerUnitTest
     [Test]
     [Arguments("foreach (var x in source.Where(x => x > 0)) { } foreach (var x in {|PSH1125:source|}.Where(x => x > 1)) { }")]
     [Arguments("try { _ = source.Count(); } finally { _ = {|PSH1125:source|}.Count(); }")]
+    [Arguments("try { } catch { _ = source.Count(); } finally { _ = {|PSH1125:source|}.Count(); }")]
     [Arguments("if (source.Any()) { _ = {|PSH1125:source|}.First(); }")]
     [Arguments("_ = source.Any() ? {|PSH1125:source|}.First() : 0;")]
     [Arguments("_ = source.Count() switch { _ => {|PSH1125:source|}.First() };")]

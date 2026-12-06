@@ -19,7 +19,7 @@ internal static class SwappedArgumentCodeFix
     internal static NodeReplacement? TryBuildSwap(SyntaxNode root, Diagnostic diagnostic, string swapWithKey)
     {
         if (!DiagnosticPropertyReader.TryGetInt32(diagnostic, swapWithKey, out var partner)
-            || root.FindNode(diagnostic.Location.SourceSpan)?.FirstAncestorOrSelf<ArgumentSyntax>() is not { } argument
+            || root.FindNode(diagnostic.Location.SourceSpan).FirstAncestorOrSelf<ArgumentSyntax>() is not { } argument
             || argument.Parent is not ArgumentListSyntax list)
         {
             return null;
@@ -36,7 +36,7 @@ internal static class SwappedArgumentCodeFix
     /// <returns>Whether the reported pair can be swapped.</returns>
     internal static bool CanSwap(SyntaxNode root, Diagnostic diagnostic, string swapWithKey) =>
         DiagnosticPropertyReader.TryGetInt32(diagnostic, swapWithKey, out var partner)
-            && root.FindNode(diagnostic.Location.SourceSpan)?.FirstAncestorOrSelf<ArgumentSyntax>() is { Parent: ArgumentListSyntax list } argument
+            && root.FindNode(diagnostic.Location.SourceSpan).FirstAncestorOrSelf<ArgumentSyntax>() is { Parent: ArgumentListSyntax list } argument
             && IsSwappablePair(list, list.Arguments.IndexOf(argument), partner);
 
     /// <summary>Returns whether both positions still exist in the list and are distinct.</summary>

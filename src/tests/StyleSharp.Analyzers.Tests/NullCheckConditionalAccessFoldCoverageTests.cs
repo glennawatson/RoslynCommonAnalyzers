@@ -4,6 +4,7 @@
 
 using System.Runtime.CompilerServices;
 using Microsoft.CodeAnalysis.CSharp;
+using Microsoft.CodeAnalysis.Testing;
 using Verify = StyleSharp.Analyzers.Tests.CSharpAnalyzerVerifier<StyleSharp.Analyzers.Sst2285FoldNullCheckIntoConditionalAccessAnalyzer>;
 
 namespace StyleSharp.Analyzers.Tests;
@@ -64,6 +65,10 @@ public class NullCheckConditionalAccessFoldCoverageTests
             public class Box
             {
                 public bool Value => true;
+
+                public int[] Items => new[] { 1 };
+
+                public object Self => this;
             }
 
             public class C
@@ -71,6 +76,29 @@ public class NullCheckConditionalAccessFoldCoverageTests
                 public bool ValueProperty(Box box) => {|SST2285:box != null && box.Value|};
 
                 public bool ThroughCall(string text) => {|SST2285:text != null && text.Trim().Length > 0|};
+
+                public bool ThroughElement(Box box) => {|SST2285:box != null && box.Items[0] > 0|};
+
+                public bool RightMentionsReceiver(Box box) => box != null && box.Self == box;
             }
             """);
+
+    /// <summary>Verifies a method-group member access with a null natural type is left alone.</summary>
+    /// <returns>A task representing the asynchronous operation.</returns>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    [Test]
+    public Task TypelessMemberUseIsCleanAsync() =>
+        new Verify.Test
+        {
+            CompilerDiagnostics = CompilerDiagnostics.None,
+            TestCode = """
+                public class C
+                {
+                    public void M(string text)
+                    {
+                        _ = text != null && text.Trim;
+                    }
+                }
+                """,
+        }.RunAsync(CancellationToken.None);
 }

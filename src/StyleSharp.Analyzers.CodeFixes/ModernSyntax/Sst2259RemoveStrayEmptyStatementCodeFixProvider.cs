@@ -66,26 +66,37 @@ public sealed class Sst2259RemoveStrayEmptyStatementCodeFixProvider : CodeFixPro
         return type switch
         {
             RecordDeclarationSyntax declaration => RemoveRecordSemicolon(declaration, newCloseBrace),
+
+            // Records were handled above, and the rule only reports classes, structs, interfaces, records and enums.
             TypeDeclarationSyntax declaration => TypeDeclarationRewrite.WithBody(
                 declaration,
                 declaration.ParameterList,
                 declaration.BaseList,
                 declaration.Members,
                 newCloseBrace,
-                default) ?? type,
-            EnumDeclarationSyntax declaration => declaration.Update(
-                declaration.AttributeLists,
-                declaration.Modifiers,
-                declaration.EnumKeyword,
-                declaration.Identifier,
-                declaration.BaseList,
-                declaration.OpenBraceToken,
-                declaration.Members,
-                newCloseBrace,
-                default),
-            _ => type,
+                default)!,
+
+            // An enum is the only other kind of base type declaration.
+            _ => RemoveEnumSemicolon((EnumDeclarationSyntax)type, newCloseBrace),
         };
     }
+
+    /// <summary>Removes an enum's semicolon while retaining its declaration children.</summary>
+    /// <param name="declaration">The enum declaration.</param>
+    /// <param name="closeBrace">The closing brace carrying the semicolon's trailing trivia.</param>
+    /// <returns>The enum without its trailing semicolon.</returns>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    private static EnumDeclarationSyntax RemoveEnumSemicolon(EnumDeclarationSyntax declaration, in SyntaxToken closeBrace) =>
+        declaration.Update(
+            declaration.AttributeLists,
+            declaration.Modifiers,
+            declaration.EnumKeyword,
+            declaration.Identifier,
+            declaration.BaseList,
+            declaration.OpenBraceToken,
+            declaration.Members,
+            closeBrace,
+            default);
 
     /// <summary>Removes a record's semicolon while retaining its declaration children.</summary>
     /// <param name="declaration">The record declaration.</param>

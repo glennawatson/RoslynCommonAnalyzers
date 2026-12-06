@@ -2,6 +2,8 @@
 // Glenn Watson and Contributors licenses this file to you under the MIT license.
 // See the LICENSE file in the project root for full license information.
 
+using System.Runtime.CompilerServices;
+
 namespace StyleSharp.Analyzers;
 
 /// <summary>
@@ -145,7 +147,7 @@ public sealed class Sst2282ReferenceEqualsNullPatternAnalyzer : DiagnosticAnalyz
     /// <param name="node">A node in the tree.</param>
     /// <param name="negated">Whether the rewrite is the negated <c>is not null</c> form.</param>
     /// <returns><see langword="true"/> when the constant null pattern (C# 7) — or the <c>not</c> pattern (C# 9) when negated — is available.</returns>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
     private static bool SupportsRequiredPattern(SyntaxNode node, bool negated) =>
-        node.SyntaxTree.Options is CSharpParseOptions options
-            && options.LanguageVersion >= (negated ? LanguageVersion.CSharp9 : LanguageVersion.CSharp7);
+        LanguageVersions.IsAtLeast(node, negated ? LanguageVersion.CSharp9 : LanguageVersion.CSharp7);
 }

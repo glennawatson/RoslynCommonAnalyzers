@@ -3,6 +3,7 @@
 // See the LICENSE file in the project root for full license information.
 
 using System.Runtime.CompilerServices;
+using Microsoft.CodeAnalysis.Testing;
 using Verify = StyleSharp.Analyzers.Tests.CSharpAnalyzerVerifier<StyleSharp.Analyzers.Sst2234NullableShorthandAnalyzer>;
 
 namespace StyleSharp.Analyzers.Tests;
@@ -39,4 +40,30 @@ public class Sst2234NullableShorthandAnalyzerCoverageTests
                 public bool M() => System.Nullable<int>.Equals(1, 2);
             }
             """);
+
+    /// <summary>Verifies non-nameof argument positions still evaluate the surrounding construct.</summary>
+    /// <returns>A task representing the asynchronous operation.</returns>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    [Test]
+    public Task NonNameofArgumentPositionsAreEvaluatedAsync() =>
+        new Verify.Test
+        {
+            CompilerDiagnostics = CompilerDiagnostics.None,
+            TestCode = """
+                public class C
+                {
+                    public int this[object key] => 0;
+
+                    public void Call(object value) { _ = value; }
+
+                    public void M()
+                    {
+                        _ = nameof(System.Nullable<int>);
+                        _ = this[System.{|SST2234:Nullable<int>|}];
+                        this.Call(System.{|SST2234:Nullable<int>|});
+                        Call(System.{|SST2234:Nullable<int>|});
+                    }
+                }
+                """,
+        }.RunAsync(CancellationToken.None);
 }

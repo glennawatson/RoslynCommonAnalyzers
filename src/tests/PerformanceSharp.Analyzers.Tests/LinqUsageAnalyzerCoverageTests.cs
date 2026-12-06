@@ -17,6 +17,24 @@ public class LinqUsageAnalyzerCoverageTests
     /// <summary>The editorconfig that enables the hot-path rule as a warning.</summary>
     private const string Config = "root = true\n[*.cs]\ndotnet_diagnostic.PSH1100.severity = warning\nperformancesharp.avoid_linq_on_hot_path = true\n";
 
+    /// <summary>Produces every predicate terminal name with each one of its characters replaced in turn.</summary>
+    /// <returns>The changed names.</returns>
+    public static IEnumerable<string> OneCharacterChangedPredicateTerminalNames()
+    {
+        string[] names = ["Any", "Count", "First", "FirstOrDefault", "Last", "LastOrDefault", "Single", "SingleOrDefault"];
+        foreach (var name in names)
+        {
+            for (var i = 0; i < name.Length; i++)
+            {
+                yield return string.Create(name.Length, (Name: name, Index: i), static (span, state) =>
+                {
+                    state.Name.AsSpan().CopyTo(span);
+                    span[state.Index] = '#';
+                });
+            }
+        }
+    }
+
     /// <summary>Verifies an unqualified call to a user method that shares a LINQ operator name is not reported.</summary>
     /// <returns>A task that represents the asynchronous test operation.</returns>
     [Test]
@@ -108,6 +126,67 @@ public class LinqUsageAnalyzerCoverageTests
 
         await RunAsync(Source);
     }
+
+    /// <summary>Verifies the hot-path operator names match exactly, including names of the same length that are not operators.</summary>
+    /// <param name="name">The method name.</param>
+    /// <param name="expected">Whether the name is a hot-path operator.</param>
+    /// <returns>A task that represents the asynchronous test operation.</returns>
+    [Test]
+    [Arguments("Aggregate", true)]
+    [Arguments("All", true)]
+    [Arguments("Any", true)]
+    [Arguments("Contains", true)]
+    [Arguments("Count", true)]
+    [Arguments("Max", true)]
+    [Arguments("Min", true)]
+    [Arguments("Sum", true)]
+    [Arguments("Zip", true)]
+    [Arguments("Add", false)]
+    [Arguments("Mix", false)]
+    [Arguments("Sun", false)]
+    [Arguments("Coun", false)]
+    [Arguments("Clear", false)]
+    [Arguments("Aggregates", false)]
+    [Arguments("Aggregat", false)]
+    [Arguments("Contain", false)]
+    [Arguments("Continue", false)]
+    [Arguments("", false)]
+    public async Task HotPathOperatorNamesMatchExactlyAsync(string name, bool expected) =>
+        await Assert.That(LinqUsageAnalyzer.IsHotPathLinqMethodName(name)).IsEqualTo(expected);
+
+    /// <summary>Verifies the predicate terminal names match exactly, including names of the same length that are not terminals.</summary>
+    /// <param name="name">The method name.</param>
+    /// <param name="expected">Whether the terminal has a predicate overload.</param>
+    /// <returns>A task that represents the asynchronous test operation.</returns>
+    [Test]
+    [Arguments("Any", true)]
+    [Arguments("Count", true)]
+    [Arguments("First", true)]
+    [Arguments("FirstOrDefault", true)]
+    [Arguments("Last", true)]
+    [Arguments("LastOrDefault", true)]
+    [Arguments("Single", true)]
+    [Arguments("SingleOrDefault", true)]
+    [Arguments("All", false)]
+    [Arguments("Clear", false)]
+    [Arguments("Fast", false)]
+    [Arguments("Simple", false)]
+    [Arguments("FirstOrDefaults", false)]
+    [Arguments("SingleOrDefaulT", false)]
+    [Arguments("LastOrDefaulT", false)]
+    [Arguments("FirstOrDefaulT", false)]
+    [Arguments("Where", false)]
+    [Arguments("", false)]
+    public async Task PredicateTerminalNamesMatchExactlyAsync(string name, bool expected) =>
+        await Assert.That(LinqUsageAnalyzer.IsPredicateTerminalName(name)).IsEqualTo(expected);
+
+    /// <summary>Verifies a name that differs from a predicate terminal in any single character is not one.</summary>
+    /// <param name="name">A predicate terminal name with one character changed.</param>
+    /// <returns>A task that represents the asynchronous test operation.</returns>
+    [Test]
+    [MethodDataSource(nameof(OneCharacterChangedPredicateTerminalNames))]
+    public async Task OneCharacterChangedPredicateTerminalIsNotMatchedAsync(string name) =>
+        await Assert.That(LinqUsageAnalyzer.IsPredicateTerminalName(name)).IsFalse();
 
     /// <summary>Runs the analyzer with the hot-path rule enabled.</summary>
     /// <param name="source">The source with diagnostic markup.</param>

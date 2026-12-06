@@ -66,7 +66,7 @@ public sealed class Sst2703RouteConstraintTypeMismatchAnalyzer : DiagnosticAnaly
         HashSet<ISymbol>? reported = null;
         for (var i = 0; i < attributes.Length; i++)
         {
-            if (attributes[i].AttributeClass?.Name != "RouteAttribute" || !TryGetTemplate(attributes[i], out var template))
+            if (attributes[i].AttributeClass!.Name != "RouteAttribute" || !TryGetTemplate(attributes[i], out var template))
             {
                 continue;
             }

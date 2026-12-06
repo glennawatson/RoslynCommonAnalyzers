@@ -64,15 +64,9 @@ public sealed class Sst1527ArrowTokenNewLineAnalyzer : DiagnosticAnalyzer
     /// </remarks>
     private static bool SitsAcrossADirective(SyntaxToken arrow)
     {
+        // The parser always attaches a directive to the leading trivia of the token after it, never to the
+        // trailing trivia of the token before, so the arrow's leading trivia is the only place to look.
         foreach (var trivia in arrow.LeadingTrivia)
-        {
-            if (trivia.IsDirective)
-            {
-                return true;
-            }
-        }
-
-        foreach (var trivia in arrow.GetPreviousToken().TrailingTrivia)
         {
             if (trivia.IsDirective)
             {

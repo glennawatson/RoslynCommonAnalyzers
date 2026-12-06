@@ -55,8 +55,7 @@ public sealed class Sst2258RemoveRedundantDelegateCreationAnalyzer : DiagnosticA
             return false;
         }
 
-        var typeInfo = model.GetTypeInfo(creation, cancellationToken);
-        if ((typeInfo.Type ?? typeInfo.ConvertedType) is not INamedTypeSymbol { TypeKind: TypeKind.Delegate } delegateType)
+        if (model.GetTypeInfo(creation, cancellationToken).Type is not INamedTypeSymbol { TypeKind: TypeKind.Delegate } delegateType)
         {
             return false;
         }

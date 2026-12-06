@@ -369,10 +369,16 @@ public class ThisEscapesConstructorAnalyzerUnitTest
 
                 private readonly Helper _chained;
 
+                private Helper OwnProperty { get; set; }
+
+                private static Helper StaticProperty { get; set; }
+
                 public C()
                 {
                     _helper = Extensions.ToHelper("value", this);
                     _chained = "value".ToHelper(this);
+                    OwnProperty = Extensions.ToHelper("value", this);
+                    StaticProperty = Extensions.ToHelper("value", {|SST2403:this|});
                 }
             }
             """);

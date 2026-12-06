@@ -51,7 +51,7 @@ public sealed class Sst1709AlmostExtensionMethodAnalyzer : DiagnosticAnalyzer
         }
 
         var parameters = method.ParameterList.Parameters;
-        return parameters.Count > 0 && parameters[0] is { Type: not null, Modifiers.Count: 0 };
+        return parameters.Count > 0 && parameters[0].Modifiers.Count == 0;
     }
 
     /// <summary>Reports an almost-extension helper when the language supports extension blocks.</summary>

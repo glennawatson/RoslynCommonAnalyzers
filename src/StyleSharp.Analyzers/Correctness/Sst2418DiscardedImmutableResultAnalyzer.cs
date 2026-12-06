@@ -78,7 +78,7 @@ public sealed class Sst2418DiscardedImmutableResultAnalyzer : DiagnosticAnalyzer
     private static bool IsAlreadyReported(IMethodSymbol method, INamedTypeSymbol container) =>
         container.SpecialType == SpecialType.System_String
             || method.Name == "TryParse"
-            || (container.Name == "Enumerable" && container.ContainingNamespace?.ToDisplayString() == "System.Linq")
+            || (container.Name == "Enumerable" && container.ContainingNamespace.ToDisplayString() == "System.Linq")
             || SymbolFacts.HasAttributeNamed(method.GetAttributes(), "PureAttribute");
 
     /// <summary>Returns whether the call's only effect is a discarded immutable value.</summary>
@@ -98,7 +98,7 @@ public sealed class Sst2418DiscardedImmutableResultAnalyzer : DiagnosticAnalyzer
     /// <returns><see langword="true"/> for <c>Math</c>, <c>MathF</c>, <c>Convert</c>, <c>HashCode</c>, <c>BitConverter</c>.</returns>
     private static bool IsStatelessHelper(IMethodSymbol method, INamedTypeSymbol container) =>
         method.IsStatic
-            && container.ContainingNamespace?.Name == "System"
+            && container.ContainingNamespace.Name == "System"
             && container.Name is "Math" or "MathF" or "Convert" or "HashCode" or "BitConverter";
 
     /// <summary>Returns whether a return type is a span or memory slice.</summary>
@@ -124,7 +124,7 @@ public sealed class Sst2418DiscardedImmutableResultAnalyzer : DiagnosticAnalyzer
     /// <returns><see langword="true"/> for <c>DateTime</c>, <c>TimeSpan</c>, <c>Guid</c>, or <c>decimal</c>.</returns>
     private static bool IsFallbackImmutableValueType(INamedTypeSymbol container) =>
         container.SpecialType == SpecialType.System_Decimal
-            || (container.ContainingNamespace?.Name == "System" && container.Name is "DateTime" or "TimeSpan" or "Guid");
+            || (container.ContainingNamespace.Name == "System" && container.Name is "DateTime" or "TimeSpan" or "Guid");
 
     /// <summary>Returns whether a readonly struct method returns its own type and mutates no argument.</summary>
     /// <param name="method">The method.</param>

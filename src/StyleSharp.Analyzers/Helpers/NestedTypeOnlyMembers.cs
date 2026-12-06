@@ -3,6 +3,7 @@
 // See the LICENSE file in the project root for full license information.
 
 using System.Collections.Generic;
+using System.Runtime.CompilerServices;
 
 namespace StyleSharp.Analyzers;
 
@@ -191,12 +192,10 @@ internal static class NestedTypeOnlyMembers
     /// <summary>Gets the identifier a member declaration is named by.</summary>
     /// <param name="member">The member declaration.</param>
     /// <returns>The identifier token.</returns>
-    private static SyntaxToken GetIdentifier(MemberDeclarationSyntax member) => member switch
-    {
-        MethodDeclarationSyntax method => method.Identifier,
-        PropertyDeclarationSyntax property => property.Identifier,
-        _ => default,
-    };
+    /// <remarks>Fields are handled separately, so only a method or a property reaches here.</remarks>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    private static SyntaxToken GetIdentifier(MemberDeclarationSyntax member) =>
+        member is MethodDeclarationSyntax method ? method.Identifier : ((PropertyDeclarationSyntax)member).Identifier;
 
     /// <summary>Records every reference to a candidate, and which side of the type it came from.</summary>
     /// <param name="model">The semantic model.</param>

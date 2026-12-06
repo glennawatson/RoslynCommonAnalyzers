@@ -35,27 +35,11 @@ public sealed class Sst2426OverrideChangesParamsCodeFixProvider : CodeFixProvide
             CanRewrite,
             TryRewrite);
 
-    /// <summary>Checks applicability without constructing replacement syntax.</summary>
-    /// <param name="root">The syntax root.</param>
-    /// <param name="diagnostic">The diagnostic to resolve.</param>
-    /// <returns>Whether the reported shape can be rewritten.</returns>
-    private static bool CanRewrite(SyntaxNode root, Diagnostic diagnostic) =>
-        root.FindNode(diagnostic.Location.SourceSpan)?.FirstAncestorOrSelf<ParameterSyntax>()is { Type: { } };
-
-    /// <summary>Resolves the reported parameter and toggles its <c>params</c> modifier.</summary>
-    /// <param name="root">The syntax root.</param>
-    /// <param name="diagnostic">The diagnostic to resolve.</param>
-    /// <returns>The parameter replacement, or <see langword="null"/> when the shape no longer matches.</returns>
-    private static NodeReplacement? TryRewrite(SyntaxNode root, Diagnostic diagnostic) =>
-        root.FindNode(diagnostic.Location.SourceSpan)?.FirstAncestorOrSelf<ParameterSyntax>() is not { Type: { } type } parameter
-            ? null
-            : new NodeReplacement(parameter, Toggle(parameter, type));
-
     /// <summary>Adds or removes the <c>params</c> modifier, moving the shared trivia between it and the type.</summary>
     /// <param name="parameter">The parameter to rewrite.</param>
     /// <param name="type">The parameter's type.</param>
     /// <returns>The rewritten parameter.</returns>
-    private static ParameterSyntax Toggle(ParameterSyntax parameter, TypeSyntax type)
+    internal static ParameterSyntax Toggle(ParameterSyntax parameter, TypeSyntax type)
     {
         for (var i = 0; i < parameter.Modifiers.Count; i++)
         {
@@ -81,4 +65,20 @@ public sealed class Sst2426OverrideChangesParamsCodeFixProvider : CodeFixProvide
             parameter.Identifier,
             parameter.Default);
     }
+
+    /// <summary>Checks applicability without constructing replacement syntax.</summary>
+    /// <param name="root">The syntax root.</param>
+    /// <param name="diagnostic">The diagnostic to resolve.</param>
+    /// <returns>Whether the reported shape can be rewritten.</returns>
+    private static bool CanRewrite(SyntaxNode root, Diagnostic diagnostic) =>
+        root.FindNode(diagnostic.Location.SourceSpan).FirstAncestorOrSelf<ParameterSyntax>()is { Type: { } };
+
+    /// <summary>Resolves the reported parameter and toggles its <c>params</c> modifier.</summary>
+    /// <param name="root">The syntax root.</param>
+    /// <param name="diagnostic">The diagnostic to resolve.</param>
+    /// <returns>The parameter replacement, or <see langword="null"/> when the shape no longer matches.</returns>
+    private static NodeReplacement? TryRewrite(SyntaxNode root, Diagnostic diagnostic) =>
+        root.FindNode(diagnostic.Location.SourceSpan).FirstAncestorOrSelf<ParameterSyntax>() is not { Type: { } type } parameter
+            ? null
+            : new NodeReplacement(parameter, Toggle(parameter, type));
 }

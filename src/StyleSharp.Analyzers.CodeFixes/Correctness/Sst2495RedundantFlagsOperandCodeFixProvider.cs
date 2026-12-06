@@ -38,11 +38,6 @@ public sealed class Sst2495RedundantFlagsOperandCodeFixProvider : CodeFixProvide
     private static bool CanRewrite(SyntaxNode root, Diagnostic diagnostic)
     {
         var element = root.FindNode(diagnostic.Location.SourceSpan);
-        if (element is null)
-        {
-            return false;
-        }
-
         while (element.Parent is ParenthesizedExpressionSyntax parenthesized)
         {
             element = parenthesized;
@@ -59,11 +54,6 @@ public sealed class Sst2495RedundantFlagsOperandCodeFixProvider : CodeFixProvide
     private static NodeReplacement? TryRewrite(SyntaxNode root, Diagnostic diagnostic)
     {
         var element = root.FindNode(diagnostic.Location.SourceSpan);
-        if (element is null)
-        {
-            return null;
-        }
-
         while (element.Parent is ParenthesizedExpressionSyntax parenthesized)
         {
             element = parenthesized;

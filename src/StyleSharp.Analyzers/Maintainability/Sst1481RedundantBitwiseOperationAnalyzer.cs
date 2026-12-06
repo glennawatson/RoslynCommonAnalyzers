@@ -91,7 +91,7 @@ public sealed class Sst1481RedundantBitwiseOperationAnalyzer : DiagnosticAnalyze
 
         var model = context.SemanticModel;
         var cancellationToken = context.CancellationToken;
-        if (GetValueMask(model.GetTypeInfo(binary, cancellationToken).Type) is not { } mask)
+        if (GetValueMask(model.GetTypeInfo(binary, cancellationToken).Type!) is not { } mask)
         {
             return;
         }
@@ -254,7 +254,7 @@ public sealed class Sst1481RedundantBitwiseOperationAnalyzer : DiagnosticAnalyze
     /// <c>|</c> or <c>^</c>. A boolean operation is SST1468's; an enum, a native integer and a user-defined
     /// operator all fall out here, the native integer because its width is a property of the process.
     /// </remarks>
-    private static ulong? GetValueMask(ITypeSymbol? type) => type?.SpecialType switch
+    private static ulong? GetValueMask(ITypeSymbol type) => type.SpecialType switch
     {
         SpecialType.System_Int32 or SpecialType.System_UInt32 => NarrowMask,
         SpecialType.System_Int64 or SpecialType.System_UInt64 => WideMask,

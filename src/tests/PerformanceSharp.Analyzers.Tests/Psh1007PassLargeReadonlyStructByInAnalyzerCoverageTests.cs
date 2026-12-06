@@ -83,6 +83,49 @@ public class Psh1007PassLargeReadonlyStructByInAnalyzerCoverageTests
             }
             """);
 
+    /// <summary>Verifies a parameter passed by value is still reported, and one passed by <c>ref</c> or <c>out</c> is not.</summary>
+    /// <returns>A task that represents the asynchronous test operation.</returns>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    [Test]
+    public Task OnlyByReferenceArgumentsAreWritesAsync() =>
+        VerifyAsync(
+            """
+            internal static class C
+            {
+                internal static long ByValue(Wide {|PSH1007:value|}) => Read(value);
+
+                internal static long ByRef(Wide value) => Mutate(ref value);
+
+                internal static long ByOut(Wide value) => Replace(out value);
+
+                private static long Read(Wide {|PSH1007:value|}) => value.A;
+
+                private static long Mutate(ref Wide value) => value.A;
+
+                private static long Replace(out Wide value)
+                {
+                    value = default;
+                    return 0;
+                }
+            }
+            """);
+
+    /// <summary>Verifies a member with no body never stops a parameter from becoming an <c>in</c> parameter.</summary>
+    /// <returns>A task that represents the asynchronous test operation.</returns>
+    [Test]
+    public async Task MissingBodyPermitsReadonlyReferenceAsync()
+    {
+        var tree = Microsoft.CodeAnalysis.CSharp.CSharpSyntaxTree.ParseText("abstract class C { public abstract void M(int value); }");
+        var compilation = Microsoft.CodeAnalysis.CSharp.CSharpCompilation.Create("BodylessMember", [tree], [RuntimeMetadataReferences.CoreLibrary]);
+        var parameter = compilation.GetTypeByMetadataName("C")!.GetMembers("M")[0] is Microsoft.CodeAnalysis.IMethodSymbol method ? method.Parameters[0] : null;
+
+        await Assert.That(parameter).IsNotNull();
+
+        var result = InParameterBodyScan.CanBecomeReadonlyReference(null, parameter!, compilation.GetSemanticModel(tree), CancellationToken.None);
+
+        await Assert.That(result).IsTrue();
+    }
+
     /// <summary>Runs an analyzer verification against the .NET 9 reference assemblies.</summary>
     /// <param name="source">The source with diagnostic markup.</param>
     /// <returns>A task that represents the asynchronous test operation.</returns>

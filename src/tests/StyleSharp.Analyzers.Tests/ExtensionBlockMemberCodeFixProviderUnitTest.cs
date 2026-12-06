@@ -90,6 +90,28 @@ public class ExtensionBlockMemberCodeFixProviderUnitTest
         await Assert.That(changedText.ToString()).Contains("int M() => value.Count;");
     }
 
+    /// <summary>Verifies an incomplete parameterless extension block is skipped when matching an existing block.</summary>
+    /// <returns>A task representing the asynchronous test.</returns>
+    [Test]
+    public async Task ParameterlessIncompleteExtensionBlockIsSkippedAsync()
+    {
+        using var workspace = new AdhocWorkspace();
+        var project = workspace.AddProject(nameof(ParameterlessIncompleteExtensionBlockIsSkippedAsync), LanguageNames.CSharp).WithParseOptions(new CSharpParseOptions(LanguageVersion.Preview));
+        var document = project.AddDocument("Incomplete.cs", "static class Extensions { extension { } public static int M(this int value) => value; }");
+        var root = (await document.GetSyntaxRootAsync())!;
+        var method = root.DescendantNodes().OfType<MethodDeclarationSyntax>().Single();
+        var diagnostic = Diagnostic.Create(ExtensionRules.PreferExtensionBlock, method.Identifier.GetLocation());
+        var actions = new List<CodeAction>();
+        using var container = new ContainerConfiguration().WithPart<ExtensionBlockMemberCodeFixProvider>().CreateContainer();
+        var provider = container.GetExport<CodeFixProvider>();
+        await provider.RegisterCodeFixesAsync(new(document, diagnostic, (action, _) => actions.Add(action), CancellationToken.None));
+        await Assert.That(actions.Count).IsEqualTo(1);
+        var operations = await actions[0].GetOperationsAsync(CancellationToken.None);
+        var changed = operations.OfType<ApplyChangesOperation>().Single().ChangedSolution.GetDocument(document.Id)!;
+        var changedText = await changed.GetTextAsync();
+        await Assert.That(changedText.ToString()).Contains("extension(int value)");
+    }
+
     /// <summary>Verifies both receiver modifiers survive a readonly-reference conversion.</summary>
     /// <returns>A task representing the asynchronous test.</returns>
     [Test]

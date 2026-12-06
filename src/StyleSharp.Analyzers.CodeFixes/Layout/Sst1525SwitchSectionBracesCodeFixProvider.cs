@@ -83,7 +83,7 @@ public sealed class Sst1525SwitchSectionBracesCodeFixProvider : CodeFixProvider
     /// <returns><see langword="true"/> when a multi-statement section is found.</returns>
     private static bool TryGetSection(SyntaxNode root, Diagnostic diagnostic, out SwitchSectionSyntax section)
     {
-        section = root.FindToken(diagnostic.Location.SourceSpan.Start).Parent?.FirstAncestorOrSelf<SwitchSectionSyntax>()!;
+        section = root.FindToken(diagnostic.Location.SourceSpan.Start).Parent!.FirstAncestorOrSelf<SwitchSectionSyntax>()!;
         return section is { Statements.Count: > 1 };
     }
 }

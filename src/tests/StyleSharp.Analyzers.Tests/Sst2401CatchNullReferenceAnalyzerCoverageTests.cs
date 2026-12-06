@@ -23,20 +23,83 @@ public class Sst2401CatchNullReferenceAnalyzerCoverageTests
                 }
             }
 
-            public class C
+            namespace Mine.System
+            {
+                public class NullReferenceException : global::System.Exception
+                {
+                }
+            }
+
+            public class C<TException>
+                where TException : global::System.Exception
             {
                 public void M()
                 {
                     try
                     {
                     }
-                    catch (System.Exception e) when (e is Foo.NullReferenceException)
+                    catch (TException)
+                    {
+                    }
+                    catch (global::System.InvalidOperationException)
+                    {
+                    }
+                    catch (global::System.Exception e) when (e is Foo.NullReferenceException)
                     {
                     }
                     catch (Foo.NullReferenceException)
                     {
                     }
-                    catch (System.Exception e) when (e.Message.Length > 0)
+                    catch (Mine.System.NullReferenceException)
+                    {
+                    }
+                    catch (global::System.Exception e) when (e.Message.Length > 0)
+                    {
+                    }
+                    catch
+                    {
+                    }
+                }
+            }
+            """;
+        var test = new VerifyCatchNullReference.Test { ReferenceAssemblies = AnalyzerFrameworks.Net90, TestCode = Source };
+        await test.RunAsync(CancellationToken.None);
+    }
+
+    /// <summary>Verifies an aliased exception type and a non-type constant named NullReferenceException in a filter are ignored.</summary>
+    /// <returns>The assertion task.</returns>
+    [Test]
+    public async Task AliasedTypeAndNonTypeFilterSymbolAreCleanAsync()
+    {
+        const string Source = """
+            namespace Aliased
+            {
+                using NullReferenceException = global::System.InvalidOperationException;
+
+                public class AliasedCatch
+                {
+                    public void M()
+                    {
+                        try
+                        {
+                        }
+                        catch (NullReferenceException)
+                        {
+                        }
+                    }
+                }
+            }
+
+            public class ConstantFilterCatch
+            {
+                private const int NullReferenceException = 1;
+
+                public void M(int value)
+                {
+                    try
+                    {
+                    }
+                    catch (global::System.Exception) when (value == NullReferenceException)
                     {
                     }
                 }

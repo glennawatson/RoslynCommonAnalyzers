@@ -140,17 +140,8 @@ public sealed class Sst1475DuplicateConditionAnalyzer : DiagnosticAnalyzer
     /// <summary>Walks one branch of the first <c>if</c>, stopping at the first thing that could move the condition.</summary>
     /// <param name="branch">The branch to walk.</param>
     /// <param name="scan">The scan state.</param>
-    private static void VisitForHazards(SyntaxNode branch, ref ConditionScan scan)
-    {
-        // The traversal helper visits descendants only, so the branch itself is judged first: a bare
-        // 'if (c) x = Compute();' has its call in the statement node, not below it.
-        if (!MatchHazard(branch, ref scan))
-        {
-            return;
-        }
-
+    private static void VisitForHazards(SyntaxNode branch, ref ConditionScan scan) =>
         _ = DescendantTraversalHelper.VisitDescendants<SyntaxNode, ConditionScan>(branch, ref scan, MatchHazard);
-    }
 
     /// <summary>Records the first node in a branch that could change the condition, and stops the walk.</summary>
     /// <param name="node">The current node.</param>

@@ -3,6 +3,8 @@
 // See the LICENSE file in the project root for full license information.
 
 using System.Runtime.CompilerServices;
+using Microsoft.CodeAnalysis;
+using Microsoft.CodeAnalysis.Testing;
 
 using VerifyFastPath = StyleSharp.Analyzers.Tests.CSharpAnalyzerVerifier<StyleSharp.Analyzers.Sst2435ValueEqualityFastPathAnalyzer>;
 
@@ -115,4 +117,14 @@ public class Sst2435ValueEqualityFastPathAnalyzerCoverageTests
                 public override int GetHashCode() => 1;
             }
             """);
+
+    /// <summary>Checks a base call in top-level code, outside every member and type, is clean.</summary>
+    /// <returns>The verification task.</returns>
+    [Test]
+    public async Task TopLevelBaseCallIsCleanAsync()
+    {
+        var test = new VerifyFastPath.Test { TestCode = "_ = base.Equals(1) || true;", CompilerDiagnostics = CompilerDiagnostics.None };
+        test.TestState.OutputKind = OutputKind.ConsoleApplication;
+        await test.RunAsync(CancellationToken.None);
+    }
 }

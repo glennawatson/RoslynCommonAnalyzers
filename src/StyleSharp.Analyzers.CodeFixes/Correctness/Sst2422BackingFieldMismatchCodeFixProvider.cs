@@ -70,7 +70,7 @@ public sealed class Sst2422BackingFieldMismatchCodeFixProvider : CodeFixProvider
         read = null;
         if (!diagnostic.Properties.TryGetValue(Sst2422BackingFieldMismatchAnalyzer.SetterFieldKey, out setterField)
             || setterField is null
-            || root.FindNode(diagnostic.Location.SourceSpan)?.FirstAncestorOrSelf<PropertyDeclarationSyntax>() is not { AccessorList: { } accessors })
+            || root.FindNode(diagnostic.Location.SourceSpan).FirstAncestorOrSelf<PropertyDeclarationSyntax>() is not { AccessorList: { } accessors })
         {
             return false;
         }

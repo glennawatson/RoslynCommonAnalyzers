@@ -19,6 +19,9 @@ public sealed class Sst2305CollectionPropertyShouldBeReadOnlyCodeFixProvider : C
     /// <summary>Batches this fix's edits across a document.</summary>
     private static readonly AsyncBatchEditFixAllProvider FixAll = new(RegisterEditsAsync);
 
+    /// <summary>Shared rewrite callback so both single-fix and batch-fix paths reuse one delegate.</summary>
+    private static readonly Func<SyntaxNode, Diagnostic, NodeReplacement?> Rewrite = TryRewrite;
+
     /// <inheritdoc/>
     public override ImmutableArray<string> FixableDiagnosticIds => ImmutableArrays.Of(DesignRules.CollectionPropertyShouldBeReadOnly.Id);
 
@@ -40,7 +43,7 @@ public sealed class Sst2305CollectionPropertyShouldBeReadOnlyCodeFixProvider : C
             context.RegisterCodeFix(
                 CodeAction.Create(
                     "Remove the setter",
-                    _ => Task.FromResult(ReplaceNodeCodeFix.Apply(context.Document, root, diagnostic, TryRewrite)),
+                    _ => Task.FromResult(ReplaceNodeCodeFix.Apply(context.Document, root, diagnostic, Rewrite)),
                     nameof(Sst2305CollectionPropertyShouldBeReadOnlyCodeFixProvider)),
                 diagnostic);
         }
@@ -55,7 +58,7 @@ public sealed class Sst2305CollectionPropertyShouldBeReadOnlyCodeFixProvider : C
     {
         if (await CanRewriteAsync(editor.OriginalDocument, editor.OriginalRoot, diagnostic, cancellationToken).ConfigureAwait(false))
         {
-            ReplaceNodeCodeFix.ApplyBatchEdit(editor, diagnostic, TryRewrite);
+            ReplaceNodeCodeFix.ApplyBatchEdit(editor, diagnostic, Rewrite);
         }
     }
 
@@ -77,13 +80,14 @@ public sealed class Sst2305CollectionPropertyShouldBeReadOnlyCodeFixProvider : C
     private static async Task<bool> CanRewriteAsync(Document document, SyntaxNode root, Diagnostic diagnostic, CancellationToken cancellationToken)
     {
         if (root.FindToken(diagnostic.Location.SourceSpan.Start).Parent is not PropertyDeclarationSyntax property
-            || Sst2305CollectionPropertyShouldBeReadOnlyAnalyzer.FindRemovableSetter(property) is null
-            || await document.GetRequiredSemanticModelAsync(cancellationToken).ConfigureAwait(false) is not { } model
-            || model.GetDeclaredSymbol(property, cancellationToken) is not { } symbol)
+            || Sst2305CollectionPropertyShouldBeReadOnlyAnalyzer.FindRemovableSetter(property) is null)
         {
             return false;
         }
 
+        // A property declaration always declares a property symbol.
+        var model = await document.GetRequiredSemanticModelAsync(cancellationToken).ConfigureAwait(false);
+        var symbol = model.GetDeclaredSymbol(property, cancellationToken)!;
         var references = await SymbolFinder.FindReferencesAsync(symbol, document.Project.Solution, cancellationToken).ConfigureAwait(false);
         foreach (var reference in references)
         {

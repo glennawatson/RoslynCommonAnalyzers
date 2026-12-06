@@ -3,6 +3,7 @@
 // See the LICENSE file in the project root for full license information.
 
 using System.Runtime.CompilerServices;
+using Microsoft.CodeAnalysis.Testing;
 using RoslynCommon.Analyzers.Tests;
 using Verify = StyleSharp.Analyzers.Tests.CSharpAnalyzerVerifier<StyleSharp.Analyzers.ModernSyntaxStyleAnalyzer>;
 
@@ -20,7 +21,13 @@ public class ModernSyntaxStyleAnalyzerCoverageTests
         var test = new Verify.Test
         {
             ReferenceAssemblies = AnalyzerFrameworks.Net80,
+            CompilerDiagnostics = CompilerDiagnostics.None,
             TestCode = """
+                public static class StringExtensions
+                {
+                    public static string Substring(this string text, bool flag) => text;
+                }
+
                 public class Box
                 {
                     public int Length => 1;
@@ -33,6 +40,18 @@ public class ModernSyntaxStyleAnalyzerCoverageTests
                     private int _start = 1;
 
                     public string FieldArgument(string text) => text.Substring(_start);
+
+                    public string LocalArgument(string text)
+                    {
+                        int start = 1;
+                        return {|SST2204:text.Substring|}(start);
+                    }
+
+                    public string ParameterArgument(string text, int start) => {|SST2204:text.Substring|}(start);
+
+                    public string NonFrameworkSubstring(string text, bool flag) => text.Substring(flag);
+
+                    public string UnboundSubstring(string text) => text.Substring("bad");
 
                     public string CallReceiver() => Get().Substring(1);
 

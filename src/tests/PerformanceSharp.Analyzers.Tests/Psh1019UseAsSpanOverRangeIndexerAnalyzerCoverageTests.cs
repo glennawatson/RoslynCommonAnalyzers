@@ -3,6 +3,8 @@
 // See the LICENSE file in the project root for full license information.
 
 using System.Runtime.CompilerServices;
+using Microsoft.CodeAnalysis.CSharp;
+using Microsoft.CodeAnalysis.CSharp.Syntax;
 using Verify = PerformanceSharp.Analyzers.Tests.CSharpAnalyzerVerifier<
     PerformanceSharp.Analyzers.Psh1019UseAsSpanOverRangeIndexerAnalyzer>;
 
@@ -49,6 +51,21 @@ public class Psh1019UseAsSpanOverRangeIndexerAnalyzerCoverageTests
             }
             """);
 
+    /// <summary>Verifies a covariant array slice whose <c>AsMemory</c> result would not convert to the wanted element type is not reported.</summary>
+    /// <returns>A task that represents the asynchronous test operation.</returns>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    [Test]
+    public Task CovariantMemorySliceIsCleanAsync() =>
+        Verify.VerifyAnalyzerAsync(
+            """
+            using System;
+
+            public class C
+            {
+                public ReadOnlyMemory<object> M(string[] data) => data[1..3];
+            }
+            """);
+
     /// <summary>Verifies a generic type in another namespace with a read-only span name is not mistaken for the framework type.</summary>
     /// <returns>A task that represents the asynchronous test operation.</returns>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
@@ -84,4 +101,37 @@ public class Psh1019UseAsSpanOverRangeIndexerAnalyzerCoverageTests
                 public ReadOnlySpan<char> M(string text) => text[1..3];
             }
             """);
+
+    /// <summary>Verifies the framework probe finds a range slice only when an array-and-range <c>AsSpan</c> or <c>AsMemory</c> exists.</summary>
+    /// <param name="source">The source declaring the framework types, compiled with no references.</param>
+    /// <param name="expected">Whether a range slice is available.</param>
+    /// <returns>A task that represents the asynchronous test operation.</returns>
+    [Test]
+    [Arguments("", false)]
+    [Arguments("namespace System { public static class MemoryExtensions { } }", false)]
+    [Arguments("namespace System { public struct Range { } public static class MemoryExtensions { } }", false)]
+    [Arguments("namespace System { public struct Range { } public static class MemoryExtensions { public static void AsSpan(int[] a, int b) { } } }", false)]
+    [Arguments("namespace System { public struct Range { } public static class MemoryExtensions { public static void AsSpan(int[] a, Range r) { } } }", true)]
+    [Arguments("namespace System { public struct Range { } public static class MemoryExtensions { public static void AsMemory(int[] a, Range r) { } } }", true)]
+    public async Task RangeSliceProbeRequiresArrayRangeOverloadAsync(string source, bool expected)
+    {
+        var compilation = CSharpCompilation.Create("RangeProbe", [CSharpSyntaxTree.ParseText(source)]);
+        await Assert.That(Psh1019UseAsSpanOverRangeIndexerAnalyzer.HasRangeSlice(compilation)).IsEqualTo(expected);
+    }
+
+    /// <summary>Verifies only a single positional range argument counts as a range indexer.</summary>
+    /// <param name="access">The element access expression.</param>
+    /// <param name="expected">Whether the shape matches.</param>
+    /// <returns>A task that represents the asynchronous test operation.</returns>
+    [Test]
+    [Arguments("a[1..2]", true)]
+    [Arguments("a[1..2, 3]", false)]
+    [Arguments("a[x: 1..2]", false)]
+    [Arguments("a[ref r]", false)]
+    [Arguments("a[1]", false)]
+    public async Task RangeIndexerShapeRequiresOnePositionalRangeAsync(string access, bool expected)
+    {
+        var expression = (ElementAccessExpressionSyntax)SyntaxFactory.ParseExpression(access);
+        await Assert.That(Psh1019UseAsSpanOverRangeIndexerAnalyzer.IsRangeIndexerShape(expression)).IsEqualTo(expected);
+    }
 }

@@ -2,6 +2,8 @@
 // Glenn Watson and Contributors licenses this file to you under the MIT license.
 // See the LICENSE file in the project root for full license information.
 
+using System.Runtime.CompilerServices;
+
 namespace StyleSharp.Analyzers;
 
 /// <summary>
@@ -40,6 +42,7 @@ public sealed class NameSimplificationAnalyzer : DiagnosticAnalyzer
         {
             DeclarationExpressionSyntax { Designation: SingleVariableDesignationSyntax designation } => designation.Identifier.ValueText == name,
             DeclarationExpressionSyntax { Designation: ParenthesizedVariableDesignationSyntax designation } => DesignationDeclaresName(designation, name),
+            TupleExpressionSyntax tuple => TupleDeclaresName(tuple, name),
             _ => false
         };
 
@@ -100,7 +103,7 @@ public sealed class NameSimplificationAnalyzer : DiagnosticAnalyzer
             return;
         }
 
-        if (!BindsToSameExpression(context.SemanticModel, memberAccess, memberAccess.Name, context.CancellationToken))
+        if (!BindsToSameExpression(context.SemanticModel, memberAccess, context.CancellationToken))
         {
             return;
         }
@@ -252,67 +255,35 @@ public sealed class NameSimplificationAnalyzer : DiagnosticAnalyzer
 
         var replacementSymbol = SymbolResolution.GetSingleSymbol(model.GetSpeculativeSymbolInfo(
             original.SpanStart,
-            CloneSimpleName(replacement),
+            CloneGenericName((GenericNameSyntax)replacement),
             SpeculativeBindingOption.BindAsTypeOrNamespace));
 
         return SymbolEqualityComparer.Default.Equals(originalSymbol, replacementSymbol);
     }
 
-    /// <summary>Creates a detached simple name for speculative binding.</summary>
-    /// <param name="name">The source simple name.</param>
-    /// <returns>A detached simple name with the same identifier and type arguments.</returns>
-    private static SimpleNameSyntax CloneSimpleName(SimpleNameSyntax name) =>
-        name switch
-        {
-            GenericNameSyntax genericName => SyntaxFactory.GenericName(
-                SyntaxFactory.Identifier(genericName.Identifier.ValueText),
-                genericName.TypeArgumentList),
-            _ => SyntaxFactory.IdentifierName(name.Identifier.ValueText)
-        };
+    /// <summary>Creates a detached generic name for speculative binding.</summary>
+    /// <param name="genericName">The source generic name.</param>
+    /// <returns>A detached generic name with the same identifier and type arguments.</returns>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    private static GenericNameSyntax CloneGenericName(GenericNameSyntax genericName) =>
+        SyntaxFactory.GenericName(
+            SyntaxFactory.Identifier(genericName.Identifier.ValueText),
+            genericName.TypeArgumentList);
 
-    /// <summary>Returns whether an unqualified expression binds to the same symbol.</summary>
+    /// <summary>Returns whether an unqualified expression binds to the same symbol as a <c>this.</c> access.</summary>
     /// <param name="model">The semantic model.</param>
-    /// <param name="original">The original expression.</param>
-    /// <param name="replacement">The replacement expression.</param>
+    /// <param name="memberAccess">The original <c>this.</c> member access.</param>
     /// <param name="cancellationToken">A token that cancels analysis.</param>
-    /// <returns><see langword="true"/> when both expressions bind to the same symbol.</returns>
+    /// <returns><see langword="true"/> when dropping <c>this.</c> keeps the same symbol.</returns>
     private static bool BindsToSameExpression(
         SemanticModel model,
-        ExpressionSyntax original,
-        ExpressionSyntax replacement,
+        MemberAccessExpressionSyntax memberAccess,
         CancellationToken cancellationToken)
     {
-        var originalSymbol = SymbolResolution.GetSingleSymbol(model.GetSymbolInfo(original, cancellationToken));
-        if (originalSymbol is null)
-        {
-            return false;
-        }
-
-        if (original is MemberAccessExpressionSyntax { Expression: ThisExpressionSyntax } memberAccess
-            && replacement is SimpleNameSyntax simpleName
-            && (HasLocalNameInScope(memberAccess, simpleName.Identifier.ValueText)
-                || IsReceiverRequiredExtensionMember(originalSymbol)))
-        {
-            return false;
-        }
-
-        if (original is MemberAccessExpressionSyntax { Expression: ThisExpressionSyntax })
-        {
-            return true;
-        }
-
-        if (replacement is SimpleNameSyntax lookupName
-            && TryLookupSameExpression(model, original.SpanStart, lookupName.Identifier.ValueText, originalSymbol, out var binds))
-        {
-            return binds;
-        }
-
-        var replacementSymbol = SymbolResolution.GetSingleSymbol(model.GetSpeculativeSymbolInfo(
-            original.SpanStart,
-            replacement is SimpleNameSyntax speculativeName ? CloneSimpleName(speculativeName) : replacement,
-            SpeculativeBindingOption.BindAsExpression));
-
-        return SymbolEqualityComparer.Default.Equals(originalSymbol, replacementSymbol);
+        var originalSymbol = SymbolResolution.GetSingleSymbol(model.GetSymbolInfo(memberAccess, cancellationToken));
+        return originalSymbol is not null
+            && !HasLocalNameInScope(memberAccess, memberAccess.Name.Identifier.ValueText)
+            && !IsReceiverRequiredExtensionMember(originalSymbol);
     }
 
     /// <summary>Returns whether a local declaration can hide an unqualified member name at the candidate position.</summary>
@@ -333,8 +304,8 @@ public sealed class NameSimplificationAnalyzer : DiagnosticAnalyzer
                 case SimpleLambdaExpressionSyntax simpleLambda when simpleLambda.Parameter.Identifier.ValueText == name:
                 case AnonymousMethodExpressionSyntax anonymousMethod when anonymousMethod.ParameterList is not null
                     && ParameterListHasName(anonymousMethod.ParameterList, name):
-                case ForEachStatementSyntax forEachStatement when forEachStatement.Identifier.ValueText == name
-                    && forEachStatement.SpanStart < position:
+                case ForEachStatementSyntax forEachStatement when forEachStatement.Identifier.ValueText == name:
+                case ForEachVariableStatementSyntax forEachVariable when PatternDeclaresName(forEachVariable.Variable, name):
                 case CatchClauseSyntax { Declaration: { } catchDeclaration } when catchDeclaration.Identifier.ValueText == name:
                     return true;
                 case TypeDeclarationSyntax:
@@ -446,6 +417,23 @@ public sealed class NameSimplificationAnalyzer : DiagnosticAnalyzer
         return false;
     }
 
+    /// <summary>Returns whether a deconstruction tuple declares the requested name.</summary>
+    /// <param name="tuple">The tuple expression to inspect.</param>
+    /// <param name="name">The name to find.</param>
+    /// <returns><see langword="true"/> when any element declares the name.</returns>
+    private static bool TupleDeclaresName(TupleExpressionSyntax tuple, string name)
+    {
+        foreach (var argument in tuple.Arguments)
+        {
+            if (PatternDeclaresName(argument.Expression, name))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
     /// <summary>Returns whether an extension member invocation requires its receiver to stay present.</summary>
     /// <param name="symbol">The member symbol resolved from the receiver-qualified access.</param>
     /// <returns><see langword="true"/> when removing the receiver would break binding.</returns>
@@ -513,39 +501,4 @@ public sealed class NameSimplificationAnalyzer : DiagnosticAnalyzer
     /// <returns>The type's arity, or zero for a namespace.</returns>
     private static int GetArity(ISymbol symbol) =>
         symbol is INamedTypeSymbol namedType ? namedType.Arity : 0;
-
-    /// <summary>Uses symbol lookup for unqualified member-access candidates before speculative binding.</summary>
-    /// <param name="model">The semantic model.</param>
-    /// <param name="position">The lookup position.</param>
-    /// <param name="name">The proposed unqualified member name.</param>
-    /// <param name="originalSymbol">The symbol bound by the qualified expression.</param>
-    /// <param name="binds">Whether lookup proved the replacement keeps the same symbol.</param>
-    /// <returns><see langword="true"/> when lookup produced a decisive answer.</returns>
-    private static bool TryLookupSameExpression(
-        SemanticModel model,
-        int position,
-        string name,
-        ISymbol originalSymbol,
-        out bool binds)
-    {
-        binds = false;
-        var candidates = model.LookupSymbols(position, name: name);
-        if (candidates.IsEmpty)
-        {
-            return true;
-        }
-
-        for (var i = 0; i < candidates.Length; i++)
-        {
-            if (!SymbolEqualityComparer.Default.Equals(candidates[i], originalSymbol))
-            {
-                continue;
-            }
-
-            binds = true;
-            return true;
-        }
-
-        return true;
-    }
 }

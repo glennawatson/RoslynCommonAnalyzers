@@ -48,7 +48,8 @@ public class Sst1477IntegerDivisionAsFloatingPointAnalyzerCoverageTests
                     double b = {|SST1477:value / 0XD|};
                     double c = {|SST1477:value / 0b1|};
                     double d = {|SST1477:value / 0B1|};
-                    return a + b + c + d;
+                    double e = {|SST1477:value / 07|};
+                    return a + b + c + d + e;
                 }
             }
             """);

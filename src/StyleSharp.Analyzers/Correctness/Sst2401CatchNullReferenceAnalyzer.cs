@@ -118,8 +118,8 @@ public sealed class Sst2401CatchNullReferenceAnalyzer : DiagnosticAnalyzer
     /// metadata lookup it never needed.
     /// </remarks>
     private static bool IsSystemNullReferenceException(ISymbol? symbol) =>
-        symbol is INamedTypeSymbol { Name: NullReferenceExceptionName, ContainingNamespace: { Name: SystemNamespace } ns }
-            && ns.ContainingNamespace is { IsGlobalNamespace: true };
+        symbol is INamedTypeSymbol { Name: NullReferenceExceptionName } type
+            && NamespaceChain.IsTopLevel(type.ContainingNamespace, SystemNamespace);
 
     /// <summary>The state threaded through an exception filter's name scan.</summary>
     /// <param name="Model">The semantic model.</param>

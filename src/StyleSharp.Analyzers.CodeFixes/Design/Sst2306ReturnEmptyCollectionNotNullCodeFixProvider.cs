@@ -57,7 +57,7 @@ public sealed class Sst2306ReturnEmptyCollectionNotNullCodeFixProvider : CodeFix
                 // Named replacements still need speculative binding: a visible type does not prove
                 // that the suggested expression resolves in this scope.
                 model ??= await context.Document.GetRequiredSemanticModelAsync(context.CancellationToken).ConfigureAwait(false);
-                if (model is null || !Compiles(model, nullLiteral, SyntaxFactory.ParseExpression(replacementText)))
+                if (!Compiles(model, nullLiteral, SyntaxFactory.ParseExpression(replacementText)))
                 {
                     continue;
                 }

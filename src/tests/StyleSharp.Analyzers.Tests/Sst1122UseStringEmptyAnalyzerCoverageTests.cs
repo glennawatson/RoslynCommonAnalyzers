@@ -3,6 +3,7 @@
 // See the LICENSE file in the project root for full license information.
 
 using System.Runtime.CompilerServices;
+using Microsoft.CodeAnalysis.Testing;
 using VerifyStringEmpty = StyleSharp.Analyzers.Tests.CSharpAnalyzerVerifier<StyleSharp.Analyzers.Sst1122UseStringEmptyAnalyzer>;
 
 namespace StyleSharp.Analyzers.Tests;
@@ -29,4 +30,12 @@ public class Sst1122UseStringEmptyAnalyzerCoverageTests
                 public string VerbatimText() => @"a";
             }
             """);
+
+    /// <summary>Verifies an empty literal inside a malformed top-level using alias without a member or statement ancestor is evaluated.</summary>
+    /// <returns>A task that represents the asynchronous test operation.</returns>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    [Test]
+    public Task EmptyLiteralOutsideMemberOrStatementIsEvaluatedAsync() =>
+        new VerifyStringEmpty.Test { CompilerDiagnostics = CompilerDiagnostics.None, TestCode = "using Alias = int[{|SST1122:\"\"|}];" }
+            .RunAsync(CancellationToken.None);
 }

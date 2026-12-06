@@ -102,7 +102,7 @@ internal static class StaleDiagnosticCodeFixRunner
         return workspace.AddProject("Batch01Project", LanguageNames.CSharp)
             .WithParseOptions(parseOptions)
             .WithCompilationOptions(compilationOptions)
-            .WithMetadataReferences(RuntimeMetadataReferences.Platform)
+            .WithMetadataReferences(setup.References ?? RuntimeMetadataReferences.Platform)
             .AddDocument("Test.cs", source);
     }
 

@@ -3,6 +3,7 @@
 // See the LICENSE file in the project root for full license information.
 
 using System.Runtime.CompilerServices;
+using Microsoft.CodeAnalysis.Testing;
 using Verify = StyleSharp.Analyzers.Tests.CSharpAnalyzerVerifier<StyleSharp.Analyzers.Sst1471MagicNumberAnalyzer>;
 
 namespace StyleSharp.Analyzers.Tests;
@@ -29,4 +30,25 @@ public class Sst1471MagicNumberAnalyzerCoverageTests
                 }
             }
             """);
+
+    /// <summary>Verifies literals nested inside initializers or on the left of a shift assignment are still reported.</summary>
+    /// <returns>A task representing the asynchronous operation.</returns>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    [Test]
+    public Task NestedInitializerAndShiftTargetLiteralsAreReportedAsync() =>
+        new Verify.Test
+        {
+            CompilerDiagnostics = CompilerDiagnostics.None,
+            TestCode = """
+                public class C
+                {
+                    public int M(int value)
+                    {
+                        var sum = value + {|SST1471:42|};
+                        {|SST1471:42|} <<= value;
+                        return sum;
+                    }
+                }
+                """,
+        }.RunAsync(CancellationToken.None);
 }

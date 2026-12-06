@@ -118,28 +118,21 @@ public sealed class Sst1402MoveTypeToFileCodeFixProvider : CodeFixProvider
         // SourceText rather than re-serialising the whole green tree a third time.
         var sourceText = await document.GetTextAsync(cancellationToken).ConfigureAwait(false);
         var newLine = DetectNewLine(sourceText);
-        var endsWithNewLine = sourceText.Length > 0 && sourceText[sourceText.Length - 1] == '\n';
+
+        // The document holds at least the type being moved, so its text is never empty.
+        var endsWithNewLine = sourceText[sourceText.Length - 1] == '\n';
 
         var extracts = new List<ExtractedFile>(moves.Count);
         var typesToRemove = new List<SyntaxNode>(moves.Count);
         for (var index = 0; index < moves.Count; index++)
         {
             var extractedRoot = BuildExtractedRoot(compilationUnit, moves[index].Type);
-            if (extractedRoot is null)
-            {
-                continue;
-            }
-
             extracts.Add(new(moves[index].FileName, SourceText.From(Normalize(extractedRoot.ToFullString(), newLine, endsWithNewLine))));
             typesToRemove.Add(moves[index].Type);
         }
 
-        var originalRoot = compilationUnit.RemoveNodes(typesToRemove, SyntaxRemoveOptions.KeepUnbalancedDirectives);
-        if (originalRoot is null || extracts.Count == 0)
-        {
-            return document.Project.Solution;
-        }
-
+        // Removing descendants, never the root itself, always leaves a root behind.
+        var originalRoot = compilationUnit.RemoveNodes(typesToRemove, SyntaxRemoveOptions.KeepUnbalancedDirectives)!;
         var originalText = SourceText.From(Normalize(originalRoot.ToFullString(), newLine, endsWithNewLine));
 
         // The same physical file is a linked document in every target-framework project. Add each new
@@ -347,17 +340,16 @@ public sealed class Sst1402MoveTypeToFileCodeFixProvider : CodeFixProvider
     /// <param name="line">The line to inspect.</param>
     /// <param name="value">The character to match.</param>
     /// <returns><see langword="true"/> when the line starts, after any indent, with that character.</returns>
+    /// <remarks>Only called for a line that is not blank, so the scan always meets a character.</remarks>
     private static bool FirstNonWhitespaceIs(string text, LineSpan line, char value)
     {
-        for (var index = line.Start; index < line.Start + line.Length; index++)
+        var index = line.Start;
+        while (char.IsWhiteSpace(text[index]))
         {
-            if (!char.IsWhiteSpace(text[index]))
-            {
-                return text[index] == value;
-            }
+            index++;
         }
 
-        return false;
+        return text[index] == value;
     }
 
     /// <summary>Returns whether a line's last non-whitespace character is the one supplied.</summary>
@@ -365,17 +357,16 @@ public sealed class Sst1402MoveTypeToFileCodeFixProvider : CodeFixProvider
     /// <param name="line">The line to inspect.</param>
     /// <param name="value">The character to match.</param>
     /// <returns><see langword="true"/> when the line ends, before any trailing space, with that character.</returns>
+    /// <remarks>Only called for a kept content line, which is never blank, so the scan always meets a character.</remarks>
     private static bool LastNonWhitespaceIs(string text, LineSpan line, char value)
     {
-        for (var index = line.Start + line.Length - 1; index >= line.Start; index--)
+        var index = line.Start + line.Length - 1;
+        while (char.IsWhiteSpace(text[index]))
         {
-            if (!char.IsWhiteSpace(text[index]))
-            {
-                return text[index] == value;
-            }
+            index--;
         }
 
-        return false;
+        return text[index] == value;
     }
 
     /// <summary>Returns whether a blank line should be kept as a separator after the lines emitted so far.</summary>
@@ -396,8 +387,8 @@ public sealed class Sst1402MoveTypeToFileCodeFixProvider : CodeFixProvider
     /// <summary>Clones the compilation unit, keeping only the moved type (and its enclosing namespaces, usings and header).</summary>
     /// <param name="compilationUnit">The original compilation unit.</param>
     /// <param name="type">The type declaration to keep.</param>
-    /// <returns>The extracted root, or <see langword="null"/> when removal fails.</returns>
-    private static CompilationUnitSyntax? BuildExtractedRoot(CompilationUnitSyntax compilationUnit, BaseTypeDeclarationSyntax type)
+    /// <returns>The extracted root.</returns>
+    private static CompilationUnitSyntax BuildExtractedRoot(CompilationUnitSyntax compilationUnit, BaseTypeDeclarationSyntax type)
     {
         var topLevel = TypeFileNaming.TopLevelTypes(compilationUnit);
         var toRemove = new List<SyntaxNode>(topLevel.Count);
@@ -411,7 +402,7 @@ public sealed class Sst1402MoveTypeToFileCodeFixProvider : CodeFixProvider
 
         return toRemove.Count == 0
             ? compilationUnit
-            : compilationUnit.RemoveNodes(toRemove, SyntaxRemoveOptions.KeepUnbalancedDirectives);
+            : compilationUnit.RemoveNodes(toRemove, SyntaxRemoveOptions.KeepUnbalancedDirectives)!;
     }
 
     /// <summary>Extracts every flagged type in one document into its own file.</summary>
@@ -423,13 +414,7 @@ public sealed class Sst1402MoveTypeToFileCodeFixProvider : CodeFixProvider
     private static async Task<Solution> FixDocumentAsync(Solution solution, Document document, ImmutableArray<Diagnostic> diagnostics, CancellationToken cancellationToken)
     {
         var root = await document.GetRequiredSyntaxRootAsync(cancellationToken).ConfigureAwait(false);
-        var tree = await document.GetSyntaxTreeAsync(cancellationToken).ConfigureAwait(false);
-        if (root is not CompilationUnitSyntax || tree is null)
-        {
-            return solution;
-        }
-
-        var options = document.Project.AnalyzerOptions.AnalyzerConfigOptionsProvider.GetOptions(tree);
+        var options = document.Project.AnalyzerOptions.AnalyzerConfigOptionsProvider.GetOptions(root.SyntaxTree);
         var useMetadata = TypeFileNaming.UseMetadataConvention(options, MaintainabilityRules.SingleType.Id);
 
         // Resolve every flagged type against the one original root before any are removed.

@@ -120,9 +120,9 @@ public sealed class Sst1484ShadowedDeclarationAnalyzer : DiagnosticAnalyzer
                 break;
             }
 
-            case PropertyDeclarationSyntax property:
+            default:
             {
-                AnalyzeProperty(context, property, tablesByType);
+                AnalyzeProperty(context, (PropertyDeclarationSyntax)context.Node, tablesByType);
                 break;
             }
         }
@@ -170,10 +170,7 @@ public sealed class Sst1484ShadowedDeclarationAnalyzer : DiagnosticAnalyzer
         LazyCompilationValue<ConcurrentDictionary<TypeDeclarationSyntax, ShadowedMemberTable>> tablesByType,
         LazyCompilationValue<ConcurrentDictionary<SyntaxTree, ShadowedDeclarationOptions>> optionsByTree)
     {
-        if (declarator.Parent is not VariableDeclarationSyntax declaration)
-        {
-            return;
-        }
+        var declaration = (VariableDeclarationSyntax)declarator.Parent!;
 
         switch (declaration.Parent)
         {
@@ -400,9 +397,8 @@ public sealed class Sst1484ShadowedDeclarationAnalyzer : DiagnosticAnalyzer
             return table;
         }
 
-        table = context.SemanticModel.GetDeclaredSymbol(typeDeclaration, context.CancellationToken) is INamedTypeSymbol type
-            ? ShadowedMemberTable.Create(type)
-            : ShadowedMemberTable.Empty;
+        var type = context.SemanticModel.GetDeclaredSymbol(typeDeclaration, context.CancellationToken)!;
+        table = ShadowedMemberTable.Create(type);
         _ = cache.TryAdd(typeDeclaration, table);
         return table;
     }
@@ -416,7 +412,8 @@ public sealed class Sst1484ShadowedDeclarationAnalyzer : DiagnosticAnalyzer
     /// </remarks>
     private static bool IsInStaticContext(SyntaxNode declaration)
     {
-        for (var current = declaration.Parent; current is not null; current = current.Parent)
+        // TryGetShadowedMember already found an enclosing TypeDeclarationSyntax, so the climb always stops there.
+        for (var current = declaration.Parent!;; current = current.Parent!)
         {
             switch (current)
             {
@@ -450,8 +447,6 @@ public sealed class Sst1484ShadowedDeclarationAnalyzer : DiagnosticAnalyzer
                     return false;
             }
         }
-
-        return false;
     }
 
     /// <summary>Returns whether a parameter exists to fill in the member it shadows.</summary>
@@ -469,24 +464,16 @@ public sealed class Sst1484ShadowedDeclarationAnalyzer : DiagnosticAnalyzer
     /// </remarks>
     private static bool FeedsShadowedMember(ParameterSyntax parameter, string name)
     {
-        if (GetOwningDeclaration(parameter) is not { } owner)
-        {
-            return false;
-        }
-
+        var owner = GetOwningDeclaration(parameter);
         return (owner is ConstructorDeclarationSyntax { Initializer: { } initializer } && ForwardsParameter(initializer, name))
             || ContainsAssignmentTo(owner, name);
     }
 
     /// <summary>Gets the declaration whose body a parameter belongs to.</summary>
     /// <param name="parameter">The parameter declaration.</param>
-    /// <returns>The owning declaration, or <see langword="null"/> when there is none.</returns>
-    private static SyntaxNode? GetOwningDeclaration(ParameterSyntax parameter) => parameter.Parent switch
-    {
-        BaseParameterListSyntax list => list.Parent,
-        SimpleLambdaExpressionSyntax lambda => lambda,
-        _ => null,
-    };
+    /// <returns>The owning declaration.</returns>
+    private static SyntaxNode GetOwningDeclaration(ParameterSyntax parameter) =>
+        parameter.Parent is BaseParameterListSyntax list ? list.Parent! : parameter.Parent!;
 
     /// <summary>Returns whether a constructor initializer passes the parameter on to another constructor.</summary>
     /// <param name="initializer">The <c>this</c> or <c>base</c> initializer.</param>

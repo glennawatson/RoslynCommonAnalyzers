@@ -132,6 +132,6 @@ public sealed class Sst2416SignedRemainderTestAnalyzer : DiagnosticAnalyzer
             return true;
         }
 
-        return type.Name == "BigInteger" && type.ContainingNamespace?.ToDisplayString() == "System.Numerics";
+        return type.Name == "BigInteger" && type.ContainingNamespace!.ToDisplayString() == "System.Numerics";
     }
 }

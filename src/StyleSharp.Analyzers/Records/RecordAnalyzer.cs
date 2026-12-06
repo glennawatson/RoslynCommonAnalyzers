@@ -203,12 +203,12 @@ public sealed class RecordAnalyzer : DiagnosticAnalyzer
     private static bool IsMutatedPositionalRecord(in SyntaxNodeAnalysisContext context, RecordDeclarationSyntax record)
     {
         if (record.ParameterList is not { Parameters.Count: > 0 }
-            || record.Parent is not TypeDeclarationSyntax container
-            || context.SemanticModel.GetDeclaredSymbol(record, context.CancellationToken) is not { } declared)
+            || record.Parent is not TypeDeclarationSyntax container)
         {
             return false;
         }
 
+        var declared = context.SemanticModel.GetDeclaredSymbol(record, context.CancellationToken)!;
         var state = new SymbolReferenceSearch(declared, context.SemanticModel, context.CancellationToken);
         return !DescendantTraversalHelper.VisitDescendants(
             container,

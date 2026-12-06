@@ -34,4 +34,22 @@ public class DocumentationTextAnalyzerCoverageTests
             {
             }
             """);
+
+    /// <summary>Checks an XML comment ahead of lowercase summary text is stepped past by the capital-letter check.</summary>
+    /// <returns>The verification task.</returns>
+    [Test]
+    public async Task XmlCommentBeforeLowercaseTextIsReportedAsync()
+    {
+        var test = new VerifyDocumentationText.Test
+        {
+            TestCode = """
+                /// {|SST1628:<summary><!-- note -->starts lowercase here.</summary>|}
+                public class C
+                {
+                }
+                """,
+        };
+        test.TestState.AnalyzerConfigFiles.Add(("/.editorconfig", "root = true\n[*.cs]\ndotnet_diagnostic.SST1628.severity = warning\n"));
+        await test.RunAsync(CancellationToken.None);
+    }
 }

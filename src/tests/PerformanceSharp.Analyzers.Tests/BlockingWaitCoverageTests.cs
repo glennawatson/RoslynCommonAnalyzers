@@ -135,6 +135,34 @@ public class BlockingWaitCoverageTests
         await Assert.That(site.HasValue).IsFalse();
     }
 
+    /// <summary>Verifies a <c>GetResult</c> call that passes arguments is not an awaiter wait.</summary>
+    /// <returns>A task that represents the asynchronous test operation.</returns>
+    [Test]
+    public async Task GetResultWithArgumentsDoesNotMatchAsync()
+    {
+        var tree = CSharpSyntaxTree.ParseText("class C { int M(Custom custom) => custom.GetResult(1); } class Custom { public int GetResult(int value) => value; }");
+        var compilation = CSharpCompilation.Create("BlockingWaitArguments", [tree], [RuntimeMetadataReferences.CoreLibrary]);
+        var tasks = AsyncSiblingResolver.TaskTypes.Create(compilation);
+        InvocationExpressionSyntax? invocation = null;
+        foreach (var node in (await tree.GetRootAsync()).DescendantNodes())
+        {
+            if (node is not InvocationExpressionSyntax found)
+            {
+                continue;
+            }
+
+            invocation = found;
+            break;
+        }
+
+        await Assert.That(tasks.HasValue).IsTrue();
+        await Assert.That(invocation).IsNotNull();
+
+        var site = BlockingWait.TryMatch(invocation!, compilation.GetSemanticModel(tree), tasks!.Value, CancellationToken.None);
+
+        await Assert.That(site.HasValue).IsFalse();
+    }
+
     /// <summary>Verifies awaiters, awaitables and methods that only look like waits are not reported.</summary>
     /// <returns>A task that represents the asynchronous test operation.</returns>
     [Test]

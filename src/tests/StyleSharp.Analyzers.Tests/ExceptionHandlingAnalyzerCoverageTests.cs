@@ -3,6 +3,7 @@
 // See the LICENSE file in the project root for full license information.
 
 using System.Runtime.CompilerServices;
+using Microsoft.CodeAnalysis.Testing;
 using Verify = StyleSharp.Analyzers.Tests.CSharpAnalyzerVerifier<StyleSharp.Analyzers.ExceptionHandlingAnalyzer>;
 
 namespace StyleSharp.Analyzers.Tests;
@@ -116,4 +117,42 @@ public class ExceptionHandlingAnalyzerCoverageTests
                 }
             }
             """);
+
+    /// <summary>Verifies unnamed catch declarations and shadowed inner-block locals do not report SST1430.</summary>
+    /// <returns>A task representing the asynchronous operation.</returns>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    [Test]
+    public Task UnnamedCatchAndShadowedInnerBlockThrowAreCleanAsync() =>
+        new Verify.Test
+        {
+            CompilerDiagnostics = CompilerDiagnostics.None,
+            TestCode = """
+                using System;
+
+                public class C
+                {
+                    public void M(Exception other)
+                    {
+                        try
+                        {
+                        }
+                        catch (InvalidOperationException)
+                        {
+                            throw other;
+                        }
+
+                        try
+                        {
+                        }
+                        catch (Exception ex)
+                        {
+                            {
+                                Exception ex = other;
+                                throw ex;
+                            }
+                        }
+                    }
+                }
+                """,
+        }.RunAsync(CancellationToken.None);
 }

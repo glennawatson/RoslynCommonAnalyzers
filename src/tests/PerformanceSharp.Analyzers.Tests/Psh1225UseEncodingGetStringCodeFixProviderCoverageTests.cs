@@ -24,4 +24,14 @@ public class Psh1225UseEncodingGetStringCodeFixProviderCoverageTests
         const string Source = "class C { string M() => new string('a', 3); }";
         await StaleDiagnosticCodeFixRunner.AssertIgnoredAsync<Psh1225UseEncodingGetStringCodeFixProvider>(Source, "new string('a', 3)");
     }
+
+    /// <summary>Verifies no fix is offered when the decoder has <c>GetChars</c> but no matching <c>GetString</c>.</summary>
+    /// <returns>A task that represents the asynchronous test operation.</returns>
+    [Test]
+    public async Task DecoderWithoutGetStringIsIgnoredAsync()
+    {
+        const string Creation = "new string(decoder.GetChars(bytes))";
+        const string Source = $"class D {{ public char[] GetChars(byte[] bytes) => new char[0]; }} class C {{ string M(D decoder, byte[] bytes) => {Creation}; }}";
+        await StaleDiagnosticCodeFixRunner.AssertIgnoredAsync<Psh1225UseEncodingGetStringCodeFixProvider>(Source, Creation);
+    }
 }

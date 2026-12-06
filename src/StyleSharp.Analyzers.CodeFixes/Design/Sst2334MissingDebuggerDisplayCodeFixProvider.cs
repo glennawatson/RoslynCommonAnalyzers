@@ -54,7 +54,7 @@ public sealed class Sst2334MissingDebuggerDisplayCodeFixProvider : CodeFixProvid
             context,
             "Add [DebuggerDisplay]",
             nameof(Sst2334MissingDebuggerDisplayCodeFixProvider),
-            static (root, diagnostic) => root.FindToken(diagnostic.Location.SourceSpan.Start).Parent?.FirstAncestorOrSelf<TypeDeclarationSyntax>(),
+            static (root, diagnostic) => root.FindToken(diagnostic.Location.SourceSpan.Start).Parent!.FirstAncestorOrSelf<TypeDeclarationSyntax>(),
             AddDebuggerDisplayAsync);
 
     /// <summary>Prepends a <c>[DebuggerDisplay(...)]</c> attribute list to the type.</summary>

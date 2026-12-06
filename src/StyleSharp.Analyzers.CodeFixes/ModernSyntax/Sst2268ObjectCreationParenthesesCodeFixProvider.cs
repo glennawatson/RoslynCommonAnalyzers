@@ -2,6 +2,8 @@
 // Glenn Watson and Contributors licenses this file to you under the MIT license.
 // See the LICENSE file in the project root for full license information.
 
+using System.Runtime.CompilerServices;
+
 namespace StyleSharp.Analyzers;
 
 /// <summary>
@@ -47,11 +49,11 @@ public sealed class Sst2268ObjectCreationParenthesesCodeFixProvider : CodeFixPro
 
     /// <summary>Flips the current creation's parentheses during batch FixAll composition.</summary>
     /// <param name="current">The current creation node, possibly carrying nested edits.</param>
-    /// <returns>The flipped creation, or the node unchanged when the shape no longer matches.</returns>
-    private static SyntaxNode RewriteCurrent(SyntaxNode current) =>
-        current is ObjectCreationExpressionSyntax creation && Sst2268ObjectCreationParenthesesAnalyzer.IsCandidate(creation)
-            ? Flip(creation)
-            : current;
+    /// <returns>The flipped creation.</returns>
+    /// <remarks>Nested edits only reach the initializer's contents, so the creation keeps the shape it was found with.</remarks>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    private static ObjectCreationExpressionSyntax RewriteCurrent(SyntaxNode current) =>
+        Flip((ObjectCreationExpressionSyntax)current);
 
     /// <summary>Builds the creation with its empty parentheses added or removed.</summary>
     /// <param name="creation">The reported creation; callers must have validated the shape.</param>

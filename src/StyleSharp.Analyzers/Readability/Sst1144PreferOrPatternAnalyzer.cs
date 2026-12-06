@@ -53,7 +53,7 @@ public sealed class Sst1144PreferOrPatternAnalyzer : DiagnosticAnalyzer
     /// <param name="context">The syntax node analysis context.</param>
     private static void Analyze(SyntaxNodeAnalysisContext context)
     {
-        if (context.Node.SyntaxTree.Options is not CSharpParseOptions { } options || options.LanguageVersion < CSharp9)
+        if (!LanguageVersions.IsAtLeast(context.Node, CSharp9))
         {
             return;
         }
@@ -110,7 +110,6 @@ public sealed class Sst1144PreferOrPatternAnalyzer : DiagnosticAnalyzer
     private static int PatternWidth(SwitchLabelSyntax label) => label switch
     {
         CasePatternSwitchLabelSyntax pattern => pattern.Pattern.Span.Length,
-        CaseSwitchLabelSyntax value => value.Value.Span.Length,
-        _ => 0
+        _ => ((CaseSwitchLabelSyntax)label).Value.Span.Length,
     };
 }

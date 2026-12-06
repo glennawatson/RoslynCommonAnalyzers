@@ -228,7 +228,7 @@ public sealed class Sst2448DelegateSubtractionAnalyzer : DiagnosticAnalyzer
     private static string? GetAssignedName(ExpressionSyntax target) => target switch
     {
         IdentifierNameSyntax identifier => identifier.Identifier.ValueText,
-        MemberAccessExpressionSyntax { Expression: ThisExpressionSyntax, Name: { } name } => name.Identifier.ValueText,
+        MemberAccessExpressionSyntax { Expression: ThisExpressionSyntax } access => access.Name.Identifier.ValueText,
         _ => null,
     };
 

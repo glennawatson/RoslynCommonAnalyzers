@@ -171,14 +171,16 @@ public sealed class Psh1007PassLargeReadonlyStructByInAnalyzer : DiagnosticAnaly
     /// A lambda and an anonymous method take their shape from the delegate they are assigned to, and a
     /// delegate declaration's own shape is its identity. A primary constructor's parameter cannot be
     /// <c>in</c> and still be read from an instance member (CS9109), which is the whole point of one.
-    /// Operators are left alone because changing them is a binary break for no measurable gain.
+    /// Operators are left alone because changing them is a binary break for no measurable gain, and an
+    /// indexer's parameters stay by value because they belong to its property signature.
     /// </remarks>
     private static SyntaxNode? GetChangeableContainer(ParameterSyntax parameter)
     {
-        var container = parameter.Parent?.Parent;
+        // A parameter always sits in a parameter list (or is a simple lambda's lone parameter), so both parents exist.
+        var container = parameter.Parent!.Parent;
         return container switch
         {
-            MethodDeclarationSyntax or ConstructorDeclarationSyntax or LocalFunctionStatementSyntax or IndexerDeclarationSyntax
+            MethodDeclarationSyntax or ConstructorDeclarationSyntax or LocalFunctionStatementSyntax
                 when !IsFixedShape(container) => container,
             _ => null,
         };
@@ -214,23 +216,16 @@ public sealed class Psh1007PassLargeReadonlyStructByInAnalyzer : DiagnosticAnaly
 
     /// <summary>Gets a declaration's modifiers.</summary>
     /// <param name="container">The containing declaration.</param>
-    /// <returns>The modifier list, or an empty list.</returns>
-    private static SyntaxTokenList GetModifiers(SyntaxNode container) => container switch
-    {
-        MemberDeclarationSyntax member => member.Modifiers,
-        LocalFunctionStatementSyntax local => local.Modifiers,
-        _ => default,
-    };
+    /// <returns>The modifier list.</returns>
+    /// <remarks>GetChangeableContainer only yields members and local functions.</remarks>
+    private static SyntaxTokenList GetModifiers(SyntaxNode container) =>
+        container is LocalFunctionStatementSyntax local ? local.Modifiers : ((MemberDeclarationSyntax)container).Modifiers;
 
     /// <summary>Returns whether a declaration explicitly implements an interface member.</summary>
     /// <param name="container">The containing declaration.</param>
     /// <returns><see langword="true"/> when an interface dictates the signature.</returns>
-    private static bool HasExplicitInterfaceSpecifier(SyntaxNode container) => container switch
-    {
-        MethodDeclarationSyntax method => method.ExplicitInterfaceSpecifier is not null,
-        IndexerDeclarationSyntax indexer => indexer.ExplicitInterfaceSpecifier is not null,
-        _ => false,
-    };
+    private static bool HasExplicitInterfaceSpecifier(SyntaxNode container) =>
+        container is MethodDeclarationSyntax { ExplicitInterfaceSpecifier: not null };
 
     /// <summary>Returns whether the type is a readonly struct that could benefit from an <c>in</c>.</summary>
     /// <param name="type">The parameter's type.</param>
@@ -253,11 +248,8 @@ public sealed class Psh1007PassLargeReadonlyStructByInAnalyzer : DiagnosticAnaly
     /// </remarks>
     private static bool IsSignatureChangeable(IParameterSymbol parameter, ParameterCaches caches)
     {
-        if (parameter.ContainingSymbol is not IMethodSymbol method)
-        {
-            return false;
-        }
-
+        // GetChangeableContainer admits only methods, constructors and local functions, all of them method symbols.
+        var method = (IMethodSymbol)parameter.ContainingSymbol;
         return !TypeRelations.IsSignatureBoundByContract(method) && !HasUnmanagedCallersOnlyAttribute(method, caches);
     }
 
@@ -290,13 +282,12 @@ public sealed class Psh1007PassLargeReadonlyStructByInAnalyzer : DiagnosticAnaly
     /// <summary>Gets the node holding a declaration's executable body.</summary>
     /// <param name="container">The containing declaration.</param>
     /// <returns>The body, or <see langword="null"/> when the declaration has none.</returns>
+    /// <remarks>GetChangeableContainer only yields methods, constructors and local functions.</remarks>
     private static SyntaxNode? GetBody(SyntaxNode container) => container switch
     {
         MethodDeclarationSyntax method => (SyntaxNode?)method.Body ?? method.ExpressionBody,
         ConstructorDeclarationSyntax constructor => (SyntaxNode?)constructor.Body ?? constructor.ExpressionBody,
-        LocalFunctionStatementSyntax local => (SyntaxNode?)local.Body ?? local.ExpressionBody,
-        IndexerDeclarationSyntax indexer => (SyntaxNode?)indexer.AccessorList ?? indexer.ExpressionBody,
-        _ => null,
+        _ => (SyntaxNode?)((LocalFunctionStatementSyntax)container).Body ?? ((LocalFunctionStatementSyntax)container).ExpressionBody,
     };
 
     /// <summary>Owns the caches allocated only after a parameter is bound to a candidate struct.</summary>

@@ -68,6 +68,10 @@ public class Sst2470FusedSqlKeywordAnalyzerCoverageTests
             class C
             {
                 string M() => {|SST2470:"SELECT a FROM" + "t"|};
+                string BareKeyword() => {|SST2470:"WHERE" + "x"|};
+                string DigitBoundary() => "SELECT1 a" + "OR b";
+                string UnderscoreBoundary() => "SELECT_ a" + "OR b";
+                string PunctuationBoundary() => {|SST2470:"SELECT! FROM" + "t"|};
             }
             """);
 }

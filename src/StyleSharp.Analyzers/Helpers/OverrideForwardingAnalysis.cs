@@ -123,7 +123,7 @@ internal static class OverrideForwardingAnalysis
         : body.Statements[0] switch
         {
             ReturnStatementSyntax { Expression: { } returned } => returned,
-            ExpressionStatementSyntax { Expression: { } called } => called,
+            ExpressionStatementSyntax statement => statement.Expression,
             _ => null
         };
 

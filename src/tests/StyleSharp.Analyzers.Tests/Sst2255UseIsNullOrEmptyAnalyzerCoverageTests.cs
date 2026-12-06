@@ -3,6 +3,7 @@
 // See the LICENSE file in the project root for full license information.
 
 using System.Runtime.CompilerServices;
+using Microsoft.CodeAnalysis.Testing;
 using Verify = StyleSharp.Analyzers.Tests.CSharpAnalyzerVerifier<StyleSharp.Analyzers.Sst2255UseIsNullOrEmptyAnalyzer>;
 
 namespace StyleSharp.Analyzers.Tests;
@@ -21,4 +22,23 @@ public class Sst2255UseIsNullOrEmptyAnalyzerCoverageTests
                 public bool M(string s) => {|SST2255:s == null || 0 == s.Length|};
             }
             """);
+
+    /// <summary>Verifies a method-group operand with a null natural type is left alone.</summary>
+    /// <returns>A task representing the asynchronous operation.</returns>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    [Test]
+    public Task TypelessMethodGroupOperandIsCleanAsync() =>
+        new Verify.Test
+        {
+            CompilerDiagnostics = CompilerDiagnostics.None,
+            TestCode = """
+                public class C
+                {
+                    public void M()
+                    {
+                        _ = M == null || M == "";
+                    }
+                }
+                """,
+        }.RunAsync(CancellationToken.None);
 }

@@ -139,7 +139,7 @@ public sealed class Sst2241PrimaryConstructorStorageCodeFixProvider : CodeFixPro
         out TypeDeclarationSyntax? type,
         out ConstructorDeclarationSyntax? constructor)
     {
-        constructor = root.FindToken(diagnostic.Location.SourceSpan.Start).Parent?.FirstAncestorOrSelf<ConstructorDeclarationSyntax>();
+        constructor = root.FindToken(diagnostic.Location.SourceSpan.Start).Parent!.FirstAncestorOrSelf<ConstructorDeclarationSyntax>();
         type = constructor?.Parent as TypeDeclarationSyntax;
         return type is not null && constructor is not null;
     }
@@ -224,23 +224,16 @@ public sealed class Sst2241PrimaryConstructorStorageCodeFixProvider : CodeFixPro
             return false;
         }
 
+        // BaseTypeSyntax has only simple and primary-constructor subclasses.
         var first = currentBaseList.Types[0];
-        BaseTypeSyntax? replacement = first switch
-        {
-            SimpleBaseTypeSyntax simple => SyntaxFactory.PrimaryConstructorBaseType(
+        BaseTypeSyntax replacement = first is SimpleBaseTypeSyntax simple
+            ? SyntaxFactory.PrimaryConstructorBaseType(
                 simple.Type.WithoutTrailingTrivia(),
                 initializer.ArgumentList.Update(
                     initializer.ArgumentList.OpenParenToken.WithLeadingTrivia(default(SyntaxTriviaList)),
                     initializer.ArgumentList.Arguments,
-                    initializer.ArgumentList.CloseParenToken.WithTrailingTrivia(simple.GetTrailingTrivia()))),
-            PrimaryConstructorBaseTypeSyntax primary => primary.WithArgumentList(initializer.ArgumentList.WithoutTrivia()),
-            _ => null
-        };
-
-        if (replacement is null)
-        {
-            return false;
-        }
+                    initializer.ArgumentList.CloseParenToken.WithTrailingTrivia(simple.GetTrailingTrivia())))
+            : ((PrimaryConstructorBaseTypeSyntax)first).WithArgumentList(initializer.ArgumentList.WithoutTrivia());
 
         baseList = currentBaseList.WithTypes(currentBaseList.Types.Replace(first, replacement));
         return true;
@@ -282,11 +275,6 @@ public sealed class Sst2241PrimaryConstructorStorageCodeFixProvider : CodeFixPro
     /// <returns><see langword="true"/> when a matching declaration is found.</returns>
     private static bool ContainsParameterNameDeclaration(SyntaxNode node, SeparatedSyntaxList<ParameterSyntax> parameters)
     {
-        if (node is TypeDeclarationSyntax)
-        {
-            return false;
-        }
-
         if (IsPromotedParameterDeclaration(node, parameters))
         {
             return true;
@@ -691,12 +679,8 @@ public sealed class Sst2241PrimaryConstructorStorageCodeFixProvider : CodeFixPro
     /// <param name="indentation">The target indentation.</param>
     private static void AddNormalizedDocumentationLine(List<SyntaxTrivia> collected, ReadOnlySpan<char> line, ReadOnlySpan<char> indentation)
     {
+        // Callers filter lines with IsParameterDocumentationLine, which guarantees "///" is present.
         var markerIndex = line.IndexOf("///".AsSpan(), StringComparison.Ordinal);
-        if (markerIndex < 0)
-        {
-            return;
-        }
-
         var builder = new System.Text.StringBuilder(indentation.Length + line.Length - markerIndex);
         foreach (var character in indentation)
         {

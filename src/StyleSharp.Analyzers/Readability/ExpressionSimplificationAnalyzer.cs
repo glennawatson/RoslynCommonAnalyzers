@@ -215,10 +215,7 @@ public sealed class ExpressionSimplificationAnalyzer : DiagnosticAnalyzer
     private static void AnalyzeRedundantAsCast(SyntaxNodeAnalysisContext context)
     {
         var asExpression = (BinaryExpressionSyntax)context.Node;
-        if (asExpression.Right is not TypeSyntax castType)
-        {
-            return;
-        }
+        var castType = (TypeSyntax)asExpression.Right;
 
         var operand = ExpressionShapes.WalkDownParentheses(asExpression.Left);
         if (operand.IsKind(SyntaxKind.DefaultLiteralExpression) || operand.IsKind(SyntaxKind.DefaultExpression))
@@ -276,8 +273,7 @@ public sealed class ExpressionSimplificationAnalyzer : DiagnosticAnalyzer
             return null;
         }
 
-        var unchanged = GetSourceExpression(invocation, method) is { } source
-            && GetSequenceElementType(context.SemanticModel.GetTypeInfo(source, context.CancellationToken).Type) is { } sourceElement
+        var unchanged = GetSequenceElementType(context.SemanticModel.GetTypeInfo(GetSourceExpression(invocation, method), context.CancellationToken).Type) is { } sourceElement
             && SymbolEqualityComparer.Default.Equals(sourceElement, requestedElement)
             && sourceElement.NullableAnnotation == requestedElement.NullableAnnotation;
 
@@ -294,17 +290,11 @@ public sealed class ExpressionSimplificationAnalyzer : DiagnosticAnalyzer
     /// <summary>Returns the expression carrying the sequence, whether the call is reduced or written out.</summary>
     /// <param name="invocation">The invocation.</param>
     /// <param name="method">The bound method.</param>
-    /// <returns>The source sequence expression, or <see langword="null"/> when it cannot be read.</returns>
-    private static ExpressionSyntax? GetSourceExpression(InvocationExpressionSyntax invocation, IMethodSymbol method)
-    {
-        if (method.ReducedFrom is not null)
-        {
-            return invocation.Expression is MemberAccessExpressionSyntax memberAccess ? memberAccess.Expression : null;
-        }
-
-        var arguments = invocation.ArgumentList.Arguments;
-        return arguments.Count == 0 ? null : arguments[0].Expression;
-    }
+    /// <returns>The source sequence expression.</returns>
+    private static ExpressionSyntax GetSourceExpression(InvocationExpressionSyntax invocation, IMethodSymbol method) =>
+        method.ReducedFrom is not null
+            ? ((MemberAccessExpressionSyntax)invocation.Expression).Expression
+            : invocation.ArgumentList.Arguments[0].Expression;
 
     /// <summary>Returns the element type a sequence yields, for an array or anything implementing the generic interface.</summary>
     /// <param name="sequence">The sequence type.</param>

@@ -13,6 +13,55 @@ namespace PerformanceSharp.Analyzers.Tests;
 /// <summary>Coverage tests for the rejection paths of <see cref="Psh1224UseConvertToHexStringAnalyzer"/>.</summary>
 public class Psh1224UseConvertToHexStringAnalyzerCoverageTests
 {
+    /// <summary>Verifies a <c>Replace</c> declared on a user type is not mistaken for the string one.</summary>
+    /// <returns>A task that represents the asynchronous test operation.</returns>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    [Test]
+    public Task UserReplaceIsSilentAsync() =>
+        VerifyAsync(
+            AnalyzerFrameworks.Net90,
+            """
+            public class Text
+            {
+                public string Replace(string oldValue, string newValue) => oldValue;
+            }
+
+            public static class Hex
+            {
+                public static Text ToString(byte[] bytes) => new Text();
+            }
+
+            public class C
+            {
+                public string M(byte[] bytes) => Hex.ToString(bytes).Replace("-", "");
+            }
+            """);
+
+    /// <summary>Verifies a chain on a converter with no type, while the code is being written, is left alone.</summary>
+    /// <returns>A task that represents the asynchronous test operation.</returns>
+    [Test]
+    public async Task UnboundChainIsSilentAsync()
+    {
+        const string Source = """
+            public class C
+            {
+                public string M(byte[] bytes) => Missing.ToString(bytes).Replace("-", "");
+            }
+            """;
+        var test = new Verify.Test { ReferenceAssemblies = AnalyzerFrameworks.Net90, TestCode = Source, CompilerDiagnostics = CompilerDiagnostics.None };
+        await test.RunAsync(CancellationToken.None);
+    }
+
+    /// <summary>Verifies a compilation without <c>System.Convert</c> is never told to use it.</summary>
+    /// <returns>A task that represents the asynchronous test operation.</returns>
+    [Test]
+    public async Task CompilationWithoutConvertIsSilentAsync()
+    {
+        const string Source = """class C { string M(byte[] bytes) => System.BitConverter.ToString(bytes).Replace("-", ""); }""";
+        var diagnostics = await ReferencelessCompilationAnalysis.GetAnalyzerDiagnosticsAsync(new Psh1224UseConvertToHexStringAnalyzer(), Source);
+        await Assert.That(diagnostics).IsEmpty();
+    }
+
     /// <summary>Verifies an instance ToString followed by the hyphen strip is left alone.</summary>
     /// <returns>A task that represents the asynchronous test operation.</returns>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]

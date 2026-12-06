@@ -40,7 +40,11 @@ public class Sst2284UseIncrementOperatorAnalyzerCoverageTests
             """
             internal struct Counter
             {
-                public static Counter operator --(Counter value) => value;
+                public int op_Increment;
+
+                public void op_Decrement() { }
+
+                public static Counter operator -(Counter value, int amount) => value;
 
                 public static Counter operator +(Counter value, int amount) => value;
             }
@@ -50,6 +54,7 @@ public class Sst2284UseIncrementOperatorAnalyzerCoverageTests
                 public void M(Counter counter)
                 {
                     counter += 1;
+                    counter -= 1;
                 }
             }
             """);

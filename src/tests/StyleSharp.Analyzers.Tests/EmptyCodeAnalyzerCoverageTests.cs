@@ -96,4 +96,27 @@ public class EmptyCodeAnalyzerCoverageTests
                 }
             }
             """);
+
+    /// <summary>Verifies a trailing comment on the opening brace documents an empty loop and a record class reports its redundant constructor.</summary>
+    /// <returns>A task that represents the asynchronous test operation.</returns>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    [Test]
+    public Task CommentAfterOpeningBraceAndRecordClassConstructorAsync() =>
+        Verify.VerifyAnalyzerAsync(
+            """
+            public record R
+            {
+                public {|SST1433:R|}() { }
+            }
+
+            public class C
+            {
+                public void M(bool flag)
+                {
+                    while (flag)
+                    { // intentionally empty
+                    }
+                }
+            }
+            """);
 }

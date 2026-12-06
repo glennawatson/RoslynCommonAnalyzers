@@ -80,31 +80,27 @@ public sealed class Sst2404IteratorValidatesTooLateCodeFixProvider : CodeFixProv
     /// <param name="body">The method's body.</param>
     /// <param name="guards">The number of leading guard statements.</param>
     /// <returns><see langword="true"/> when the iterator can be split after its guards.</returns>
+    /// <remarks>
+    /// The analyzer reports the identifier of a block-bodied iterator led by at least one guard, so the method,
+    /// its body and a guard are always there; only the conditions the analyzer does not check are tested here.
+    /// </remarks>
     private static bool TryResolve(
         SyntaxNode root,
         Diagnostic diagnostic,
-        [NotNullWhen(true)] out MethodDeclarationSyntax? method,
-        [NotNullWhen(true)] out BlockSyntax? body,
+        out MethodDeclarationSyntax method,
+        out BlockSyntax body,
         out int guards)
     {
+        method = root.FindNode(diagnostic.Location.SourceSpan).FirstAncestorOrSelf<MethodDeclarationSyntax>()!;
+        body = method.Body!;
+        guards = IteratorGuardAnalysis.CountLeadingGuards(body, method.ParameterList);
+
         // The statements after the guards move into a new local function body. A directive among them marks
         // a position in the method, so half of a pair would travel with the moved statements.
-        method = root.FindNode(diagnostic.Location.SourceSpan)?.FirstAncestorOrSelf<MethodDeclarationSyntax>();
-        body = method?.Body;
-        if (method is null
-            || body is null
-            || !LanguageVersions.IsAtLeast(method, LanguageVersion.CSharp7)
-            || ModifierListHelper.Contains(method.Modifiers, SyntaxKind.AsyncKeyword)
-            || DirectiveBoundaries.Cross(method, body.FullSpan))
-        {
-            guards = 0;
-            return false;
-        }
-
-        guards = IteratorGuardAnalysis.CountLeadingGuards(body, method.ParameterList);
-        return !(guards == 0
-            || body.Statements.Count <= guards
-            || !IteratorGuardAnalysis.IsIterator(body));
+        return LanguageVersions.IsAtLeast(method, LanguageVersion.CSharp7)
+            && !ModifierListHelper.Contains(method.Modifiers, SyntaxKind.AsyncKeyword)
+            && !DirectiveBoundaries.Cross(method, body.FullSpan)
+            && guards < body.Statements.Count;
     }
 
     /// <summary>Rewrites the method as guards, a return, and the iterator they were guarding.</summary>

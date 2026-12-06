@@ -239,6 +239,53 @@ public class Psh1105AvoidDoubleLookupAnalyzerCoverageTests
             }
             """);
 
+    /// <summary>Verifies a mutation that does not bind, while the code is being written, is left alone.</summary>
+    /// <returns>A task that represents the asynchronous test operation.</returns>
+    [Test]
+    public async Task UnboundMutationIsCleanAsync()
+    {
+        const string Source = """
+            public class Map
+            {
+                public bool ContainsKey(int key) => true;
+
+                public void Add(string key, int value)
+                {
+                }
+
+                public bool TryAdd(int key, int value) => true;
+            }
+
+            public class Bag
+            {
+                public bool Contains(int key) => true;
+
+                public bool Remove(string key) => true;
+            }
+
+            public class C
+            {
+                public void Add(Map map, int key)
+                {
+                    if (!map.ContainsKey(key))
+                    {
+                        map.Add(key, 1);
+                    }
+                }
+
+                public void Remove(Bag bag, int key)
+                {
+                    if (bag.Contains(key))
+                    {
+                        bag.Remove(key);
+                    }
+                }
+            }
+            """;
+        var test = new Verify.Test { TestCode = Source, CompilerDiagnostics = Microsoft.CodeAnalysis.Testing.CompilerDiagnostics.None };
+        await test.RunAsync(CancellationToken.None);
+    }
+
     /// <summary>Verifies a receiver whose <c>TryAdd</c> is only declared on an implemented interface is still reported.</summary>
     /// <returns>A task that represents the asynchronous test operation.</returns>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]

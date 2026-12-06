@@ -43,11 +43,6 @@ public sealed class ChainedBlockSpacingAnalyzer : DiagnosticAnalyzer
     {
         var keyword = Keyword(context.Node);
         var previous = keyword.GetPreviousToken();
-        if (previous.IsKind(SyntaxKind.None))
-        {
-            return;
-        }
-
         var text = context.Node.SyntaxTree.GetText(context.CancellationToken);
         if (LayoutHelpers.StartLine(text, keyword) <= LayoutHelpers.EndLine(text, previous) + 1)
         {
@@ -71,7 +66,6 @@ public sealed class ChainedBlockSpacingAnalyzer : DiagnosticAnalyzer
         ElseClauseSyntax @else => @else.ElseKeyword,
         CatchClauseSyntax @catch => @catch.CatchKeyword,
         FinallyClauseSyntax @finally => @finally.FinallyKeyword,
-        DoStatementSyntax @do => @do.WhileKeyword,
-        _ => default
+        _ => ((DoStatementSyntax)node).WhileKeyword,
     };
 }

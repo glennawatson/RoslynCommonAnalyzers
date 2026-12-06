@@ -114,9 +114,10 @@ public sealed class Ses1404NonConstantActivatorTypeNameAnalyzer : DiagnosticAnal
         var typeNameParameter = call.TargetMethod.Parameters[TypeNameParameterIndex];
 
         // Arguments carry their bound parameter, so a named or reordered 'typeName:' argument still maps to
-        // the second string parameter regardless of source order.
+        // the second string parameter regardless of source order. A bound call carries an argument for every
+        // parameter, so the search always finds it.
         var arguments = call.Arguments;
-        for (var i = 0; i < arguments.Length; i++)
+        for (var i = 0;; i++)
         {
             var argument = arguments[i];
             if (!SymbolEqualityComparer.Default.Equals(argument.Parameter, typeNameParameter))
@@ -126,7 +127,5 @@ public sealed class Ses1404NonConstantActivatorTypeNameAnalyzer : DiagnosticAnal
 
             return argument.Value.ConstantValue.HasValue ? null : argument.Value.Syntax;
         }
-
-        return null;
     }
 }

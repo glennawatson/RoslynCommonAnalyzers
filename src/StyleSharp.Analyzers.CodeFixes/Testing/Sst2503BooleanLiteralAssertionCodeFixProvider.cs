@@ -120,8 +120,9 @@ public sealed class Sst2503BooleanLiteralAssertionCodeFixProvider : CodeFixProvi
         {
             MemberAccessExpressionSyntax access => access.WithName(replacementName.WithTriviaFrom(access.Name)),
             MemberBindingExpressionSyntax binding => binding.WithName(replacementName.WithTriviaFrom(binding.Name)),
-            SimpleNameSyntax simple => (ExpressionSyntax)replacementName.WithTriviaFrom(simple),
-            var other => other,
+
+            // A static assertion method invoked without a receiver is a simple name (via using static).
+            _ => (ExpressionSyntax)replacementName.WithTriviaFrom(invocation.Expression),
         };
 
         var actualExpression = invocation.ArgumentList.Arguments[actualIndex].Expression.WithoutTrivia();

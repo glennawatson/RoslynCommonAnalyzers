@@ -44,7 +44,7 @@ public sealed class Sst2240ConditionalDelegateInvocationAnalyzer : DiagnosticAna
         var invokedSymbol = context.SemanticModel.GetSymbolInfo(invokedExpression, context.CancellationToken).Symbol;
         if (checkedSymbol is null
             || !SymbolEqualityComparer.Default.Equals(checkedSymbol, invokedSymbol)
-            || context.SemanticModel.GetTypeInfo(checkedExpression, context.CancellationToken).Type?.TypeKind != TypeKind.Delegate)
+            || context.SemanticModel.GetTypeInfo(checkedExpression, context.CancellationToken).Type!.TypeKind != TypeKind.Delegate)
         {
             return;
         }

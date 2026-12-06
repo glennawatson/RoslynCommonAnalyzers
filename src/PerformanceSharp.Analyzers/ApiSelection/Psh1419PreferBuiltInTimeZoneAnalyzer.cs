@@ -132,8 +132,9 @@ public sealed class Psh1419PreferBuiltInTimeZoneAnalyzer : DiagnosticAnalyzer
     {
         GetTimeZoneInfoMethodName => FindSystemTimeZoneByIdReplacement,
         IanaToWindowsMethodName => hasIanaToWindows ? TryConvertIanaIdToWindowsIdReplacement : null,
-        WindowsToIanaMethodName => hasWindowsToIana ? TryConvertWindowsIdToIanaIdReplacement : null,
-        _ => null,
+
+        // The caller has already narrowed the name to the three converter methods.
+        _ => hasWindowsToIana ? TryConvertWindowsIdToIanaIdReplacement : null,
     };
 
     /// <summary>Resolves the converter type and probes each built-in replacement once.</summary>

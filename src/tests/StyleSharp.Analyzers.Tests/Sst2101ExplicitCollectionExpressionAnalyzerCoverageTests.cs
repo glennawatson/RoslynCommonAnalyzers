@@ -28,6 +28,7 @@ public class Sst2101ExplicitCollectionExpressionAnalyzerCoverageTests
     [Test]
     [Arguments("public object Values = new int[] { 1, 2 };")]
     [Arguments("public dynamic Values = new int[] { 1, 2 };")]
+    [Arguments("public void CallDynamic(dynamic d) => d(new int[] { 1, 2 });")]
     public async Task UnacceptedTargetTypeIsCleanAsync(string declaration)
     {
         var source = $"public class C {{ {declaration} }}";

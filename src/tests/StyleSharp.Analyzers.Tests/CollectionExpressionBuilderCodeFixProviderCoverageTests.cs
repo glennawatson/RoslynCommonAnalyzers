@@ -34,21 +34,18 @@ public class CollectionExpressionBuilderCodeFixProviderCoverageTests
         await Assert.That(text).DoesNotContain("b.Add");
     }
 
-    /// <summary>Verifies a builder local that is not directly in a block leaves the document unchanged.</summary>
+    /// <summary>Verifies a builder local that is not directly in a block is never reported, so the fix is never asked to rewrite it.</summary>
     /// <returns>A task that represents the asynchronous test operation.</returns>
     [Test]
-    public async Task BuilderLocalOutsideABlockLeavesTheDocumentUnchangedAsync()
+    public async Task BuilderLocalOutsideABlockIsNotReportedAsync()
     {
-        using var workspace = new AdhocWorkspace();
-        var document = workspace.AddProject("Builder", LanguageNames.CSharp).AddDocument(
-            "Test.cs",
-            "class C { int[] M(int x) { switch (x) { case 1: var b = F.GetInstance(); b.Add(1); return b.ToArray(); } return null; } }");
-        var root = (await document.GetSyntaxRootAsync())!;
-        var local = FindLocal(root);
+        var test = new CSharpAnalyzerVerifier<CollectionExpressionAdvancedAnalyzer>.Test
+        {
+            TestCode = "class C { int[] M(int x) { switch (x) { case 1: var b = F.GetInstance(); b.Add(1); return b.ToArray(); } return null; } }",
+            CompilerDiagnostics = Microsoft.CodeAnalysis.Testing.CompilerDiagnostics.None,
+        };
 
-        var updated = CollectionExpressionBuilderCodeFixProvider.Apply(document, root, local);
-
-        await Assert.That(updated).IsSameReferenceAs(document);
+        await test.RunAsync(CancellationToken.None);
     }
 
     /// <summary>Applies the fix to the first local declaration in the source and returns the new text.</summary>

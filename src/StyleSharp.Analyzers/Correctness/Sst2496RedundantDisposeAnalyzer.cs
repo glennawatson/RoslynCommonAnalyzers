@@ -51,8 +51,8 @@ public sealed class Sst2496RedundantDisposeAnalyzer : DiagnosticAnalyzer
             return false;
         }
 
-        return declarations[0].GetSyntax() is VariableDeclaratorSyntax { Parent: VariableDeclarationSyntax { Parent: { } owner } }
-            && owner switch
+        return declarations[0].GetSyntax() is VariableDeclaratorSyntax declarator
+            && declarator.Parent!.Parent switch
             {
                 UsingStatementSyntax => true,
                 LocalDeclarationStatementSyntax local2 => !local2.UsingKeyword.IsKind(SyntaxKind.None),

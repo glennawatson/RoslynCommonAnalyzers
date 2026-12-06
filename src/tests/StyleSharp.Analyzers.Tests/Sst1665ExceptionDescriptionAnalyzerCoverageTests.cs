@@ -22,6 +22,12 @@ public class Sst1665ExceptionDescriptionAnalyzerCoverageTests
                 /// <summary>Adds two values.</summary>
                 /// {|SST1665:<exception cref="operator +(C, C)"/>|}
                 public static C operator +(C left, C right) => left;
+
+                /// <summary>Blank cref is ignored.</summary>
+                /// <exception cref=""/>
+                public void BlankCref()
+                {
+                }
             }
             """);
 }

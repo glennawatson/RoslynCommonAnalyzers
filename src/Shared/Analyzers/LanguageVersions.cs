@@ -51,7 +51,7 @@ internal static class LanguageVersions
     /// <returns><see langword="true"/> when the tree was parsed as <paramref name="version"/> or later, including <c>preview</c>.</returns>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     internal static bool IsAtLeast(SyntaxNode node, LanguageVersion version) =>
-        node.SyntaxTree.Options is CSharpParseOptions options && options.LanguageVersion >= version;
+        GetLanguageVersion(node) >= version;
 
     /// <summary>Resolves a version by the name the compiler and project files spell it with.</summary>
     /// <param name="text">The version text, such as <c>15.0</c>.</param>
@@ -66,12 +66,19 @@ internal static class LanguageVersions
     /// <remarks><c>preview</c> satisfies every check, since it parses the newest syntax the host knows.</remarks>
     private static bool IsAtLeast(SyntaxNode node, LanguageVersion? version)
     {
-        if (node.SyntaxTree.Options is not CSharpParseOptions options)
-        {
-            return false;
-        }
-
-        return options.LanguageVersion == LanguageVersion.Preview
-            || (version is { } required && options.LanguageVersion >= required);
+        var languageVersion = GetLanguageVersion(node);
+        return languageVersion == LanguageVersion.Preview
+            || (version is { } required && languageVersion >= required);
     }
+
+    /// <summary>Reads the language version a C# node's tree was parsed with.</summary>
+    /// <param name="node">The syntax node.</param>
+    /// <returns>The tree's language version.</returns>
+    /// <remarks>
+    /// A C# node always belongs to a C# tree, which carries C# parse options; even a node built by the
+    /// syntax factory gets a tree with default C# options on first access.
+    /// </remarks>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    private static LanguageVersion GetLanguageVersion(SyntaxNode node) =>
+        ((CSharpParseOptions)node.SyntaxTree.Options).LanguageVersion;
 }

@@ -196,7 +196,9 @@ public sealed class Psh1506SynchronousBodyIoAnalyzer : DiagnosticAnalyzer
     {
         IdentifierNameSyntax identifier => identifier.Identifier.ValueText == BodyPropertyName,
         MemberAccessExpressionSyntax access => access.Name.Identifier.ValueText == BodyPropertyName,
-        MemberBindingExpressionSyntax binding => binding.Name.Identifier.ValueText == BodyPropertyName,
+
+        // A member binding only appears inside a conditional access, so an argument never is one; a
+        // conditional access such as request?.Body falls through to the semantic check below.
         LiteralExpressionSyntax or ObjectCreationExpressionSyntax or ImplicitObjectCreationExpressionSyntax => false,
         _ => true,
     };

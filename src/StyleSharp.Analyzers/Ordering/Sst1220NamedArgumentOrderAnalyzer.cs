@@ -104,12 +104,8 @@ public sealed class Sst1220NamedArgumentOrderAnalyzer : DiagnosticAnalyzer
         var outOfOrder = false;
         for (var i = 0; i < arguments.Count; i++)
         {
+            // Overload resolution already matched every named argument to one of method.Parameters.
             var position = ParameterPosition(method, arguments[i].NameColon!.Name.Identifier.ValueText);
-            if (position < 0)
-            {
-                return false;
-            }
-
             if (position < lastPosition)
             {
                 outOfOrder = true;

@@ -96,8 +96,9 @@ public sealed class Psh1212AsSpanOverSubstringAnalyzer : DiagnosticAnalyzer
         var access = (MemberAccessExpressionSyntax)invocation.Expression;
         return model.GetTypeInfo(access.Expression, context.CancellationToken).Type?.SpecialType != SpecialType.System_String
             || model.GetSymbolInfo(outer, context.CancellationToken).Symbol is not IMethodSymbol method
+
+            // A reduced extension call is also an extension method, so this one check covers both forms.
             || method.IsExtensionMethod
-            || method.ReducedFrom is not null
             ? null
             : method;
     }

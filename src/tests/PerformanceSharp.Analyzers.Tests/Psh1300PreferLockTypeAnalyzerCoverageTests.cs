@@ -86,6 +86,34 @@ public class Psh1300PreferLockTypeAnalyzerCoverageTests
             }
             """);
 
+    /// <summary>Verifies an object created with an initializer or arguments is not a lock candidate.</summary>
+    /// <param name="creation">The field's initializer.</param>
+    /// <returns>A task that represents the asynchronous test operation.</returns>
+    [Test]
+    [Arguments("new object { }")]
+    [Arguments("new object() { }")]
+    [Arguments("new() { }")]
+    [Arguments("new(1)")]
+    public async Task ObjectCreatedWithInitializerOrArgumentsIsCleanAsync(string creation)
+    {
+        var source = $$"""
+                       public class C
+                       {
+                           private readonly object _gate = {{creation}};
+
+                           public void M()
+                           {
+                               lock (_gate)
+                               {
+                               }
+                           }
+                       }
+                       """;
+        var test = new Verify.Test { ReferenceAssemblies = AnalyzerFrameworks.Net90, TestCode = source, CompilerDiagnostics = Microsoft.CodeAnalysis.Testing.CompilerDiagnostics.None };
+
+        await test.RunAsync(CancellationToken.None);
+    }
+
     /// <summary>Runs the analyzer against the .NET 9 reference assemblies, where <c>System.Threading.Lock</c> exists.</summary>
     /// <param name="source">The source with diagnostic markup.</param>
     /// <returns>A task that represents the asynchronous test operation.</returns>

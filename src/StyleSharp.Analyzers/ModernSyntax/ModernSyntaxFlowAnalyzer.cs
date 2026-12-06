@@ -80,11 +80,7 @@ public sealed class ModernSyntaxFlowAnalyzer : DiagnosticAnalyzer
     {
         argument = null!;
         var variable = declaration.Declaration.Variables[0];
-        var local = model.GetDeclaredSymbol(variable, cancellationToken);
-        if (local is null)
-        {
-            return false;
-        }
+        var local = model.GetDeclaredSymbol(variable, cancellationToken)!;
 
         if (!TryFindInlineOutArgument(nextStatement, local, model, cancellationToken, out var match)
             || !CanInlineWithoutLosingScope(declaration, match, local, model, cancellationToken))
@@ -186,9 +182,9 @@ public sealed class ModernSyntaxFlowAnalyzer : DiagnosticAnalyzer
         SemanticModel model,
         CancellationToken cancellationToken)
     {
-        if (declaration.Parent is not BlockSyntax declarationBlock
-            || !TryGetInlineScope(argument, out var inlineScope)
-            || inlineScope == declarationBlock)
+        var declarationBlock = (BlockSyntax)declaration.Parent!;
+        var inlineScope = GetInlineScope(argument);
+        if (inlineScope == declarationBlock)
         {
             return true;
         }
@@ -340,29 +336,17 @@ public sealed class ModernSyntaxFlowAnalyzer : DiagnosticAnalyzer
 
     /// <summary>Finds the syntax scope that would contain an inline declaration expression.</summary>
     /// <param name="node">The node inside the target declaration expression.</param>
-    /// <param name="scope">The syntax node that bounds the inline declaration scope.</param>
-    /// <returns><see langword="true"/> when a scope ancestor exists.</returns>
-    private static bool TryGetInlineScope(SyntaxNode node, out SyntaxNode scope)
+    /// <returns>The syntax node that bounds the inline declaration scope.</returns>
+    private static SyntaxNode GetInlineScope(SyntaxNode node)
     {
-        foreach (var ancestor in node.Ancestors())
+        // The matched out argument sits inside declarationBlock, so the walk always reaches a BlockSyntax.
+        for (var ancestor = node.Parent!;; ancestor = ancestor.Parent!)
         {
-            if (IsRestrictedDeclarationExpressionScope(ancestor, node))
+            if (IsRestrictedDeclarationExpressionScope(ancestor, node) || ancestor is BlockSyntax)
             {
-                scope = ancestor;
-                return true;
+                return ancestor;
             }
-
-            if (ancestor is not BlockSyntax ancestorBlock)
-            {
-                continue;
-            }
-
-            scope = ancestorBlock;
-            return true;
         }
-
-        scope = null!;
-        return false;
     }
 
     /// <summary>Returns whether an ancestor limits the scope of a declaration expression in a condition-like expression.</summary>

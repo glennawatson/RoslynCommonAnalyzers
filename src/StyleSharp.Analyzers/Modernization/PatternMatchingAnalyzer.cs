@@ -2,6 +2,8 @@
 // Glenn Watson and Contributors licenses this file to you under the MIT license.
 // See the LICENSE file in the project root for full license information.
 
+using System.Runtime.CompilerServices;
+
 namespace StyleSharp.Analyzers;
 
 /// <summary>Grouped modernization analyzer that steers older <c>as</c>/<c>is</c> idioms toward C# type patterns.</summary>
@@ -91,14 +93,14 @@ public sealed class PatternMatchingAnalyzer : DiagnosticAnalyzer
 
         // The '== null' branch is fixed to 'x is not T' (needs C# 9); the '!= null' branch becomes a plain 'x is T' (C# 1).
         var isEqualNull = comparison.IsKind(SyntaxKind.EqualsExpression);
-        if (isEqualNull && context.Node.SyntaxTree.Options is not CSharpParseOptions { LanguageVersion: >= LanguageVersion.CSharp9 })
+        if (isEqualNull && !LanguageVersions.IsAtLeast(context.Node, LanguageVersion.CSharp9))
         {
             return;
         }
 
         // 'x is T' is only equivalent for reference types; 'x as int?' would need a different pattern.
-        var targetType = context.SemanticModel.GetTypeInfo(asExpression.Right, context.CancellationToken).Type;
-        if (targetType?.IsReferenceType != true)
+        var targetType = context.SemanticModel.GetTypeInfo(asExpression.Right, context.CancellationToken).Type!;
+        if (!targetType.IsReferenceType)
         {
             return;
         }
@@ -112,7 +114,7 @@ public sealed class PatternMatchingAnalyzer : DiagnosticAnalyzer
     private static void AnalyzeNegatedIs(SyntaxNodeAnalysisContext context)
     {
         // The fix emits an 'is not' pattern, which requires C# 9.
-        if (context.Node.SyntaxTree.Options is not CSharpParseOptions { LanguageVersion: >= LanguageVersion.CSharp9 })
+        if (!LanguageVersions.IsAtLeast(context.Node, LanguageVersion.CSharp9))
         {
             return;
         }
@@ -134,7 +136,7 @@ public sealed class PatternMatchingAnalyzer : DiagnosticAnalyzer
     private static void AnalyzeIsCheckFollowedByCast(SyntaxNodeAnalysisContext context)
     {
         // The fix emits a declaration pattern ('x is T t'), which requires C# 7.
-        if (context.Node.SyntaxTree.Options is not CSharpParseOptions { LanguageVersion: >= LanguageVersion.CSharp7 })
+        if (!LanguageVersions.IsAtLeast(context.Node, LanguageVersion.CSharp7))
         {
             return;
         }
@@ -200,12 +202,11 @@ public sealed class PatternMatchingAnalyzer : DiagnosticAnalyzer
     /// <param name="model">The semantic model.</param>
     /// <param name="cancellationToken">A token that cancels analysis.</param>
     /// <returns><see langword="true"/> when both type syntaxes bind to the same type.</returns>
-    private static bool IsSameType(TypeSyntax left, TypeSyntax right, SemanticModel model, CancellationToken cancellationToken)
-    {
-        var checkedType = model.GetTypeInfo(left, cancellationToken).Type;
-        return checkedType is not null
-            && SymbolEqualityComparer.Default.Equals(checkedType, model.GetTypeInfo(right, cancellationToken).Type);
-    }
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    private static bool IsSameType(TypeSyntax left, TypeSyntax right, SemanticModel model, CancellationToken cancellationToken) =>
+        SymbolEqualityComparer.Default.Equals(
+            model.GetTypeInfo(left, cancellationToken).Type,
+            model.GetTypeInfo(right, cancellationToken).Type);
 
     /// <summary>Returns whether the operand can be read again without invoking user code.</summary>
     /// <param name="symbol">The symbol read by the type check and cast.</param>

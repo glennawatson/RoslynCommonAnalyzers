@@ -84,6 +84,7 @@ public class NamingHelperTests
     [Arguments("", "", false)]
     [Arguments("___", "___", false)]
     [Arguments("m_", "m_", false)]
+    [Arguments("m___", "m___", false)]
     [Arguments("value_name", "ValueName", false)]
     [Arguments("Value_Name", "ValueName", false)]
     [Arguments("Value__name_", "ValueName", false)]

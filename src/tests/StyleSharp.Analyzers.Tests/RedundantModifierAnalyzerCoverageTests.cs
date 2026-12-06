@@ -3,6 +3,7 @@
 // See the LICENSE file in the project root for full license information.
 
 using System.Runtime.CompilerServices;
+using Microsoft.CodeAnalysis.Testing;
 using Verify = StyleSharp.Analyzers.Tests.CSharpAnalyzerVerifier<StyleSharp.Analyzers.RedundantModifierAnalyzer>;
 
 namespace StyleSharp.Analyzers.Tests;
@@ -132,6 +133,24 @@ public class RedundantModifierAnalyzerCoverageTests
                 }
             }
             """);
+
+    /// <summary>Verifies an orphan sealed override method outside any type declaration is ignored.</summary>
+    /// <returns>A task representing the asynchronous operation.</returns>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    [Test]
+    public Task OrphanSealedOverrideOutsideTypeIsCleanAsync() =>
+        new Verify.Test
+        {
+            CompilerDiagnostics = CompilerDiagnostics.None,
+            TestCode = """
+                namespace Sample
+                {
+                    public sealed override void M()
+                    {
+                    }
+                }
+                """,
+        }.RunAsync(CancellationToken.None);
 
     /// <summary>Verifies a checked statement and expression that guard nothing are reported.</summary>
     /// <returns>A task representing the asynchronous operation.</returns>

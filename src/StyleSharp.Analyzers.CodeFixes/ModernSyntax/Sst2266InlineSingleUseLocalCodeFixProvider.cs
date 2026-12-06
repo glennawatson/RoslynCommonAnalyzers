@@ -98,8 +98,8 @@ public sealed class Sst2266InlineSingleUseLocalCodeFixProvider : CodeFixProvider
     /// <returns><see langword="true"/> when the inline would carry half a directive pair.</returns>
     private static bool CrossesADirective(LocalDeclarationStatementSyntax local, ExpressionSyntax reference)
     {
-        SyntaxNode anchor = reference.FirstAncestorOrSelf<StatementSyntax>() is { } statement ? statement : reference;
-        return DirectiveBoundaries.Separate(local, anchor);
+        // A local is only visible to the statements after it in its block, so every reference sits in one.
+        return DirectiveBoundaries.Separate(local, reference.FirstAncestorOrSelf<StatementSyntax>()!);
     }
 
     /// <summary>Builds the expression that takes the read's place.</summary>

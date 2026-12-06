@@ -69,7 +69,9 @@ public sealed class Sst1664SummaryParagraphCodeFixProvider : CodeFixProvider
 
         var startLine = text.Lines[firstInnerLine];
         var indent = text.ToString(TextSpan.FromBounds(text.Lines[firstInnerLine - 1].Start, IndentEnd(text, firstInnerLine - 1)));
-        var newLine = NewLine(text, startLine.End, startLine.EndIncludingLineBreak);
+
+        // An inner line is always followed by the closing tag's line, so it ends in a line break.
+        var newLine = text.ToString(TextSpan.FromBounds(startLine.End, startLine.EndIncludingLineBreak));
 
         const string ParagraphEnd = "/// </para>";
         const int LinesPerSeparatedParagraph = 2;
@@ -123,16 +125,5 @@ public sealed class Sst1664SummaryParagraphCodeFixProvider : CodeFixProvider
         }
 
         return i;
-    }
-
-    /// <summary>Returns the line-break text between a line's end and its break-inclusive end, defaulting to a line feed.</summary>
-    /// <param name="text">The source text.</param>
-    /// <param name="end">The line end position.</param>
-    /// <param name="endIncludingBreak">The line end position including the break.</param>
-    /// <returns>The line-break text.</returns>
-    private static string NewLine(SourceText text, int end, int endIncludingBreak)
-    {
-        var newLine = text.ToString(TextSpan.FromBounds(end, endIncludingBreak));
-        return newLine.Length == 0 ? "\n" : newLine;
     }
 }

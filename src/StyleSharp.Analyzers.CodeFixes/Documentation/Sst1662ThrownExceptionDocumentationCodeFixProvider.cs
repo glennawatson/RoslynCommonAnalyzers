@@ -86,12 +86,10 @@ public sealed class Sst1662ThrownExceptionDocumentationCodeFixProvider : CodeFix
         var full = trivia.FullSpan;
         var firstLine = text.Lines.GetLineFromPosition(full.Start);
         var indent = text.ToString(TextSpan.FromBounds(firstLine.Start, full.Start));
-        var newLine = text.ToString(TextSpan.FromBounds(firstLine.End, firstLine.EndIncludingLineBreak));
-        if (newLine.Length == 0)
-        {
-            newLine = "\n";
-        }
 
+        // A '///' comment runs to the end of its line and the method follows on a later line, so the
+        // comment's first line always ends in a line break.
+        var newLine = text.ToString(TextSpan.FromBounds(firstLine.End, firstLine.EndIncludingLineBreak));
         var elements = BuildElements(joined!, joinedDescriptions, indent, newLine);
         if (elements.Length == 0)
         {

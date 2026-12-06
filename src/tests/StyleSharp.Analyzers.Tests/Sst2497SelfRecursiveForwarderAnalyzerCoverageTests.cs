@@ -22,6 +22,12 @@ public class Sst2497SelfRecursiveForwarderAnalyzerCoverageTests
                 int Add(int a) => Add(a, 1);
 
                 int Add(int a, int b) => a + b;
+
+                void Forward<T>(int a) => Forward(a);
+
+                void Forward(int a)
+                {
+                }
             }
             """);
 }

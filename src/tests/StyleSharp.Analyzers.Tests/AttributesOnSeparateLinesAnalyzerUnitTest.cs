@@ -3,6 +3,7 @@
 // See the LICENSE file in the project root for full license information.
 
 using System.Runtime.CompilerServices;
+using Microsoft.CodeAnalysis.Testing;
 using VerifyAttributeLines = StyleSharp.Analyzers.Tests.CSharpAnalyzerVerifier<
     StyleSharp.Analyzers.Sst1134AttributesOnSeparateLinesAnalyzer>;
 
@@ -54,4 +55,12 @@ public class AttributesOnSeparateLinesAnalyzerUnitTest
                 private static void M([In] int x) => _ = x;
             }
             """);
+
+    /// <summary>Verifies a trailing incomplete member attribute at the end of the file is ignored.</summary>
+    /// <returns>A task that represents the asynchronous test operation.</returns>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    [Test]
+    public Task TrailingIncompleteMemberAttributeAtEndOfFileIsCleanAsync() =>
+        new VerifyAttributeLines.Test { CompilerDiagnostics = CompilerDiagnostics.None, TestCode = "[System.Obsolete]" }
+            .RunAsync(CancellationToken.None);
 }

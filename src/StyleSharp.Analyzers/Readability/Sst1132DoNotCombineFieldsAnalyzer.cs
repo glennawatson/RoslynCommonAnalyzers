@@ -55,7 +55,6 @@ public sealed class Sst1132DoNotCombineFieldsAnalyzer : DiagnosticAnalyzer
     private static SeparatedSyntaxList<VariableDeclaratorSyntax> GetVariables(SyntaxNode node) => node switch
     {
         FieldDeclarationSyntax field => field.Declaration.Variables,
-        LocalDeclarationStatementSyntax local => local.Declaration.Variables,
-        _ => default,
+        _ => ((LocalDeclarationStatementSyntax)node).Declaration.Variables,
     };
 }

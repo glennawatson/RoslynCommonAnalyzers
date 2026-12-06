@@ -44,7 +44,7 @@ public sealed class Sst1424FieldShouldBeReadonlyCodeFixProvider : CodeFixProvide
     /// <returns>The field declaration, or <see langword="null"/> when the diagnostic is not inside one.</returns>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     private static FieldDeclarationSyntax? FindField(SyntaxNode root, Diagnostic diagnostic) =>
-        root.FindToken(diagnostic.Location.SourceSpan.Start).Parent?.FirstAncestorOrSelf<FieldDeclarationSyntax>();
+        root.FindToken(diagnostic.Location.SourceSpan.Start).Parent!.FirstAncestorOrSelf<FieldDeclarationSyntax>();
 
     /// <summary>Appends the readonly modifier to a field declaration.</summary>
     /// <param name="field">The field declaration.</param>

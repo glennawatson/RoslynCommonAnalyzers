@@ -52,7 +52,7 @@ public sealed class Ses1515PermissiveContentSecurityPolicyAnalyzer : DiagnosticA
         }
 
         if (ContentSecurityPolicyParser.FindViolation(text) is not { } violation
-            || ContentSecurityPolicyComparison.IsReferenceText(context, literal))
+            || ContentSecurityPolicyComparison.IsReferenceText(context.SemanticModel, literal, context.CancellationToken))
         {
             return;
         }

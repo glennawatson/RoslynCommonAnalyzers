@@ -85,7 +85,7 @@ public sealed class Psh1402PreferConstOverStaticReadonlyAnalyzer : DiagnosticAna
     /// <param name="model">The semantic model.</param>
     /// <param name="type">The type declaration that declares the field.</param>
     /// <param name="cancellationToken">A token that cancels the operation.</param>
-    /// <returns>Every part of a partial type, or <see langword="default"/> when <paramref name="type"/> is the only part.</returns>
+    /// <returns>Every part of a partial type, or an empty array when <paramref name="type"/> is the only part.</returns>
     /// <remarks>
     /// Only the containing type is scanned because the rule skips public and protected fields, and a
     /// <c>readonly</c> field cannot be written outside its type.
@@ -94,7 +94,7 @@ public sealed class Psh1402PreferConstOverStaticReadonlyAnalyzer : DiagnosticAna
         ModifierListHelper.Contains(type.Modifiers, SyntaxKind.PartialKeyword)
             && model.GetDeclaredSymbol(type, cancellationToken) is { } symbol
             ? symbol.DeclaringSyntaxReferences
-            : default;
+            : ImmutableArray<SyntaxReference>.Empty;
 
     /// <summary>Returns whether anything in the scope writes the named variable.</summary>
     /// <param name="scope">The syntax that bounds the variable.</param>
@@ -231,13 +231,13 @@ public sealed class Psh1402PreferConstOverStaticReadonlyAnalyzer : DiagnosticAna
 
     /// <summary>Returns whether any part of a type writes, aliases, or takes the address of the named field.</summary>
     /// <param name="type">The declaration that declares the field.</param>
-    /// <param name="parts">Every part of a partial type, or <see langword="default"/> to scan only <paramref name="type"/>.</param>
+    /// <param name="parts">Every part of a partial type, or an empty array to scan only <paramref name="type"/>.</param>
     /// <param name="name">The field's name.</param>
     /// <param name="cancellationToken">A token that cancels the operation.</param>
     /// <returns><see langword="true"/> as soon as one use a <c>const</c> could not satisfy is found.</returns>
     private static bool IsFieldWrittenInParts(TypeDeclarationSyntax type, ImmutableArray<SyntaxReference> parts, string name, CancellationToken cancellationToken)
     {
-        if (parts.IsDefault)
+        if (parts.IsEmpty)
         {
             return IsWrittenInScope(type, name, throughMemberAccess: true);
         }
@@ -255,12 +255,12 @@ public sealed class Psh1402PreferConstOverStaticReadonlyAnalyzer : DiagnosticAna
 
     /// <summary>Removes from the set every field name that some part of the type writes, aliases, or takes the address of.</summary>
     /// <param name="type">The declaration that declares the fields.</param>
-    /// <param name="parts">Every part of a partial type, or <see langword="default"/> to scan only <paramref name="type"/>.</param>
+    /// <param name="parts">Every part of a partial type, or an empty array to scan only <paramref name="type"/>.</param>
     /// <param name="unwritten">The candidate field names; on return, only the names nothing writes.</param>
     /// <param name="cancellationToken">A token that cancels the operation.</param>
     private static void RemoveWrittenFields(TypeDeclarationSyntax type, ImmutableArray<SyntaxReference> parts, HashSet<string> unwritten, CancellationToken cancellationToken)
     {
-        if (parts.IsDefault)
+        if (parts.IsEmpty)
         {
             RemoveWrittenInScope(type, unwritten);
             return;

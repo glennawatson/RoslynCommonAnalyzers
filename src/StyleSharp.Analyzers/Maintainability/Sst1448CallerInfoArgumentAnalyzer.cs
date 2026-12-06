@@ -129,36 +129,25 @@ public sealed class Sst1448CallerInfoArgumentAnalyzer : DiagnosticAnalyzer
     /// </remarks>
     private static string? GetEnclosingCallerMemberName(in SyntaxNodeAnalysisContext context)
     {
-        var symbol = context.SemanticModel.GetEnclosingSymbol(context.Node.SpanStart, context.CancellationToken);
-        for (; symbol is not null; symbol = symbol.ContainingSymbol)
+        // Every position has an enclosing symbol, the global namespace at the least, and a local or anonymous
+        // function always sits inside some other symbol, so the walk never runs out.
+        var symbol = context.SemanticModel.GetEnclosingSymbol(context.Node.SpanStart, context.CancellationToken)!;
+        while (symbol is IMethodSymbol { MethodKind: MethodKind.LocalFunction or MethodKind.AnonymousFunction })
         {
-            switch (symbol)
-            {
-                case IMethodSymbol { MethodKind: MethodKind.LocalFunction or MethodKind.AnonymousFunction }:
-                    continue;
-
-                case IMethodSymbol { MethodKind: MethodKind.Constructor }:
-                    return ".ctor";
-
-                case IMethodSymbol { MethodKind: MethodKind.StaticConstructor }:
-                    return ".cctor";
-
-                case IMethodSymbol { MethodKind: MethodKind.Destructor }:
-                    return "Finalize";
-
-                // An accessor reports the property or event it belongs to; an indexer's is 'Item'.
-                case IMethodSymbol { AssociatedSymbol: { } associated }:
-                    return associated.MetadataName;
-
-                case IMethodSymbol method:
-                    return method.MetadataName;
-
-                default:
-                    return null;
-            }
+            symbol = symbol.ContainingSymbol;
         }
 
-        return null;
+        return symbol switch
+        {
+            IMethodSymbol { MethodKind: MethodKind.Constructor } => ".ctor",
+            IMethodSymbol { MethodKind: MethodKind.StaticConstructor } => ".cctor",
+            IMethodSymbol { MethodKind: MethodKind.Destructor } => "Finalize",
+
+            // An accessor reports the property or event it belongs to; an indexer's is 'Item'.
+            IMethodSymbol { AssociatedSymbol: { } associated } => associated.MetadataName,
+            IMethodSymbol method => method.MetadataName,
+            _ => null,
+        };
     }
 
     /// <summary>

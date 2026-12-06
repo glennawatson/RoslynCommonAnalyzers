@@ -29,19 +29,22 @@ public sealed class Sst1312LocalVariableNamingAnalyzer : DiagnosticAnalyzer
     {
         switch (context.Node)
         {
-            case LocalDeclarationStatementSyntax local when !ModifierListHelper.Contains(local.Modifiers, SyntaxKind.ConstKeyword):
+            case LocalDeclarationStatementSyntax local:
             {
-                foreach (var variable in local.Declaration.Variables)
+                if (!ModifierListHelper.Contains(local.Modifiers, SyntaxKind.ConstKeyword))
                 {
-                    CheckCamelCase(context, variable.Identifier);
+                    foreach (var variable in local.Declaration.Variables)
+                    {
+                        CheckCamelCase(context, variable.Identifier);
+                    }
                 }
 
                 break;
             }
 
-            case ForEachStatementSyntax forEach:
+            default:
             {
-                CheckCamelCase(context, forEach.Identifier);
+                CheckCamelCase(context, ((ForEachStatementSyntax)context.Node).Identifier);
                 break;
             }
         }

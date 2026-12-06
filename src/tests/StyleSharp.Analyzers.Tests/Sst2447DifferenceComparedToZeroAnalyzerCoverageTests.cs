@@ -53,6 +53,27 @@ public class Sst2447DifferenceComparedToZeroAnalyzerCoverageTests
             }
             """);
 
+    /// <summary>Checks a difference of a user-defined type compared to zero is not reported.</summary>
+    /// <returns>The verification task.</returns>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    [Test]
+    public Task UserDefinedDifferenceIsCleanAsync() =>
+        VerifyDifference.VerifyAnalyzerAsync("""
+            struct Amount
+            {
+                public static Amount operator -(Amount left, Amount right) => left;
+
+                public static bool operator >(Amount left, int right) => true;
+
+                public static bool operator <(Amount left, int right) => false;
+            }
+
+            class C
+            {
+                bool M(Amount a, Amount b) => a - b > 0;
+            }
+            """);
+
     /// <summary>Checks the rewritten operator mirrors only when the subtraction is on the right.</summary>
     /// <param name="kind">The comparison kind.</param>
     /// <param name="subtractionOnLeft">Whether the subtraction is the left operand.</param>

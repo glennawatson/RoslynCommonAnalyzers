@@ -22,7 +22,7 @@ internal static class ReportedModifier
         out int index)
     {
         token = root.FindToken(diagnostic.Location.SourceSpan.Start);
-        declaration = token.Parent?.FirstAncestorOrSelf<MemberDeclarationSyntax>();
+        declaration = token.Parent!.FirstAncestorOrSelf<MemberDeclarationSyntax>();
         if (declaration is null)
         {
             index = -1;

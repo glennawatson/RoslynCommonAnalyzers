@@ -37,4 +37,16 @@ public class Psh1018RedundantParamsArrayCodeFixProviderCoverageTests
         // Needs checking: the argument separator spacing BuildUnwrappedArgumentList produces; the expected text assumes "P(1, 2)".
         await Assert.That(results[0]).IsEqualTo("class C { void P(params int[] values) { } void M() { P(1, 2); } }");
     }
+
+    /// <summary>Verifies the fix-all rewrite leaves a node alone when a nested edit has already removed the array shape.</summary>
+    /// <param name="expression">The current node the fix-all pass hands back.</param>
+    /// <returns>A task that represents the asynchronous test operation.</returns>
+    [Test]
+    [Arguments("P(1, 2)")]
+    [Arguments("values")]
+    public async Task CurrentNodeWithoutArrayIsUnchangedAsync(string expression)
+    {
+        var current = Microsoft.CodeAnalysis.CSharp.SyntaxFactory.ParseExpression(expression);
+        await Assert.That(Psh1018RedundantParamsArrayCodeFixProvider.RewriteCurrent(current)).IsSameReferenceAs(current);
+    }
 }

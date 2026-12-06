@@ -154,17 +154,15 @@ public sealed class Ses1402UnsafeAssemblyLoadAnalyzer : DiagnosticAnalyzer
     /// <param name="model">The semantic model.</param>
     /// <param name="cancellationToken">A token that cancels the operation.</param>
     /// <returns><see langword="true"/> when the site is reported.</returns>
+    /// <remarks>The caller has already rejected <see cref="LoadRisk.None"/>, so the risk is a path or an in-memory load.</remarks>
     private static bool IsReported(LoadRisk risk, ExpressionSyntax sourceArgument, SemanticModel model, CancellationToken cancellationToken) =>
-        risk switch
-        {
+        risk == LoadRisk.NonConstantPath
+
             // A constant, hard-coded path is lower risk and out of scope.
-            LoadRisk.NonConstantPath => !model.GetConstantValue(sourceArgument, cancellationToken).HasValue,
+            ? !model.GetConstantValue(sourceArgument, cancellationToken).HasValue
 
             // A byte[]/stream taken directly from an embedded manifest resource is a trusted source.
-            LoadRisk.InMemory => !IsManifestResourceStream(sourceArgument),
-
-            _ => false,
-        };
+            : !IsManifestResourceStream(sourceArgument);
 
     /// <summary>Returns whether a method's containing type is the resolved type.</summary>
     /// <param name="method">The bound method symbol.</param>
@@ -176,9 +174,9 @@ public sealed class Ses1402UnsafeAssemblyLoadAnalyzer : DiagnosticAnalyzer
     /// <summary>Returns whether a method's first parameter is a <c>byte[]</c>.</summary>
     /// <param name="method">The bound method symbol.</param>
     /// <returns><see langword="true"/> for a leading <c>byte[]</c> parameter (the raw-bytes overload).</returns>
+    /// <remarks>The call was matched with at least one argument, and every <c>Assembly.Load</c> overload takes one, so the bound overload has a first parameter.</remarks>
     private static bool HasByteArrayFirstParameter(IMethodSymbol method) =>
-        !method.Parameters.IsEmpty
-           && method.Parameters[0].Type is IArrayTypeSymbol { ElementType.SpecialType: SpecialType.System_Byte };
+        method.Parameters[0].Type is IArrayTypeSymbol { ElementType.SpecialType: SpecialType.System_Byte };
 
     /// <summary>Returns the argument bound to the method's first parameter, honouring an explicit name.</summary>
     /// <param name="argumentList">The invocation's argument list.</param>

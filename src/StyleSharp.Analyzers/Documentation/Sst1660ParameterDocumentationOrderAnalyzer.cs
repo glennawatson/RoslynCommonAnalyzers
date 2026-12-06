@@ -158,7 +158,6 @@ public sealed class Sst1660ParameterDocumentationOrderAnalyzer : DiagnosticAnaly
         ConstructorDeclarationSyntax constructor => constructor.Identifier.ValueText,
         DelegateDeclarationSyntax @delegate => @delegate.Identifier.ValueText,
         IndexerDeclarationSyntax => "this[]",
-        BaseTypeDeclarationSyntax type => type.Identifier.ValueText,
-        _ => string.Empty,
+        _ => ((BaseTypeDeclarationSyntax)member).Identifier.ValueText,
     };
 }

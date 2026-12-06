@@ -40,7 +40,7 @@ internal static class ConstLocalUsageSafety
             return DescendantTraversalHelper.VisitDescendants(
                 scope,
                 ref state,
-                static (IdentifierNameSyntax identifier, ref ReadState scan) => scan.IsSafe(identifier));
+                static (IdentifierNameSyntax identifier, ref ReadState scan) => scan.IsSafeRead(identifier));
         }
 
         /// <summary>Returns whether the read supplies a name rather than a runtime value.</summary>
@@ -132,8 +132,8 @@ internal static class ConstLocalUsageSafety
         /// <summary>Recognizes numeric types whose constant arithmetic is checked by the compiler.</summary>
         /// <param name="type">The arithmetic result type.</param>
         /// <returns>Whether folding can introduce an overflow diagnostic.</returns>
-        private static bool IsCheckedArithmeticType(ITypeSymbol? type) =>
-            type?.SpecialType is SpecialType.System_Int32 or SpecialType.System_UInt32 or SpecialType.System_Int64 or SpecialType.System_UInt64 or SpecialType.System_Decimal;
+        private static bool IsCheckedArithmeticType(ITypeSymbol type) =>
+            type.SpecialType is SpecialType.System_Int32 or SpecialType.System_UInt32 or SpecialType.System_Int64 or SpecialType.System_UInt64 or SpecialType.System_Decimal;
 
         /// <summary>Checks the local name without treating a member-access name as a local.</summary>
         /// <param name="identifier">The visited identifier.</param>
@@ -146,7 +146,7 @@ internal static class ConstLocalUsageSafety
         /// <summary>Checks matching identifiers and every expression that can change their interpretation.</summary>
         /// <param name="identifier">The identifier reached by the traversal.</param>
         /// <returns>Whether analysis can continue without rejecting the candidate.</returns>
-        private bool IsSafe(IdentifierNameSyntax identifier)
+        private bool IsSafeRead(IdentifierNameSyntax identifier)
         {
             if (!IsLocalName(identifier, name))
             {
@@ -189,15 +189,20 @@ internal static class ConstLocalUsageSafety
         /// <param name="expression">The expression containing the read.</param>
         /// <returns>Whether a dynamic call consumes the expression.</returns>
         private bool IsDynamicArgument(ExpressionSyntax expression) =>
-            expression.Parent is ArgumentSyntax { Parent: BaseArgumentListSyntax { Parent: ExpressionSyntax call } }
-                && model.GetTypeInfo(call, cancellationToken).Type?.TypeKind == TypeKind.Dynamic;
+            expression.Parent is ArgumentSyntax { Parent: BaseArgumentListSyntax list }
+
+                // The read sits inside a block, so its argument list belongs to a call, creation or element access, never
+                // to a constructor initializer, and that expression always has a type, an error type at worst.
+                && model.GetTypeInfo((ExpressionSyntax)list.Parent!, cancellationToken).Type!.TypeKind == TypeKind.Dynamic;
 
         /// <summary>Checks arithmetic that becomes a compile-time expression after fixing eligible locals.</summary>
         /// <param name="expression">The expression containing the read.</param>
         /// <returns>Whether constant folding can introduce an invalid arithmetic operation.</returns>
         private bool HasInvalidConstantArithmetic(ExpressionSyntax expression) =>
             expression is BinaryExpressionSyntax or PrefixUnaryExpressionSyntax or CastExpressionSyntax
-                && IsCheckedArithmeticType(model.GetTypeInfo(expression, cancellationToken).Type)
+
+                // An operator or cast always has a type, an error type at worst.
+                && IsCheckedArithmeticType(model.GetTypeInfo(expression, cancellationToken).Type!)
                 && CanBecomeConstant(expression, name, model, cancellationToken)
                 && !ConstInt32Arithmetic.IsSafe(expression, model, cancellationToken);
     }

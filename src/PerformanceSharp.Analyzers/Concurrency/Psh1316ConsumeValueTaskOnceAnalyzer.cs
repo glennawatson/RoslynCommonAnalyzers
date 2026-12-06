@@ -2,6 +2,8 @@
 // Glenn Watson and Contributors licenses this file to you under the MIT license.
 // See the LICENSE file in the project root for full license information.
 
+using System.Runtime.CompilerServices;
+
 namespace PerformanceSharp.Analyzers;
 
 /// <summary>
@@ -52,13 +54,8 @@ public sealed class Psh1316ConsumeValueTaskOnceAnalyzer : DiagnosticAnalyzer
     /// <param name="valueTaskTypes">The ValueTask types resolved on first demand.</param>
     private static void AnalyzeLoop(in SyntaxNodeAnalysisContext context, LazyCompilationValue<ValueTaskTypes?> valueTaskTypes)
     {
-        if (GetLoopBody(context.Node) is not { } body)
-        {
-            return;
-        }
-
         var scan = new LoopScan(context, valueTaskTypes, context.Node);
-        _ = DescendantTraversalHelper.VisitDescendants<IdentifierNameSyntax, LoopScan>(body, ref scan, VisitLoopConsume);
+        _ = DescendantTraversalHelper.VisitDescendants<IdentifierNameSyntax, LoopScan>(GetLoopBody(context.Node), ref scan, VisitLoopConsume);
     }
 
     /// <summary>Classifies one identifier inside a loop body, reporting a stale ValueTask consume.</summary>
@@ -185,8 +182,10 @@ public sealed class Psh1316ConsumeValueTaskOnceAnalyzer : DiagnosticAnalyzer
     /// <param name="local">The local.</param>
     /// <param name="loop">The loop node.</param>
     /// <returns><see langword="true"/> when the declaration is within the loop.</returns>
+    /// <remarks>A local declared in source has exactly one declaring reference.</remarks>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
     private static bool IsDeclaredInside(ILocalSymbol local, SyntaxNode loop) =>
-        local.DeclaringSyntaxReferences is [var reference] && loop.Span.Contains(reference.Span);
+        loop.Span.Contains(local.DeclaringSyntaxReferences[0].Span);
 
     /// <summary>Returns whether an identifier is declared or reassigned within the loop, so the ValueTask is fresh.</summary>
     /// <param name="identifier">The consumed identifier.</param>
@@ -194,13 +193,8 @@ public sealed class Psh1316ConsumeValueTaskOnceAnalyzer : DiagnosticAnalyzer
     /// <returns><see langword="true"/> when the same name is written inside the loop.</returns>
     private static bool IsDeclaredOrAssignedInside(IdentifierNameSyntax identifier, SyntaxNode loop)
     {
-        if (GetLoopBody(loop) is not { } body)
-        {
-            return false;
-        }
-
         var name = identifier.Identifier.ValueText;
-        return !DescendantTraversalHelper.VisitDescendants<SyntaxNode, string>(body, ref name, VisitNameWrite);
+        return !DescendantTraversalHelper.VisitDescendants<SyntaxNode, string>(GetLoopBody(loop), ref name, VisitNameWrite);
     }
 
     /// <summary>Continues the walk past a node that neither assigns nor declares the name.</summary>
@@ -215,23 +209,23 @@ public sealed class Psh1316ConsumeValueTaskOnceAnalyzer : DiagnosticAnalyzer
     };
 
     /// <summary>Gets a loop's body statement.</summary>
-    /// <param name="loop">The loop node.</param>
-    /// <returns>The body, or <see langword="null"/>.</returns>
-    private static StatementSyntax? GetLoopBody(SyntaxNode loop) => loop switch
+    /// <param name="loop">The loop node, a registered for, foreach, while or do loop.</param>
+    /// <returns>The body.</returns>
+    private static StatementSyntax GetLoopBody(SyntaxNode loop) => loop switch
     {
         ForStatementSyntax statement => statement.Statement,
         ForEachStatementSyntax statement => statement.Statement,
         WhileStatementSyntax statement => statement.Statement,
-        DoStatementSyntax statement => statement.Statement,
-        _ => null,
+        _ => ((DoStatementSyntax)loop).Statement,
     };
 
     /// <summary>Gets the nearest enclosing loop of a node.</summary>
     /// <param name="node">The node.</param>
     /// <returns>The nearest loop, or <see langword="null"/>.</returns>
+    /// <remarks>A statement always sits under a member or a global statement, so the walk always stops at one of the checks.</remarks>
     private static SyntaxNode? NearestEnclosingLoop(SyntaxNode node)
     {
-        for (var current = node.Parent; current is not null; current = current.Parent)
+        for (var current = node.Parent!;; current = current.Parent!)
         {
             if (current is ForStatementSyntax or ForEachStatementSyntax or WhileStatementSyntax or DoStatementSyntax)
             {
@@ -243,8 +237,6 @@ public sealed class Psh1316ConsumeValueTaskOnceAnalyzer : DiagnosticAnalyzer
                 return null;
             }
         }
-
-        return null;
     }
 
     /// <summary>The ValueTask types of one compilation, resolved once.</summary>

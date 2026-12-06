@@ -137,7 +137,7 @@ public sealed class Sst2436NullEventRaiseCodeFixProvider : CodeFixProvider
     /// <param name="diagnostic">The diagnostic to resolve.</param>
     /// <returns>The argument and its index, or a null argument when the shape no longer matches.</returns>
     private static PositionedArgument FindArgument(SyntaxNode root, Diagnostic diagnostic) =>
-        root.FindNode(diagnostic.Location.SourceSpan)?.FirstAncestorOrSelf<ArgumentSyntax>() is not { } argument
+        root.FindNode(diagnostic.Location.SourceSpan).FirstAncestorOrSelf<ArgumentSyntax>() is not { } argument
             || argument.Parent is not ArgumentListSyntax list
             ? new(null, -1)
             : new(argument, list.Arguments.IndexOf(argument));
@@ -146,8 +146,9 @@ public sealed class Sst2436NullEventRaiseCodeFixProvider : CodeFixProvider
     /// <param name="argument">The reported args argument.</param>
     /// <param name="model">The semantic model for the document.</param>
     /// <returns><see langword="true"/> when <c>EventArgs.Empty</c> is a compiling replacement.</returns>
+    /// <remarks><see cref="FindArgument"/> only returns an argument whose parent is an argument list.</remarks>
     private static bool ArgsParameterIsExactlyEventArgs(ArgumentSyntax argument, SemanticModel model) =>
-        argument.Parent?.Parent is InvocationExpressionSyntax invocation
+        argument.Parent!.Parent is InvocationExpressionSyntax invocation
             && model.GetSymbolInfo(invocation).Symbol is IMethodSymbol { Parameters.Length: EventHandlerParameterCount } invoke
             && SymbolEqualityComparer.Default.Equals(invoke.Parameters[1].Type, model.Compilation.GetTypeByMetadataName("System.EventArgs"));
 }

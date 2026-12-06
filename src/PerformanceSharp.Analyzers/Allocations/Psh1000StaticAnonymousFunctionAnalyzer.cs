@@ -55,8 +55,9 @@ public sealed class Psh1000StaticAnonymousFunctionAnalyzer : DiagnosticAnalyzer
     {
         SimpleLambdaExpressionSyntax simple => simple.Parameter.Span,
         ParenthesizedLambdaExpressionSyntax parenthesized => parenthesized.ParameterList.Span,
-        AnonymousMethodExpressionSyntax anonymousMethod => anonymousMethod.DelegateKeyword.Span,
-        _ => function.Span
+
+        // An anonymous method is the only other kind of anonymous function.
+        _ => ((AnonymousMethodExpressionSyntax)function).DelegateKeyword.Span,
     };
 
     /// <summary>Reports PSH1000 for an anonymous function that provably captures nothing.</summary>

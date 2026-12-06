@@ -30,7 +30,7 @@ public sealed class Sst2706StaThreadEntryPointCodeFixProvider : CodeFixProvider
             context,
             "Add [STAThread]",
             nameof(Sst2706StaThreadEntryPointCodeFixProvider),
-            static (root, diagnostic) => root.FindToken(diagnostic.Location.SourceSpan.Start).Parent?.FirstAncestorOrSelf<MethodDeclarationSyntax>(),
+            static (root, diagnostic) => root.FindToken(diagnostic.Location.SourceSpan.Start).Parent!.FirstAncestorOrSelf<MethodDeclarationSyntax>(),
             AddStaThreadAsync);
 
     /// <summary>Prepends a <c>[System.STAThread]</c> attribute list to the entry-point method.</summary>

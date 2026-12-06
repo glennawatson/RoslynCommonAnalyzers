@@ -3,6 +3,7 @@
 // See the LICENSE file in the project root for full license information.
 
 using System.Runtime.CompilerServices;
+using Microsoft.CodeAnalysis.Testing;
 using VerifyFieldNameStyle = StyleSharp.Analyzers.Tests.CSharpAnalyzerVerifier<StyleSharp.Analyzers.FieldNameStyleAnalyzer>;
 
 namespace StyleSharp.Analyzers.Tests;
@@ -28,15 +29,19 @@ public class FieldNameStyleAnalyzerCoverageTests
             }
             """);
 
-    /// <summary>Verifies a field declaration with a missing name is ignored.</summary>
+    /// <summary>Verifies a field declarator with a missing identifier token is ignored.</summary>
     /// <returns>A task that represents the asynchronous test operation.</returns>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     [Test]
-    public Task FieldWithoutNameIsIgnoredAsync() => VerifyFieldNameStyle.VerifyAnalyzerAsync(
-            """
-            public class C
-            {
-                public int {|CS1519:{|CS1519:;|}|}
-            }
-            """);
+    public Task FieldWithoutNameIsIgnoredAsync() =>
+        new VerifyFieldNameStyle.Test
+        {
+            CompilerDiagnostics = CompilerDiagnostics.None,
+            TestCode = """
+                public class C
+                {
+                    public int count, ;
+                }
+                """,
+        }.RunAsync(CancellationToken.None);
 }

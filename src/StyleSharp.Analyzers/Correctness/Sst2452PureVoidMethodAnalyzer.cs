@@ -165,8 +165,8 @@ public sealed class Sst2452PureVoidMethodAnalyzer : DiagnosticAnalyzer
     /// </remarks>
     private static bool BindsToContractsPure(in SyntaxNodeAnalysisContext context, AttributeSyntax attribute) =>
         context.SemanticModel.GetSymbolInfo(attribute, context.CancellationToken).Symbol is IMethodSymbol constructor
-            && constructor.ContainingType is { Name: PureAttributeTypeName } type
-            && IsNamespace(type.ContainingNamespace, "Contracts", "Diagnostics");
+            && constructor.ContainingType.Name == PureAttributeTypeName
+            && NamespaceChain.Is(constructor.ContainingType.ContainingNamespace, ["Contracts", "Diagnostics", "System"]);
 
     /// <summary>Binds a return type and returns whether it is the runtime's bare task or value task.</summary>
     /// <param name="context">The syntax node context.</param>
@@ -175,18 +175,5 @@ public sealed class Sst2452PureVoidMethodAnalyzer : DiagnosticAnalyzer
     private static bool ReturnsBclAwaitable(in SyntaxNodeAnalysisContext context, TypeSyntax returnType) =>
         context.SemanticModel.GetSymbolInfo(returnType, context.CancellationToken).Symbol is
             INamedTypeSymbol { Arity: 0, Name: TaskTypeName or ValueTaskTypeName } named
-            && IsNamespace(named.ContainingNamespace, "Tasks", "Threading");
-
-    /// <summary>Returns whether a namespace is <c>System.&lt;outer&gt;.&lt;inner&gt;</c> exactly.</summary>
-    /// <param name="inner">The innermost namespace to test.</param>
-    /// <param name="innerName">The expected innermost name.</param>
-    /// <param name="outerName">The expected middle name.</param>
-    /// <returns><see langword="true"/> when the chain is System, the outer name, then the inner name.</returns>
-    private static bool IsNamespace(INamespaceSymbol? inner, string innerName, string outerName) =>
-        inner is { } current
-            && current.Name == innerName
-            && current.ContainingNamespace is { Name: { } middle } outer
-            && middle == outerName
-            && outer.ContainingNamespace is { Name: "System" } system
-            && system.ContainingNamespace is { IsGlobalNamespace: true };
+            && NamespaceChain.Is(named.ContainingNamespace, ["Tasks", "Threading", "System"]);
 }

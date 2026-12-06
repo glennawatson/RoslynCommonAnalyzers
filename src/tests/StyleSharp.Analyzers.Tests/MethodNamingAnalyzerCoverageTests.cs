@@ -3,6 +3,7 @@
 // See the LICENSE file in the project root for full license information.
 
 using System.Runtime.CompilerServices;
+using Microsoft.CodeAnalysis.Testing;
 using VerifyMethodNaming = StyleSharp.Analyzers.Tests.CSharpAnalyzerVerifier<StyleSharp.Analyzers.MethodNamingAnalyzer>;
 
 namespace StyleSharp.Analyzers.Tests;
@@ -58,4 +59,12 @@ public class MethodNamingAnalyzerCoverageTests
                 public System.Threading.Tasks.Task {|SST1317:Run|}() => System.Threading.Tasks.Task.CompletedTask;
             }
             """);
+
+    /// <summary>Verifies a misplaced top-level method declaration without an enclosing type is ignored.</summary>
+    /// <returns>A task that represents the asynchronous test operation.</returns>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    [Test]
+    public Task TopLevelMethodWithoutContainingTypeIsCleanAsync() =>
+        new VerifyMethodNaming.Test { CompilerDiagnostics = CompilerDiagnostics.None, TestCode = "namespace Sample { public void Run(int count) { } }" }
+            .RunAsync(CancellationToken.None);
 }

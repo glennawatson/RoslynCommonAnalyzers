@@ -2,6 +2,8 @@
 // Glenn Watson and Contributors licenses this file to you under the MIT license.
 // See the LICENSE file in the project root for full license information.
 
+using System.Runtime.CompilerServices;
+
 using Microsoft.CodeAnalysis.Operations;
 
 namespace StyleSharp.Analyzers;
@@ -165,7 +167,7 @@ public sealed class Sst2249UseInterpolatedStringAnalyzer : DiagnosticAnalyzer
             var operationArgument = arguments[i];
             if (ReferenceEquals(operationArgument.Syntax, argument))
             {
-                return operationArgument.Parameter is { IsParams: false, Type.SpecialType: SpecialType.System_String };
+                return operationArgument.Parameter!.Type.SpecialType == SpecialType.System_String;
             }
         }
 
@@ -175,6 +177,7 @@ public sealed class Sst2249UseInterpolatedStringAnalyzer : DiagnosticAnalyzer
     /// <summary>Returns whether a syntax tree is parsed at a language version that has interpolated strings.</summary>
     /// <param name="tree">The syntax tree.</param>
     /// <returns><see langword="true"/> for C# 6 or later.</returns>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
     private static bool SupportsInterpolation(SyntaxTree tree) =>
-        tree.Options is CSharpParseOptions options && options.LanguageVersion >= CSharp6;
+        ((CSharpParseOptions)tree.Options).LanguageVersion >= CSharp6;
 }

@@ -52,14 +52,10 @@ public sealed class Sst1470RemoveRethrowOnlyCatchAnalyzer : DiagnosticAnalyzer
     /// <summary>Returns whether a catch clause is the last clause of its try statement.</summary>
     /// <param name="catchClause">The catch clause.</param>
     /// <returns><see langword="true"/> when no later catch clause exists.</returns>
+    /// <remarks>A catch clause only ever parses inside a try statement.</remarks>
     private static bool IsLastCatchClause(CatchClauseSyntax catchClause)
     {
-        if (catchClause.Parent is not TryStatementSyntax tryStatement)
-        {
-            return false;
-        }
-
-        var catches = tryStatement.Catches;
+        var catches = ((TryStatementSyntax)catchClause.Parent!).Catches;
         return catches[catches.Count - 1] == catchClause;
     }
 }

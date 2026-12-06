@@ -106,14 +106,15 @@ public sealed class Sst1470RemoveRethrowOnlyCatchCodeFixProvider : CodeFixProvid
     /// <returns>The updated root.</returns>
     private static SyntaxNode UnwrapTryStatement(SyntaxNode root, TryStatementSyntax tryStatement)
     {
+        // Removing a statement, never the root itself, always leaves a root behind.
         var hoisted = BuildHoistedStatements(tryStatement);
         return tryStatement.Parent switch
         {
             BlockSyntax or SwitchSectionSyntax => hoisted.Count == 0
-                ? root.RemoveNode(tryStatement, SyntaxRemoveOptions.KeepUnbalancedDirectives) ?? root
+                ? root.RemoveNode(tryStatement, SyntaxRemoveOptions.KeepUnbalancedDirectives)!
                 : root.ReplaceNode(tryStatement, hoisted),
             GlobalStatementSyntax globalStatement => hoisted.Count == 0
-                ? root.RemoveNode(globalStatement, SyntaxRemoveOptions.KeepUnbalancedDirectives) ?? root
+                ? root.RemoveNode(globalStatement, SyntaxRemoveOptions.KeepUnbalancedDirectives)!
                 : root.ReplaceNode(globalStatement, WrapAsGlobalStatements(hoisted)),
             _ => root.ReplaceNode(tryStatement, BuildEmbeddedReplacement(tryStatement)),
         };

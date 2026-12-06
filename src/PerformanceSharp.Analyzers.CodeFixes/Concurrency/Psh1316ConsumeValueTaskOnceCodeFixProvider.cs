@@ -84,7 +84,9 @@ public sealed class Psh1316ConsumeValueTaskOnceCodeFixProvider : CodeFixProvider
     /// <returns>The loop body block, or <see langword="null"/>.</returns>
     private static BlockSyntax? NearestLoopBody(SyntaxNode node)
     {
-        for (var current = node.Parent; current is not null; current = current.Parent)
+        // The identifier binds to a local, so it sits under a member (a global statement for top-level code), a
+        // lambda or a local function, and the walk returns there before it can run off the root.
+        for (var current = node.Parent!;; current = current.Parent!)
         {
             if (LoopBody(current) is { } body)
             {
@@ -96,8 +98,6 @@ public sealed class Psh1316ConsumeValueTaskOnceCodeFixProvider : CodeFixProvider
                 return null;
             }
         }
-
-        return null;
     }
 
     /// <summary>Gets a loop's body statement, or nothing when the node is not a loop.</summary>

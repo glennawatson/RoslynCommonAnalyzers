@@ -11,6 +11,28 @@ namespace StyleSharp.Analyzers.Tests;
 /// <summary>Coverage tests for the SST2450 side-effect classification.</summary>
 public class Sst2450DebugAssertSideEffectAnalyzerCoverageTests
 {
+    /// <summary>Checks a name one character away from a Try-mutating name, or of the same length, is not matched.</summary>
+    /// <param name="name">A Try-mutating member name.</param>
+    /// <returns>The verification task.</returns>
+    [Test]
+    [Arguments("TryAdd")]
+    [Arguments("TryRemove")]
+    [Arguments("TryTake")]
+    [Arguments("TryPop")]
+    [Arguments("TryPush")]
+    [Arguments("TryDequeue")]
+    [Arguments("TryUpdate")]
+    public async Task NearMissTryNameIsNotMatchedAsync(string name)
+    {
+        using (Assert.Multiple())
+        {
+            await Assert.That(Sst2450DebugAssertSideEffectAnalyzer.IsTryMutatingMemberName(name)).IsTrue();
+            await Assert.That(Sst2450DebugAssertSideEffectAnalyzer.IsTryMutatingMemberName($"{name[..^1]}#")).IsFalse();
+            await Assert.That(Sst2450DebugAssertSideEffectAnalyzer.IsTryMutatingMemberName($"#{name[1..]}")).IsFalse();
+            await Assert.That(Sst2450DebugAssertSideEffectAnalyzer.IsTryMutatingMemberName(new('#', name.Length))).IsFalse();
+        }
+    }
+
     /// <summary>Checks every well-known mutating member name is reported inside an assertion.</summary>
     /// <param name="call">The mutating call text.</param>
     /// <returns>The verification task.</returns>

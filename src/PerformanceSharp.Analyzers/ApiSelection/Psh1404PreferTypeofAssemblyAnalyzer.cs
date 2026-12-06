@@ -109,5 +109,5 @@ public sealed class Psh1404PreferTypeofAssemblyAnalyzer : DiagnosticAnalyzer
     private static string GetEnclosingTypeName(in SyntaxNodeAnalysisContext context, InvocationExpressionSyntax invocation) =>
         invocation.FirstAncestorOrSelf<TypeDeclarationSyntax>() is { } typeDeclaration
             ? GetEnclosingTypeDisplayName(typeDeclaration)
-            : context.ContainingSymbol?.ContainingType?.Name ?? TopLevelProgramTypeName;
+            : context.ContainingSymbol!.ContainingType?.Name ?? TopLevelProgramTypeName;
 }

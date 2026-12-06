@@ -30,9 +30,6 @@ public sealed class Ses1005NonConstantTimeSecretComparisonCodeFixProvider : Code
     /// <summary>The name of the constant-time comparison method.</summary>
     private const string FixedTimeEqualsMethodName = "FixedTimeEquals";
 
-    /// <summary>The metadata name of the replacement method's span parameter type.</summary>
-    private const string ReadOnlySpanMetadataName = "System.ReadOnlySpan`1";
-
     /// <summary>Batches this fix's edits across a document.</summary>
     private static readonly BatchEditFixAllProvider FixAll = new(TryRewrite);
 
@@ -56,28 +53,23 @@ public sealed class Ses1005NonConstantTimeSecretComparisonCodeFixProvider : Code
     /// <param name="model">The semantic model for the document.</param>
     /// <param name="diagnostic">The diagnostic to resolve.</param>
     /// <returns>The nodes to swap, or <see langword="null"/> when the reported shape is not fixable.</returns>
+    /// <remarks>
+    /// <c>CryptographicOperations</c> declares a single <c>FixedTimeEquals(ReadOnlySpan&lt;byte&gt;, ReadOnlySpan&lt;byte&gt;)</c>,
+    /// so a rewrite that binds to a method on the framework type binds to that one. A type of the same name declared
+    /// in the user's own namespace can hide the imported one, which is why the containing type is checked.
+    /// </remarks>
     private static NodeReplacement? TryRewrite(SyntaxNode root, SemanticModel model, Diagnostic diagnostic)
     {
         if (root.FindNode(diagnostic.Location.SourceSpan) is not InvocationExpressionSyntax invocation
             || !Ses1005NonConstantTimeSecretComparisonAnalyzer.TryGetFixableByteComparison(model, invocation, CancellationToken.None, out var left, out var right)
-            || model.Compilation.GetTypeByMetadataName(CryptographicOperationsMetadataName) is not { } cryptographicOperations
-            || model.Compilation.GetTypeByMetadataName(ReadOnlySpanMetadataName) is not { } readOnlySpan)
+            || model.Compilation.GetTypeByMetadataName(CryptographicOperationsMetadataName) is not { } cryptographicOperations)
         {
             return null;
         }
 
         var replacement = BuildFixedTimeEquals(root, left, right);
-        var method = model.GetSpeculativeSymbolInfo(invocation.SpanStart, replacement, SpeculativeBindingOption.BindAsExpression).Symbol;
-        if (method is not IMethodSymbol { IsStatic: true, ReturnType.SpecialType: SpecialType.System_Boolean } target
-            || target.Parameters is not [{ RefKind: RefKind.None } leftParameter, { RefKind: RefKind.None } rightParameter]
-            || !SymbolEqualityComparer.Default.Equals(target.ContainingType, cryptographicOperations))
-        {
-            return null;
-        }
-
-        var byteSpan = readOnlySpan.Construct(model.Compilation.GetSpecialType(SpecialType.System_Byte));
-        return SymbolEqualityComparer.Default.Equals(leftParameter.Type, byteSpan)
-            && SymbolEqualityComparer.Default.Equals(rightParameter.Type, byteSpan)
+        return model.GetSpeculativeSymbolInfo(invocation.SpanStart, replacement, SpeculativeBindingOption.BindAsExpression).Symbol is IMethodSymbol target
+            && SymbolEqualityComparer.Default.Equals(target.ContainingType, cryptographicOperations)
             ? new NodeReplacement(invocation, replacement.WithTriviaFrom(invocation))
             : null;
     }
@@ -108,16 +100,17 @@ public sealed class Ses1005NonConstantTimeSecretComparisonCodeFixProvider : Code
     }
 
     /// <summary>Returns whether the compilation unit imports <c>System.Security.Cryptography</c>.</summary>
-    /// <param name="root">The syntax root.</param>
+    /// <param name="root">The syntax root, always a compilation unit for a C# document.</param>
     /// <returns><see langword="true"/> when a matching using directive exists.</returns>
     private static bool HasCryptographicOperationsImport(SyntaxNode root)
     {
-        foreach (var directive in (root as CompilationUnitSyntax)?.Usings ?? default)
+        foreach (var directive in ((CompilationUnitSyntax)root).Usings)
         {
+            // Only an alias directive can omit the name, and those were ruled out first.
             if (directive.Alias is null
                 && !directive.GlobalKeyword.IsKind(SyntaxKind.GlobalKeyword)
                 && directive.StaticKeyword.IsKind(SyntaxKind.None)
-                && directive.Name?.ToString() == CryptographicOperationsNamespace)
+                && directive.Name!.ToString() == CryptographicOperationsNamespace)
             {
                 return true;
             }

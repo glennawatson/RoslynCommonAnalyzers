@@ -3,6 +3,7 @@
 // See the LICENSE file in the project root for full license information.
 
 using System.Runtime.CompilerServices;
+using Microsoft.CodeAnalysis.Testing;
 using VerifyForOverWhile = StyleSharp.Analyzers.Tests.CSharpAnalyzerVerifier<StyleSharp.Analyzers.Sst2287UseForOverWhileAnalyzer>;
 
 namespace StyleSharp.Analyzers.Tests;
@@ -17,6 +18,8 @@ public class WhileLoopCounterCoverageTests
     [Arguments("Foo();")]
     [Arguments("if (n > 0) { Foo(); }")]
     [Arguments("i *= 2;")]
+    [Arguments("n += 1;")]
+    [Arguments("_ = +i;")]
     [Arguments("n++;")]
     [Arguments("i += i;")]
     [Arguments("this.Field++;")]
@@ -53,11 +56,21 @@ public class WhileLoopCounterCoverageTests
             {
                 void Foo() { }
 
+                void Bar(int value) { _ = value; }
+
+                void TakeRef(ref int value) { _ = value; }
+
+                void TakeOut(out int value) => value = 0;
+
                 void M(int n)
                 {
+                    int scratch = 0;
                     int i = 10;
                     {|SST2287:while (i > 0)|}
                     {
+                        Bar(1);
+                        TakeRef(ref scratch);
+                        TakeOut(out scratch);
                         Foo();
                         i--;
                     }
@@ -73,7 +86,24 @@ public class WhileLoopCounterCoverageTests
                     {|SST2287:while (k > 0)|}
                     {
                         Foo();
-                        k -= 1;
+                        --k;
+                    }
+
+                    int m = 10;
+                    {|SST2287:while (m > 0)|}
+                    {
+                        _ = -m;
+                        _ = m!;
+                        Foo();
+                        m -= 1;
+                    }
+
+                    int r = 0;
+                    while (r < n)
+                    {
+                        ref int alias = ref r;
+                        _ = alias;
+                        r++;
                     }
                 }
             }
@@ -145,4 +175,33 @@ public class WhileLoopCounterCoverageTests
                 }
             }
             """);
+
+    /// <summary>Verifies non-increment unary expressions as statement expressions do not count as counter steps.</summary>
+    /// <param name="last">The unary expression statement.</param>
+    /// <returns>A task that represents the asynchronous test operation.</returns>
+    [Test]
+    [Arguments("i!;")]
+    [Arguments("+i;")]
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    public Task NonIncrementUnaryLastStatementIsCleanAsync(string last) =>
+        new VerifyForOverWhile.Test
+        {
+            CompilerDiagnostics = CompilerDiagnostics.None,
+            TestCode = $$"""
+                class C
+                {
+                    void Foo() { }
+
+                    void M(int n)
+                    {
+                        int i = 0;
+                        while (i < n)
+                        {
+                            Foo();
+                            {{last}}
+                        }
+                    }
+                }
+                """,
+        }.RunAsync(CancellationToken.None);
 }

@@ -45,13 +45,8 @@ public sealed class Sst1401FieldVisibilityAnalyzer : DiagnosticAnalyzer
             return;
         }
 
-        var variables = field.Declaration.Variables;
-        if (variables.Count == 0)
-        {
-            return;
-        }
-
-        var token = variables[0].Identifier;
+        // The parser always gives a field declaration at least one declarator, even a missing one.
+        var token = field.Declaration.Variables[0].Identifier;
         context.ReportDiagnostic(Diagnostic.Create(MaintainabilityRules.FieldsPrivate, token.GetLocation(), token.ValueText));
     }
 }

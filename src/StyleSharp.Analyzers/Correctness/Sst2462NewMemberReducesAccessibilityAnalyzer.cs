@@ -218,7 +218,7 @@ public sealed class Sst2462NewMemberReducesAccessibilityAnalyzer : DiagnosticAna
             // field/event declaration two nodes up.
             if (node is VariableDeclaratorSyntax variable)
             {
-                node = variable.Parent?.Parent;
+                node = variable.Parent!.Parent;
             }
 
             if (node is MemberDeclarationSyntax declaration && declaration.Modifiers.Any(SyntaxKind.NewKeyword))

@@ -37,11 +37,7 @@ public sealed class FieldNamingAnalyzer : DiagnosticAnalyzer
     /// <param name="context">The syntax node analysis context.</param>
     private static void Analyze(SyntaxNodeAnalysisContext context)
     {
-        if (context.Node is not FieldDeclarationSyntax field)
-        {
-            return;
-        }
-
+        var field = (FieldDeclarationSyntax)context.Node;
         var classification = FieldClassification.Classify(field.Modifiers);
         var pascalCaseRule = SelectPascalCaseRule(classification);
 

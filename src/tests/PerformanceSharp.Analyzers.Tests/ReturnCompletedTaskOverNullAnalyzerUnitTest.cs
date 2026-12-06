@@ -353,6 +353,28 @@ public class ReturnCompletedTaskOverNullAnalyzerUnitTest
         await test.RunAsync(CancellationToken.None);
     }
 
+    /// <summary>Verifies a get accessor typed into an event, while the code is being written, has no task return type to fix.</summary>
+    /// <param name="body">The get accessor's body.</param>
+    /// <returns>A task that represents the asynchronous test operation.</returns>
+    [Test]
+    [Arguments("{ return null; }")]
+    [Arguments("=> null;")]
+    public async Task GetAccessorInEventIsCleanAsync(string body)
+    {
+        var source = $$"""
+                       using System;
+                       using System.Threading.Tasks;
+
+                       public class C
+                       {
+                           public event Func<Task> E { get {{body}} }
+                       }
+                       """;
+        var test = new Verify.Test { ReferenceAssemblies = ReferenceAssemblies.Net.Net90, TestCode = source, CompilerDiagnostics = CompilerDiagnostics.None };
+
+        await test.RunAsync(CancellationToken.None);
+    }
+
     /// <summary>Runs a verification against the .NET 9 reference assemblies.</summary>
     /// <param name="source">The test source.</param>
     /// <param name="fixedSource">The expected fixed source, when a fix should apply.</param>

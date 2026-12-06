@@ -32,6 +32,13 @@ public class Sst2409ThrowsGeneralExceptionAnalyzerCoverageTests
                 }
             }
 
+            namespace Mine.System
+            {
+                public class NullReferenceException : global::System.Exception
+                {
+                }
+            }
+
             namespace Other
             {
                 public class CustomFailure : System.Exception
@@ -51,6 +58,11 @@ public class Sst2409ThrowsGeneralExceptionAnalyzerCoverageTests
                     if (value == 1)
                     {
                         throw new System.Foo.SystemException();
+                    }
+
+                    if (value == 2)
+                    {
+                        throw new Mine.System.NullReferenceException();
                     }
 
                     throw new Exception();

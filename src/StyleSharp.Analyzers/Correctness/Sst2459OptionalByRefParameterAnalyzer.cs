@@ -124,20 +124,8 @@ public sealed class Sst2459OptionalByRefParameterAnalyzer : DiagnosticAnalyzer
     /// <returns><see langword="true"/> for the framework attribute, and not a same-named type.</returns>
     private static bool IsFrameworkOptionalAttribute(SemanticModel semanticModel, AttributeSyntax attribute, CancellationToken cancellationToken)
     {
-        var type = semanticModel.GetSymbolInfo(attribute, cancellationToken).Symbol?.ContainingType
-            ?? semanticModel.GetTypeInfo(attribute, cancellationToken).Type as INamedTypeSymbol;
-        return type is
-        {
-            Name: "OptionalAttribute",
-            ContainingNamespace:
-            {
-                Name: "InteropServices",
-                ContainingNamespace:
-                {
-                    Name: "Runtime",
-                    ContainingNamespace: { Name: "System", ContainingNamespace.IsGlobalNamespace: true },
-                },
-            },
-        };
+        var type = semanticModel.GetTypeInfo(attribute, cancellationToken).Type;
+        return type is INamedTypeSymbol { Name: "OptionalAttribute" } named
+            && NamespaceChain.Is(named.ContainingNamespace, ["InteropServices", "Runtime", "System"]);
     }
 }

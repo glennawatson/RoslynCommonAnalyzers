@@ -27,6 +27,40 @@ public class Ses1705NavigationOpenRedirectAnalyzerCoverageTests
                                           }
                                           """;
 
+    /// <summary>Verifies only ASCII letters start a URI scheme, checked at each range edge.</summary>
+    /// <param name="value">The character to test.</param>
+    /// <param name="expected">Whether it may start a scheme.</param>
+    /// <returns>A task that represents the asynchronous test operation.</returns>
+    [Test]
+    [Arguments('a', true)]
+    [Arguments('z', true)]
+    [Arguments('A', true)]
+    [Arguments('Z', true)]
+    [Arguments('`', false)]
+    [Arguments('{', false)]
+    [Arguments('@', false)]
+    [Arguments('[', false)]
+    public async Task OnlyLettersStartASchemeAsync(char value, bool expected) =>
+        await Assert.That(Ses1705NavigationOpenRedirectAnalyzer.IsSchemeFirstChar(value)).IsEqualTo(expected);
+
+    /// <summary>Verifies the characters allowed inside a URI scheme, checked at each range edge.</summary>
+    /// <param name="value">The character to test.</param>
+    /// <param name="expected">Whether it may appear in a scheme.</param>
+    /// <returns>A task that represents the asynchronous test operation.</returns>
+    [Test]
+    [Arguments('a', true)]
+    [Arguments('0', true)]
+    [Arguments('9', true)]
+    [Arguments('+', true)]
+    [Arguments('-', true)]
+    [Arguments('.', true)]
+    [Arguments('/', false)]
+    [Arguments(':', false)]
+    [Arguments(',', false)]
+    [Arguments('*', false)]
+    public async Task SchemeCharactersAreLettersDigitsAndThreeSymbolsAsync(char value, bool expected) =>
+        await Assert.That(Ses1705NavigationOpenRedirectAnalyzer.IsSchemeChar(value)).IsEqualTo(expected);
+
     /// <summary>Verifies constants that cannot leave the origin are left alone.</summary>
     /// <param name="url">The constant target text, as it appears inside a string literal.</param>
     /// <returns>A task that represents the asynchronous test operation.</returns>

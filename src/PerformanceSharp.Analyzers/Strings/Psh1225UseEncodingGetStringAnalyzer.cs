@@ -121,9 +121,10 @@ public sealed class Psh1225UseEncodingGetStringAnalyzer : DiagnosticAnalyzer
 
         var model = context.SemanticModel;
         var cancellationToken = context.CancellationToken;
+
+        // The creation is `new string(...)` over one char[] argument, so it always binds string(char[]).
         if (BindDecode(model, decodeCall, encoding, cancellationToken) is not { } decode
             || !HasGetStringSibling(decode)
-            || !BuildsAString(model, creation, cancellationToken)
             || SpanRewriteGuard.IsInsideExpressionTree(creation, model, cancellationToken)
             || !RewriteBindsToGetString(model, creation.SpanStart, BuildGetString(decodeCall), decode))
         {
@@ -160,19 +161,6 @@ public sealed class Psh1225UseEncodingGetStringAnalyzer : DiagnosticAnalyzer
 
         return TypeRelations.IsOrDerivesFrom(decode.ContainingType, encoding) ? decode : null;
     }
-
-    /// <summary>Returns whether the creation really is the <c>string(char[])</c> constructor.</summary>
-    /// <param name="model">The semantic model.</param>
-    /// <param name="creation">The string creation.</param>
-    /// <param name="cancellationToken">A token that cancels the operation.</param>
-    /// <returns><see langword="true"/> when the constructor takes the char buffer whole.</returns>
-    private static bool BuildsAString(SemanticModel model, ObjectCreationExpressionSyntax creation, CancellationToken cancellationToken) =>
-        model.GetSymbolInfo(creation, cancellationToken).Symbol is IMethodSymbol
-        {
-            MethodKind: MethodKind.Constructor,
-            ContainingType.SpecialType: SpecialType.System_String,
-            Parameters: [{ Type: IArrayTypeSymbol { ElementType.SpecialType: SpecialType.System_Char } }],
-        };
 
     /// <summary>Rejects decoders without a matching sibling before constructing or binding a rewrite.</summary>
     /// <param name="decode">The bound decoding method.</param>

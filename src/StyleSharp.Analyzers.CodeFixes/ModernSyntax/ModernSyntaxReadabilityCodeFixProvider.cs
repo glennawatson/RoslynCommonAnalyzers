@@ -87,13 +87,9 @@ public sealed class ModernSyntaxReadabilityCodeFixProvider : CodeFixProvider
     internal static Document Apply(Document document, SyntaxNode root, Diagnostic diagnostic)
     {
         var replacement = CreateEdit(root, diagnostic, out var oldNode, out var removeFirst, out var removeSecond);
-        if (oldNode is null || replacement is null)
-        {
-            return document;
-        }
-
-        var updated = ReplaceAndRemove(root, oldNode, replacement, removeFirst, removeSecond);
-        return updated is null ? document : document.WithSyntaxRoot(updated);
+        return oldNode is null || replacement is null
+            ? document
+            : document.WithSyntaxRoot(ReplaceAndRemove(root, oldNode, replacement, removeFirst, removeSecond));
     }
 
     /// <summary>Rechecks tuple swap eligibility against the document before applying a diagnostic.</summary>
@@ -102,10 +98,9 @@ public sealed class ModernSyntaxReadabilityCodeFixProvider : CodeFixProvider
     /// <param name="diagnostic">The diagnostic to resolve.</param>
     /// <param name="cancellationToken">A token that cancels the operation.</param>
     /// <returns>Whether the diagnostic is not a tuple swap, or the swap is still valid.</returns>
-    private static bool CanUseTupleSwap(SyntaxNode root, SemanticModel? model, Diagnostic diagnostic, CancellationToken cancellationToken) =>
+    private static bool CanUseTupleSwap(SyntaxNode root, SemanticModel model, Diagnostic diagnostic, CancellationToken cancellationToken) =>
         diagnostic.Id != ModernSyntaxRules.UseTupleSwap.Id
-        || (model is not null
-            && FindAncestor<LocalDeclarationStatementSyntax>(root, diagnostic.Location.SourceSpan) is { } local
+        || (FindAncestor<LocalDeclarationStatementSyntax>(root, diagnostic.Location.SourceSpan) is { } local
             && LanguageVersions.IsAtLeast(local, LanguageVersion.CSharp7)
             && ModernSyntaxReadabilityAnalysis.TryGetTupleSwapCandidate(local, model, cancellationToken, out _, out _)
             && model.Compilation.GetTypeByMetadataName(ModernSyntaxReadabilityAnalysis.SwapTupleMetadataName) is { TypeKind: TypeKind.Struct });
@@ -129,9 +124,10 @@ public sealed class ModernSyntaxReadabilityCodeFixProvider : CodeFixProvider
                 && TryGetFollowingSwap(block, local, out _, out _, out _),
             "SST2216" => FindAncestor<ArgumentSyntax>(root, span) is { } argument
                 && ModernSyntaxReadabilityAnalysis.TryGetInferredTupleElementName(argument, out _),
-            "SST2217" => FindAncestor<ExpressionSyntax>(root, span) is { } expression
+
+            // SST2217 is the remaining fixable diagnostic id.
+            _ => FindAncestor<ExpressionSyntax>(root, span) is { } expression
                 && CountHashInputs(expression) >= ModernSyntaxReadabilityAnalysis.HashCodeCombineMinInputs,
-            _ => false
         };
     }
 
@@ -450,7 +446,8 @@ public sealed class ModernSyntaxReadabilityCodeFixProvider : CodeFixProvider
     /// <returns>The comma-separated expression text.</returns>
     private static string JoinExpressions(List<ExpressionSyntax> inputs)
     {
-        var capacity = inputs.Count > 0 ? (inputs.Count - 1) * ", ".Length : 0;
+        // TryCollectHashInputs only succeeds when at least two hash inputs are present.
+        var capacity = (inputs.Count - 1) * ", ".Length;
         for (var i = 0; i < inputs.Count; i++)
         {
             capacity += inputs[i].Span.Length;
@@ -553,122 +550,40 @@ public sealed class ModernSyntaxReadabilityCodeFixProvider : CodeFixProvider
         return name.Length > 0;
     }
 
-    /// <summary>Replaces one node and removes up to two tracked nodes.</summary>
+    /// <summary>Replaces one node and removes any paired sibling statements.</summary>
     /// <param name="root">The syntax root.</param>
     /// <param name="oldNode">The node to replace.</param>
     /// <param name="replacement">The replacement node.</param>
-    /// <param name="removeFirst">The first node to remove.</param>
-    /// <param name="removeSecond">The second node to remove.</param>
-    /// <returns>The updated root, or <see langword="null"/>.</returns>
-    private static SyntaxNode? ReplaceAndRemove(
+    /// <param name="removeFirst">The first sibling statement to remove, when applicable.</param>
+    /// <param name="removeSecond">The second sibling statement to remove, when applicable.</param>
+    /// <returns>The updated root.</returns>
+    private static SyntaxNode ReplaceAndRemove(
         SyntaxNode root,
         SyntaxNode oldNode,
         SyntaxNode replacement,
         SyntaxNode? removeFirst,
         SyntaxNode? removeSecond)
     {
-        if (TryReplaceStatementsInBlock(root, oldNode, replacement, removeFirst, removeSecond, out var blockUpdated))
+        // Only SST2214 and SST2215 set removeFirst/removeSecond, and both replace a statement inside a BlockSyntax.
+        if (oldNode is StatementSyntax oldStatement
+            && replacement is StatementSyntax replacementStatement
+            && oldStatement.Parent is BlockSyntax block)
         {
-            return blockUpdated;
+            var statements = block.Statements.Replace(oldStatement, replacementStatement);
+            if (removeSecond is StatementSyntax secondStatement)
+            {
+                statements = statements.RemoveAt(block.Statements.IndexOf(secondStatement));
+            }
+
+            if (removeFirst is StatementSyntax firstStatement)
+            {
+                statements = statements.RemoveAt(block.Statements.IndexOf(firstStatement));
+            }
+
+            return root.ReplaceNode(block, block.WithStatements(statements));
         }
 
-        var tracked = TrackNodes(root, oldNode, removeFirst, removeSecond);
-
-        var trackedOld = tracked.GetCurrentNode(oldNode);
-        if (trackedOld is null)
-        {
-            return null;
-        }
-
-        var updated = tracked.ReplaceNode(trackedOld, replacement);
-        if (removeFirst is not null && updated.GetCurrentNode(removeFirst) is { } first)
-        {
-            updated = updated.RemoveNode(first, SyntaxRemoveOptions.KeepNoTrivia);
-        }
-
-        if (removeSecond is not null && updated?.GetCurrentNode(removeSecond) is { } second)
-        {
-            updated = updated.RemoveNode(second, SyntaxRemoveOptions.KeepNoTrivia);
-        }
-
-        return updated;
-    }
-
-    /// <summary>Rewrites statement lists directly when replacing a statement and removing siblings.</summary>
-    /// <param name="root">The syntax root.</param>
-    /// <param name="oldNode">The statement to replace.</param>
-    /// <param name="replacement">The replacement statement.</param>
-    /// <param name="removeFirst">The first sibling to remove.</param>
-    /// <param name="removeSecond">The second sibling to remove.</param>
-    /// <param name="updated">The updated root.</param>
-    /// <returns><see langword="true"/> when the statement list was rewritten.</returns>
-    private static bool TryReplaceStatementsInBlock(
-        SyntaxNode root,
-        SyntaxNode oldNode,
-        SyntaxNode replacement,
-        SyntaxNode? removeFirst,
-        SyntaxNode? removeSecond,
-        out SyntaxNode? updated)
-    {
-        updated = null;
-        if (oldNode is not StatementSyntax oldStatement
-            || replacement is not StatementSyntax replacementStatement
-            || oldStatement.Parent is not BlockSyntax block)
-        {
-            return false;
-        }
-
-        var oldIndex = block.Statements.IndexOf(oldStatement);
-        if (oldIndex < 0)
-        {
-            return false;
-        }
-
-        var statements = block.Statements.Replace(oldStatement, replacementStatement);
-        statements = RemoveStatement(statements, block, removeSecond);
-        statements = RemoveStatement(statements, block, removeFirst);
-
-        updated = root.ReplaceNode(block, block.WithStatements(statements));
-        return true;
-    }
-
-    /// <summary>Removes one statement from a rewritten statement list by its original block position.</summary>
-    /// <param name="statements">The statement list to update.</param>
-    /// <param name="originalBlock">The original block.</param>
-    /// <param name="node">The original statement node to remove.</param>
-    /// <returns>The updated statement list.</returns>
-    private static SyntaxList<StatementSyntax> RemoveStatement(
-        SyntaxList<StatementSyntax> statements,
-        BlockSyntax originalBlock,
-        SyntaxNode? node)
-    {
-        if (node is not StatementSyntax statement)
-        {
-            return statements;
-        }
-
-        var index = originalBlock.Statements.IndexOf(statement);
-        return index < 0 ? statements : statements.RemoveAt(index);
-    }
-
-    /// <summary>Tracks the replacement node plus optional remove nodes.</summary>
-    /// <param name="root">The syntax root.</param>
-    /// <param name="oldNode">The node to replace.</param>
-    /// <param name="removeFirst">The first node to remove.</param>
-    /// <param name="removeSecond">The second node to remove.</param>
-    /// <returns>The root with nodes tracked.</returns>
-    private static SyntaxNode TrackNodes(
-        SyntaxNode root,
-        SyntaxNode oldNode,
-        SyntaxNode? removeFirst,
-        SyntaxNode? removeSecond)
-    {
-        if (removeFirst is not null && removeSecond is not null)
-        {
-            return root.TrackNodes(oldNode, removeFirst, removeSecond);
-        }
-
-        return removeFirst is null ? root.TrackNodes(oldNode) : root.TrackNodes(oldNode, removeFirst);
+        return root.ReplaceNode(oldNode, replacement);
     }
 
     /// <summary>Finds the node at a span or one of its ancestors.</summary>

@@ -6,5 +6,5 @@ namespace StyleSharp.Analyzers;
 
 /// <summary>The base type and member texts that implement a non-generic contract.</summary>
 /// <param name="BaseType">The base type name, or <see langword="null"/> when the contract adds no base type.</param>
-/// <param name="Members">The member declaration texts, or <see langword="null"/> for an unknown contract.</param>
-internal readonly record struct ContractTemplate(string? BaseType, string[]? Members);
+/// <param name="Members">The member declaration texts.</param>
+internal readonly record struct ContractTemplate(string? BaseType, string[] Members);

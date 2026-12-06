@@ -82,19 +82,16 @@ public sealed class LanguageStyleCodeFixProvider : CodeFixProvider
         }
 
         var tracked = removeNode is null ? root.TrackNodes(oldNode) : root.TrackNodes(oldNode, removeNode);
-        var trackedOld = tracked.GetCurrentNode(oldNode);
-        if (trackedOld is null)
-        {
-            return document;
-        }
+        var trackedOld = tracked.GetCurrentNode(oldNode)!;
 
         var updated = tracked.ReplaceNode(trackedOld, replacement);
         if (removeNode is not null && updated.GetCurrentNode(removeNode) is { } trackedRemove)
         {
-            updated = updated.RemoveNode(trackedRemove, GetRemovalOptions(diagnostic, removeNode));
+            // removeNode is always a statement inside a block, never the compilation root.
+            updated = updated.RemoveNode(trackedRemove, GetRemovalOptions(diagnostic, removeNode))!;
         }
 
-        return updated is null ? document : document.WithSyntaxRoot(updated);
+        return document.WithSyntaxRoot(updated);
     }
 
     /// <summary>Preserves initializer comments and line boundaries without leaving an empty statement line.</summary>
@@ -153,18 +150,30 @@ public sealed class LanguageStyleCodeFixProvider : CodeFixProvider
             CollectionInitializerDiagnosticId => CanMoveIntoInitializer(root, span, collection: true),
             "SST1195" => CanRewriteNullConditional(root, span, propagation: false),
             "SST1196" => CanRewriteNullConditional(root, span, propagation: true),
+            _ => CanRewriteConditionalOrNameof(root, diagnostic.Id, span),
+        };
+    }
+
+    /// <summary>Checks conditional-expression and <c>nameof</c> rules without constructing a replacement.</summary>
+    /// <param name="root">The syntax root.</param>
+    /// <param name="diagnosticId">The diagnostic id, already matched by <see cref="GetTitle"/>.</param>
+    /// <param name="span">The diagnostic source span.</param>
+    /// <returns>Whether the fix can be applied.</returns>
+    private static bool CanRewriteConditionalOrNameof(SyntaxNode root, string diagnosticId, TextSpan span) =>
+        diagnosticId switch
+        {
             "SST1197" => CanRewriteConditionalReturn(root, span),
             "SST1198" => DiagnosticAncestor.Find<IfStatementSyntax>(root, span) is { Else.Statement: { } elseStatement } ifStatement
                 && TryGetEmbeddedAssignment(ifStatement.Statement, out _, out _)
                 && TryGetEmbeddedAssignment(elseStatement, out _, out _),
-            "SST1199" => root.FindNode(span) is MemberAccessExpressionSyntax
+
+            // SST1199 is the remaining fixable diagnostic id.
+            _ => root.FindNode(span) is MemberAccessExpressionSyntax
             {
                 Expression: TypeOfExpressionSyntax,
                 Name.Identifier.ValueText: "Name",
             },
-            _ => false,
         };
-    }
 
     /// <summary>Checks the following assignment or Add call and its directive boundary.</summary>
     /// <param name="root">The syntax root.</param>

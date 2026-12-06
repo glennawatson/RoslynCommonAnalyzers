@@ -57,9 +57,10 @@ public sealed class DocumentationCommentStyleAnalyzer : DiagnosticAnalyzer
                 break;
             }
 
-            case XmlEmptyElementSyntax element:
+            default:
             {
-                CheckPlaceholder(context, element.Name, element);
+                var empty = (XmlEmptyElementSyntax)context.Node;
+                CheckPlaceholder(context, empty.Name, empty);
                 break;
             }
         }
@@ -83,13 +84,13 @@ public sealed class DocumentationCommentStyleAnalyzer : DiagnosticAnalyzer
     /// <returns><see langword="true"/> when the comment documents a member or local function.</returns>
     private static bool DocumentsElement(SyntaxToken token)
     {
-        var member = token.Parent?.FirstAncestorOrSelf<MemberDeclarationSyntax>();
+        var member = token.Parent!.FirstAncestorOrSelf<MemberDeclarationSyntax>();
         if (member is not null && member.GetFirstToken() == token)
         {
             return true;
         }
 
-        var local = token.Parent?.FirstAncestorOrSelf<LocalFunctionStatementSyntax>();
+        var local = token.Parent.FirstAncestorOrSelf<LocalFunctionStatementSyntax>();
         return local is not null && local.GetFirstToken() == token;
     }
 

@@ -59,7 +59,7 @@ public sealed class Psh1114FreezeStaticLookupsCodeFixProvider : CodeFixProvider
     private static FieldDeclarationSyntax? TryGetFixableField(SyntaxNode root, Diagnostic diagnostic)
     {
         if (root.FindNode(diagnostic.Location.SourceSpan) is not VariableDeclaratorSyntax declarator
-            || declarator.Parent?.Parent is not FieldDeclarationSyntax field
+            || declarator.Parent!.Parent is not FieldDeclarationSyntax field
             || field.Declaration.Type is not GenericNameSyntax
             || declarator.Initializer?.Value is not BaseObjectCreationExpressionSyntax)
         {
@@ -202,36 +202,31 @@ public sealed class Psh1114FreezeStaticLookupsCodeFixProvider : CodeFixProvider
         var parameters = constructor.Parameters;
         if (argument.NameColon is { } nameColon)
         {
-            for (var i = 0; i < parameters.Length; i++)
+            // The constructor bound, so every named argument names one of its parameters and the scan always finds it.
+            for (var i = 0;; i++)
             {
                 if (parameters[i].Name == nameColon.Name.Identifier.ValueText)
                 {
                     return parameters[i];
                 }
             }
-
-            return null;
         }
 
         return ordinal < parameters.Length ? parameters[ordinal] : null;
     }
 
     /// <summary>Returns whether the compilation unit imports the frozen namespace.</summary>
-    /// <param name="root">The syntax root.</param>
+    /// <param name="root">The syntax root, which is always a compilation unit for a C# document.</param>
     /// <returns><see langword="true"/> when a matching using directive exists.</returns>
     private static bool HasFrozenImport(SyntaxNode root)
     {
-        if (root is not CompilationUnitSyntax unit)
+        foreach (var directive in ((CompilationUnitSyntax)root).Usings)
         {
-            return false;
-        }
-
-        foreach (var directive in unit.Usings)
-        {
+            // Only an alias directive can lack a name, and the first check has rejected those.
             if (directive.Alias is null
                 && !directive.GlobalKeyword.IsKind(SyntaxKind.GlobalKeyword)
                 && directive.StaticKeyword.IsKind(SyntaxKind.None)
-                && directive.Name?.ToString() == FrozenNamespace)
+                && directive.Name!.ToString() == FrozenNamespace)
             {
                 return true;
             }

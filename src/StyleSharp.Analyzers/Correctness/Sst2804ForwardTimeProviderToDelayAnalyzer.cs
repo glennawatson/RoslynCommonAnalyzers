@@ -112,6 +112,8 @@ public sealed class Sst2804ForwardTimeProviderToDelayAnalyzer : DiagnosticAnalyz
     /// <param name="type">The type to check.</param>
     /// <param name="name">The required type name.</param>
     /// <returns>True for the specified System type.</returns>
-    private static bool IsSystemType(ITypeSymbol type, string name) => type.Name == name
-        && type is { ContainingType: null, ContainingNamespace: { Name: nameof(System), ContainingNamespace.IsGlobalNamespace: true } };
+    private static bool IsSystemType(ITypeSymbol type, string name) =>
+        type.Name == name
+            && type.ContainingType is null
+            && NamespaceChain.IsTopLevel(type.ContainingNamespace, nameof(System));
 }

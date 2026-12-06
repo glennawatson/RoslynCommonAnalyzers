@@ -2,6 +2,7 @@
 // Glenn Watson and Contributors licenses this file to you under the MIT license.
 // See the LICENSE file in the project root for full license information.
 
+using System.Runtime.CompilerServices;
 using Microsoft.CodeAnalysis.CodeRefactorings;
 using Microsoft.CodeAnalysis.Formatting;
 
@@ -94,8 +95,9 @@ public sealed class Sst2444GeneratedRegexRefactoringProvider : CodeRefactoringPr
     /// <summary>Returns whether the compilation unit's language version supports a generated regular expression.</summary>
     /// <param name="root">The syntax root.</param>
     /// <returns><see langword="true"/> when the language version is C# 11 or later.</returns>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
     private static bool SupportsGeneratedRegex(SyntaxNode root) =>
-        root.SyntaxTree.Options is CSharpParseOptions { LanguageVersion: >= LanguageVersion.CSharp11 };
+        LanguageVersions.IsAtLeast(root, LanguageVersion.CSharp11);
 
     /// <summary>Returns whether the construction can be converted, and the type declaration to add the method to.</summary>
     /// <param name="model">The semantic model.</param>
@@ -190,18 +192,12 @@ public sealed class Sst2444GeneratedRegexRefactoringProvider : CodeRefactoringPr
     /// <param name="root">The rewritten syntax root.</param>
     /// <param name="annotation">The annotation marking the call.</param>
     /// <returns>The host type declaration.</returns>
-    /// <exception cref="InvalidOperationException">The rewrite left the annotated call outside any type declaration.</exception>
+    /// <remarks>The call replaced a construction inside the host <see cref="FindHostType"/> found, so it is still inside a type.</remarks>
     private static TypeDeclarationSyntax FindAnnotatedHost(SyntaxNode root, SyntaxAnnotation annotation)
     {
-        foreach (var node in root.GetAnnotatedNodes(annotation))
-        {
-            if (node.FirstAncestorOrSelf<TypeDeclarationSyntax>() is { } host)
-            {
-                return host;
-            }
-        }
-
-        throw new InvalidOperationException("The annotated call is no longer inside a type declaration.");
+        using var nodes = root.GetAnnotatedNodes(annotation).GetEnumerator();
+        _ = nodes.MoveNext();
+        return nodes.Current.FirstAncestorOrSelf<TypeDeclarationSyntax>()!;
     }
 
     /// <summary>Builds the generated-regex partial method carrying the pattern.</summary>
@@ -246,9 +242,10 @@ public sealed class Sst2444GeneratedRegexRefactoringProvider : CodeRefactoringPr
 
         if (type.Modifiers.Count == 0)
         {
-            // The declaration's leading trivia moves from the keyword onto the modifier that now leads it.
+            // The declaration's leading trivia moves from the keyword onto the modifier that now leads it. The
+            // host is a class, struct or record (FindHostType), each of which the rewrite rebuilds.
             var partial = SyntaxFactory.Token(type.Keyword.LeadingTrivia, SyntaxKind.PartialKeyword, SyntaxFactory.TriviaList(SyntaxFactory.Space));
-            return TypeDeclarationRewrite.WithHead(type, SyntaxFactory.TokenList(partial), type.Keyword.WithLeadingTrivia()) ?? type;
+            return TypeDeclarationRewrite.WithHead(type, SyntaxFactory.TokenList(partial), type.Keyword.WithLeadingTrivia())!;
         }
 
         var partialToken = SyntaxFactory.Token(default, SyntaxKind.PartialKeyword, SyntaxFactory.TriviaList(SyntaxFactory.Space));

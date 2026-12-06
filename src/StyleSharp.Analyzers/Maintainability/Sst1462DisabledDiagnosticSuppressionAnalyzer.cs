@@ -47,7 +47,7 @@ public sealed class Sst1462DisabledDiagnosticSuppressionAnalyzer : DiagnosticAna
             || suppressMessageAttribute.Get() is not { } resolved
             || context.SemanticModel.GetSymbolInfo(attribute, context.CancellationToken).Symbol is not IMethodSymbol { ContainingType: var attributeType }
             || !SymbolEqualityComparer.Default.Equals(attributeType, resolved)
-            || TryGetCheckId(attribute.ArgumentList, context.SemanticModel, context.CancellationToken) is not { } diagnosticId
+            || TryGetCheckId(attribute.ArgumentList!, context.SemanticModel, context.CancellationToken) is not { } diagnosticId
             || !DiagnosticSeverityConfiguration.IsOff(diagnosticId, attribute.SyntaxTree, context.Options, context.Compilation, context.CancellationToken))
         {
             return;
@@ -72,12 +72,12 @@ public sealed class Sst1462DisabledDiagnosticSuppressionAnalyzer : DiagnosticAna
             return false;
         }
 
+        // A name is simple, qualified or alias-qualified; there is no fourth shape.
         var name = attribute.Name switch
         {
             SimpleNameSyntax simple => simple.Identifier.ValueText,
             QualifiedNameSyntax qualified => qualified.Right.Identifier.ValueText,
-            AliasQualifiedNameSyntax aliased => aliased.Name.Identifier.ValueText,
-            _ => string.Empty,
+            _ => ((AliasQualifiedNameSyntax)attribute.Name).Name.Identifier.ValueText,
         };
 
         // An alias can spell the attribute differently and still bind to the framework type.
@@ -90,23 +90,15 @@ public sealed class Sst1462DisabledDiagnosticSuppressionAnalyzer : DiagnosticAna
     /// <param name="model">The semantic model.</param>
     /// <param name="cancellationToken">A token that cancels analysis.</param>
     /// <returns>The check id before any colon suffix, or <see langword="null"/>.</returns>
+    /// <remarks>
+    /// Only called after <see cref="IsPossibleSuppression"/> has confirmed the list has a positional second argument.
+    /// </remarks>
     private static string? TryGetCheckId(
-        AttributeArgumentListSyntax? argumentList,
+        AttributeArgumentListSyntax argumentList,
         SemanticModel model,
         CancellationToken cancellationToken)
     {
-        if (argumentList is null || argumentList.Arguments.Count < MinimumArgumentCount)
-        {
-            return null;
-        }
-
-        var argument = argumentList.Arguments[1];
-        if (argument.NameEquals is not null)
-        {
-            return null;
-        }
-
-        var constant = model.GetConstantValue(argument.Expression, cancellationToken);
+        var constant = model.GetConstantValue(argumentList.Arguments[1].Expression, cancellationToken);
         if (!constant.HasValue || constant.Value is not string checkId)
         {
             return null;

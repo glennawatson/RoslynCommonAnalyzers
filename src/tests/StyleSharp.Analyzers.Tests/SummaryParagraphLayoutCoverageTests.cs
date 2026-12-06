@@ -17,6 +17,7 @@ public class SummaryParagraphLayoutCoverageTests
     /// <returns>A task representing the asynchronous test.</returns>
     [Test]
     [Arguments("/// <summary>\n/// first\n/// </summary>\nclass C { }", true)]
+    [Arguments("/// <summary>   \n/// first\n/// </summary>\nclass C { }", true)]
     [Arguments("/// <summary>x</summary>\nclass C { }", false)]
     [Arguments("/// <summary>\n/// </summary>\nclass C { }", false)]
     [Arguments("/// <summary>text\n/// more\n/// </summary>\nclass C { }", false)]

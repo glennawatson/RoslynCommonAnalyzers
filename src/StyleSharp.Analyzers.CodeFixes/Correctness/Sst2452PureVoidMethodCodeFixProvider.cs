@@ -32,7 +32,7 @@ public sealed class Sst2452PureVoidMethodCodeFixProvider : CodeFixProvider
     /// <param name="diagnostic">The diagnostic to resolve.</param>
     /// <returns>Whether the reported shape can be rewritten.</returns>
     private static bool CanRewrite(SyntaxNode root, Diagnostic diagnostic) =>
-        (root.FindNode(diagnostic.Location.SourceSpan)?.FirstAncestorOrSelf<AttributeSyntax>()is { } attribute
+        (root.FindNode(diagnostic.Location.SourceSpan).FirstAncestorOrSelf<AttributeSyntax>()is { } attribute
             && Sst2452PureVoidMethodAnalyzer.IsPureAttributeName(attribute.Name)
             && attribute.Parent is AttributeListSyntax list)
             && ((list.Attributes.Count > 1)
@@ -44,7 +44,7 @@ public sealed class Sst2452PureVoidMethodCodeFixProvider : CodeFixProvider
     /// <returns>The nodes to swap, or <see langword="null"/> when the shape no longer matches.</returns>
     private static NodeReplacement? TryRewrite(SyntaxNode root, Diagnostic diagnostic)
     {
-        if (root.FindNode(diagnostic.Location.SourceSpan)?.FirstAncestorOrSelf<AttributeSyntax>() is not { } attribute
+        if (root.FindNode(diagnostic.Location.SourceSpan).FirstAncestorOrSelf<AttributeSyntax>() is not { } attribute
             || !Sst2452PureVoidMethodAnalyzer.IsPureAttributeName(attribute.Name)
             || attribute.Parent is not AttributeListSyntax list)
         {

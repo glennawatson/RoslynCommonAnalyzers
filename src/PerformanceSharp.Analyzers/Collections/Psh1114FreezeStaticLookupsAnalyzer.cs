@@ -139,9 +139,10 @@ public sealed class Psh1114FreezeStaticLookupsAnalyzer : DiagnosticAnalyzer
             return false;
         }
 
+        // The syntax is a generic name, which always binds to a named type, an error type when it names nothing usable.
         var expectedType = isDictionary ? dictionaryType : hashSetType;
-        return context.SemanticModel.GetTypeInfo(type, context.CancellationToken).Type is INamedTypeSymbol namedType
-            && SymbolEqualityComparer.Default.Equals(namedType.OriginalDefinition, expectedType);
+        var namedType = (INamedTypeSymbol)context.SemanticModel.GetTypeInfo(type, context.CancellationToken).Type!;
+        return SymbolEqualityComparer.Default.Equals(namedType.OriginalDefinition, expectedType);
     }
 
     /// <summary>Returns whether a field is a private static readonly single variable with an initializer.</summary>
@@ -198,7 +199,7 @@ public sealed class Psh1114FreezeStaticLookupsAnalyzer : DiagnosticAnalyzer
         private static bool IsWhitelistedRead(SyntaxNode usage) =>
             usage.Parent switch
             {
-                MemberAccessExpressionSyntax member => IsWhitelistedMemberAccess(member, usage),
+                MemberAccessExpressionSyntax member => IsWhitelistedMemberAccess(member),
                 ElementAccessExpressionSyntax elementAccess when elementAccess.Expression == usage
                     => elementAccess.Parent is not AssignmentExpressionSyntax assignment || assignment.Left != elementAccess,
                 ForEachStatementSyntax forEach => forEach.Expression == usage,
@@ -208,18 +209,14 @@ public sealed class Psh1114FreezeStaticLookupsAnalyzer : DiagnosticAnalyzer
 
         /// <summary>Returns whether a member access on the lookup is a whitelisted read member.</summary>
         /// <param name="member">The member access whose receiver is the lookup.</param>
-        /// <param name="usage">The lookup usage node.</param>
         /// <returns><see langword="true"/> for known read-only members.</returns>
-        private static bool IsWhitelistedMemberAccess(MemberAccessExpressionSyntax member, SyntaxNode usage)
-        {
-            if (member.Expression != usage)
-            {
-                return false;
-            }
-
-            return member.Parent is InvocationExpressionSyntax
+        /// <remarks>
+        /// The usage is never the accessed name: a reference written as a member name is widened to the whole
+        /// qualified access, so the usage is always the receiver here.
+        /// </remarks>
+        private static bool IsWhitelistedMemberAccess(MemberAccessExpressionSyntax member) =>
+            member.Parent is InvocationExpressionSyntax
                 ? member.Name.Identifier.ValueText is "ContainsKey" or "TryGetValue" or "Contains" or "GetEnumerator"
                 : member.Name.Identifier.ValueText == "Count";
-        }
     }
 }

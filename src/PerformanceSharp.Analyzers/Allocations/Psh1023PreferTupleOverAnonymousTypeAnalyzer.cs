@@ -114,5 +114,5 @@ public sealed class Psh1023PreferTupleOverAnonymousTypeAnalyzer : DiagnosticAnal
     /// <param name="node">A node in the syntax tree.</param>
     /// <returns><see langword="true"/> for C# 7 or later.</returns>
     private static bool IsLanguageSupported(SyntaxNode node) =>
-        node.SyntaxTree.Options is CSharpParseOptions options && options.LanguageVersion >= CSharp7;
+        ((CSharpParseOptions)node.SyntaxTree.Options).LanguageVersion >= CSharp7;
 }

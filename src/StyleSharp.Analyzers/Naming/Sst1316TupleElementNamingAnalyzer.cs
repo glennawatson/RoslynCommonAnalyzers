@@ -50,9 +50,9 @@ public sealed class Sst1316TupleElementNamingAnalyzer : DiagnosticAnalyzer
                 break;
             }
 
-            case TupleExpressionSyntax tupleExpression:
+            default:
             {
-                foreach (var argument in tupleExpression.Arguments)
+                foreach (var argument in ((TupleExpressionSyntax)context.Node).Arguments)
                 {
                     if (argument.NameColon is { } nameColon)
                     {

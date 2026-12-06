@@ -70,10 +70,7 @@ public sealed class Sst1440PrivateMemberUsageAnalyzer : DiagnosticAnalyzer
                     return true;
                 }
 
-                if (current.Context.SemanticModel.GetDeclaredSymbol(typeDeclaration, current.Context.CancellationToken) is not INamedTypeSymbol typeSymbol)
-                {
-                    return true;
-                }
+                var typeSymbol = current.Context.SemanticModel.GetDeclaredSymbol(typeDeclaration, current.Context.CancellationToken)!;
 
                 if (typeSymbol.DeclaringSyntaxReferences.Length == 1)
                 {
@@ -295,10 +292,7 @@ public sealed class Sst1440PrivateMemberUsageAnalyzer : DiagnosticAnalyzer
         SemanticModel model,
         CancellationToken cancellationToken)
     {
-        if (model.GetDeclaredSymbol(typeDeclaration, cancellationToken) is not { } type)
-        {
-            return;
-        }
+        var type = model.GetDeclaredSymbol(typeDeclaration, cancellationToken)!;
 
         // The declaration symbol includes members from every partial declaration, even those not scanned yet.
         var memberNames = new HashSet<string>(type.MemberNames, StringComparer.Ordinal);

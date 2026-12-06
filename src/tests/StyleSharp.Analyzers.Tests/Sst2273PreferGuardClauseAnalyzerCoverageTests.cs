@@ -3,6 +3,7 @@
 // See the LICENSE file in the project root for full license information.
 
 using System.Runtime.CompilerServices;
+using Microsoft.CodeAnalysis.Testing;
 using VerifyGuardAnalyzer = StyleSharp.Analyzers.Tests.CSharpAnalyzerVerifier<StyleSharp.Analyzers.Sst2273PreferGuardClauseAnalyzer>;
 
 namespace StyleSharp.Analyzers.Tests;
@@ -113,6 +114,35 @@ public class Sst2273PreferGuardClauseAnalyzerCoverageTests
                 void Work() { }
             }
             """);
+
+    /// <summary>Verifies a typeless condition under error recovery is left alone.</summary>
+    /// <returns>A task that represents the asynchronous test operation.</returns>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    [Test]
+    public async Task TypelessConditionIsCleanAsync()
+    {
+        var test = new VerifyGuardAnalyzer.Test
+        {
+            CompilerDiagnostics = CompilerDiagnostics.None,
+            TestCode = """
+                class C
+                {
+                    void M()
+                    {
+                        if (null)
+                        {
+                            Work();
+                            Work();
+                        }
+                    }
+
+                    void Work() { }
+                }
+                """,
+        };
+        test.TestState.AnalyzerConfigFiles.Add((EditorConfigPath, Config));
+        await test.RunAsync(CancellationToken.None);
+    }
 
     /// <summary>Runs the analyzer with the opt-in rule enabled.</summary>
     /// <param name="source">The markup source.</param>

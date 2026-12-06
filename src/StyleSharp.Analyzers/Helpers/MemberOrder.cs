@@ -146,10 +146,7 @@ internal readonly record struct MemberOrder(int Kind, int Access, int Constant, 
             return false;
         }
 
-        if (model.GetDeclaredSymbol(member, cancellationToken) is not INamedTypeSymbol symbol)
-        {
-            return false;
-        }
+        var symbol = (INamedTypeSymbol)model.GetDeclaredSymbol(member, cancellationToken)!;
 
         foreach (var iface in symbol.AllInterfaces)
         {

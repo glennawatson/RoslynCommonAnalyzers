@@ -95,6 +95,32 @@ public class Ses1602ModelOutputToDangerousSinkAnalyzerCoverageTests
         await test.RunAsync(CancellationToken.None);
     }
 
+    /// <summary>Verifies a <c>Text</c> member that is a field, not the response property, is not treated as model output.</summary>
+    /// <returns>A task that represents the asynchronous test operation.</returns>
+    [Test]
+    public async Task TextFieldIsSilentAsync()
+    {
+        var test = new AnalyzeModelSink.Test
+        {
+            ReferenceAssemblies = AnalyzerFrameworks.Net90,
+            TestCode = """
+                       using System.Diagnostics;
+
+                       public class Holder
+                       {
+                           public string Text = string.Empty;
+                       }
+
+                       public class C
+                       {
+                           public void M(Holder holder) => Process.Start(holder.Text);
+                       }
+                       """ + Stubs,
+        };
+
+        await test.RunAsync(CancellationToken.None);
+    }
+
     /// <summary>Wraps a method body with the stubs and runs analyzer-only verification.</summary>
     /// <param name="body">The method-body statements, with any diagnostic markup.</param>
     /// <returns>A task that represents the asynchronous test operation.</returns>

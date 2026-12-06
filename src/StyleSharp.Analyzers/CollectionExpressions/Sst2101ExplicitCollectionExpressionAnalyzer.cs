@@ -50,8 +50,8 @@ public sealed class Sst2101ExplicitCollectionExpressionAnalyzer : DiagnosticAnal
     /// <param name="targets">The accepted target definitions resolved on demand.</param>
     private static void Analyze(in SyntaxNodeAnalysisContext context, LazyCompilationValue<INamedTypeSymbol[]> targets)
     {
-        if (context.Node is not ExpressionSyntax expression
-            || !CollectionExpressionHelper.IsLanguageSupported(expression)
+        var expression = (ExpressionSyntax)context.Node;
+        if (!CollectionExpressionHelper.IsLanguageSupported(expression)
             || !TryGetInitializer(expression, out var initializer)
             || initializer!.Expressions.Count == 0
             || HasComplexElement(initializer)

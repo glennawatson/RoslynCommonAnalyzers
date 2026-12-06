@@ -7,6 +7,7 @@ using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
 using Microsoft.CodeAnalysis.CSharp.Syntax;
 using Microsoft.CodeAnalysis.Diagnostics;
+using Microsoft.CodeAnalysis.Testing;
 using RoslynCommon.Analyzers.Tests;
 using VerifySpacing = StyleSharp.Analyzers.Tests.CSharpCodeFixVerifier<StyleSharp.Analyzers.SpacingAnalyzer, StyleSharp.Analyzers.SpacingCodeFixProvider>;
 
@@ -72,6 +73,7 @@ public partial class SpacingAnalyzerUnitTest
     [Arguments("class C { void M(int x) { ++ {|SST1020:x|}; x++ {|SST1002:;|} } }")]
     [Arguments("class C { void M(int x) { x {|SST1003:+=|}1; } }")]
     [Arguments("interface I { void M(); } class C : I { void I . M() { } }")]
+    [Arguments("class C { int M(bool b) => b ? 1\n : 2; }")]
     public Task AdditionalTokenKindsRespectSpacingAsync(string source) => VerifySpacing.VerifyAnalyzerAsync(source);
 
     /// <summary>Checks a documentation exterior at the end of the file needs no following text.</summary>
@@ -79,6 +81,14 @@ public partial class SpacingAnalyzerUnitTest
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     [Test]
     public Task FinalDocumentationExteriorIsCleanAsync() => VerifySpacing.VerifyAnalyzerAsync("class C { }\n///");
+
+    /// <summary>Checks a malformed directive with no keyword token is ignored.</summary>
+    /// <returns>A task representing the asynchronous test.</returns>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    [Test]
+    public Task MalformedDirectiveWithoutKeywordIsCleanAsync() =>
+        new VerifySpacing.Test { CompilerDiagnostics = CompilerDiagnostics.None, TestCode = "# 123\nclass C { }\n" }
+            .RunAsync(CancellationToken.None);
 
     /// <summary>Checks whitespace attached to the following token is recognized in constructed syntax trees.</summary>
     /// <param name="lineBreak">Whether the leading trivia includes a newline.</param>

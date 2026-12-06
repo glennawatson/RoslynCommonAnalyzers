@@ -2,6 +2,7 @@
 // Glenn Watson and Contributors licenses this file to you under the MIT license.
 // See the LICENSE file in the project root for full license information.
 
+using System.Runtime.CompilerServices;
 using Microsoft.CodeAnalysis.Formatting;
 using Microsoft.CodeAnalysis.Simplification;
 
@@ -88,9 +89,9 @@ public sealed class Psh1415UseConcreteTypeCodeFixProvider : CodeFixProvider
     /// <param name="candidate">The replacement type syntax.</param>
     /// <param name="concrete">The concrete type it must resolve to.</param>
     /// <returns><see langword="true"/> when the replacement names exactly that type.</returns>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
     private static bool BindsToConcreteType(SemanticModel model, int position, TypeSyntax candidate, INamedTypeSymbol concrete) =>
-        model.GetSpeculativeTypeInfo(position, candidate, SpeculativeBindingOption.BindAsTypeOrNamespace).Type is { } bound
-            && SymbolEqualityComparer.Default.Equals(bound, concrete);
+        SymbolEqualityComparer.Default.Equals(model.GetSpeculativeTypeInfo(position, candidate, SpeculativeBindingOption.BindAsTypeOrNamespace).Type, concrete);
 
     /// <summary>Adds output trivia and annotations only when applying the validated type.</summary>
     /// <param name="declaredType">The original declaration's type.</param>

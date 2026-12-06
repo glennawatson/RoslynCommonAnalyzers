@@ -54,20 +54,15 @@ public sealed class Sst2247MemberCopyDeconstructionAnalyzer : DiagnosticAnalyzer
         out MemberCopyDeconstruction candidate)
     {
         candidate = default;
-        if (!TryGetMemberCopyRun(first, out var block, out var startIndex, out var count, out var sourceName))
+        if (!TryGetMemberCopyRun(first, out var block, out var startIndex, out var members, out var sourceName))
         {
             return false;
         }
 
-        var members = new MemberCopyInfo[count];
+        var count = members.Length;
         var names = new string[count];
         for (var i = 0; i < count; i++)
         {
-            if (!TryReadMemberCopy(block.Statements[startIndex + i], out members[i]))
-            {
-                return false;
-            }
-
             names[i] = members[i].LocalName;
         }
 
@@ -95,25 +90,25 @@ public sealed class Sst2247MemberCopyDeconstructionAnalyzer : DiagnosticAnalyzer
             DiagnosticHelper.Create(ModernSyntaxRules.DeconstructMemberCopies, candidate.FirstStatement.GetLocation(), candidate.SourceName));
     }
 
-    /// <summary>Finds the block, start index and length of a member-copy run using syntax only.</summary>
+    /// <summary>Finds the block, start index and parsed members of a member-copy run using syntax only.</summary>
     /// <param name="first">The candidate first statement.</param>
     /// <param name="block">The containing block.</param>
     /// <param name="startIndex">The run's first-statement index.</param>
-    /// <param name="count">The run length.</param>
+    /// <param name="members">The parsed member copies in read order.</param>
     /// <param name="sourceName">The shared source identifier name.</param>
     /// <returns><see langword="true"/> when a two-or-more member-copy run starts at <paramref name="first"/>.</returns>
     private static bool TryGetMemberCopyRun(
         LocalDeclarationStatementSyntax first,
         out BlockSyntax block,
         out int startIndex,
-        out int count,
+        out MemberCopyInfo[] members,
         out string sourceName)
     {
         block = null!;
         startIndex = -1;
-        count = 0;
+        members = null!;
         sourceName = string.Empty;
-        if (first.SyntaxTree.Options is not CSharpParseOptions { LanguageVersion: var version } || version < CSharp7
+        if (!LanguageVersions.IsAtLeast(first, CSharp7)
             || !TryReadMemberCopy(first, out var firstCopy)
             || first.Parent is not BlockSyntax parent
             || !ModernSyntaxReadabilityAnalysis.TryGetStatementIndex(parent, first, out var index)
@@ -122,15 +117,15 @@ public sealed class Sst2247MemberCopyDeconstructionAnalyzer : DiagnosticAnalyzer
             return false;
         }
 
-        var length = MeasureRun(parent, index, firstCopy.SourceName);
-        if (length < MinimumMemberCopies)
+        var collected = CollectRun(parent, index, firstCopy);
+        if (collected.Length < MinimumMemberCopies)
         {
             return false;
         }
 
         block = parent;
         startIndex = index;
-        count = length;
+        members = collected;
         sourceName = firstCopy.SourceName;
         return true;
     }
@@ -197,25 +192,25 @@ public sealed class Sst2247MemberCopyDeconstructionAnalyzer : DiagnosticAnalyzer
             && TryReadMemberCopy(block.Statements[startIndex - 1], out var previous)
             && previous.SourceName == sourceName;
 
-    /// <summary>Counts the consecutive member copies of one source starting at an index.</summary>
+    /// <summary>Collects the consecutive member copies of one source starting at an index.</summary>
     /// <param name="block">The containing block.</param>
     /// <param name="startIndex">The first-statement index.</param>
-    /// <param name="sourceName">The shared source identifier name.</param>
-    /// <returns>The run length.</returns>
-    private static int MeasureRun(BlockSyntax block, int startIndex, string sourceName)
+    /// <param name="firstCopy">The already-parsed first member copy.</param>
+    /// <returns>The collected member copies.</returns>
+    private static MemberCopyInfo[] CollectRun(BlockSyntax block, int startIndex, in MemberCopyInfo firstCopy)
     {
-        var count = 1;
+        var items = new List<MemberCopyInfo> { firstCopy };
         for (var i = startIndex + 1; i < block.Statements.Count; i++)
         {
-            if (!TryReadMemberCopy(block.Statements[i], out var info) || info.SourceName != sourceName)
+            if (!TryReadMemberCopy(block.Statements[i], out var info) || info.SourceName != firstCopy.SourceName)
             {
                 break;
             }
 
-            count++;
+            items.Add(info);
         }
 
-        return count;
+        return items.ToArray();
     }
 
     /// <summary>Validates that the source is a deconstructible local or parameter whose members are read in positional order.</summary>
@@ -283,15 +278,15 @@ public sealed class Sst2247MemberCopyDeconstructionAnalyzer : DiagnosticAnalyzer
     private static bool MatchesTupleElement(SimpleNameSyntax name, IFieldSymbol element, SemanticModel model, CancellationToken cancellationToken)
     {
         var identifier = name.Identifier.ValueText;
-        if ((identifier != element.Name && identifier != element.CorrespondingTupleField?.Name)
+        if ((identifier != element.Name && identifier != element.CorrespondingTupleField!.Name)
             || model.GetSymbolInfo(name, cancellationToken).Symbol is not IFieldSymbol field)
         {
             return false;
         }
 
         return SymbolEqualityComparer.Default.Equals(
-            field.CorrespondingTupleField ?? field,
-            element.CorrespondingTupleField ?? element);
+            field.CorrespondingTupleField!,
+            element.CorrespondingTupleField!);
     }
 
     /// <summary>Returns whether the source's members map to a single matching <c>Deconstruct</c> in positional order.</summary>

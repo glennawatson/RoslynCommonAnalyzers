@@ -85,7 +85,7 @@ public sealed class Sst1496AbstractTypeWithoutAbstractMembersCodeFixProvider : C
     /// <returns>The class declaration, or <see langword="null"/>.</returns>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     private static ClassDeclarationSyntax? FindClass(SyntaxNode root, Diagnostic diagnostic) =>
-        root.FindToken(diagnostic.Location.SourceSpan.Start).Parent?.FirstAncestorOrSelf<ClassDeclarationSyntax>();
+        root.FindToken(diagnostic.Location.SourceSpan.Start).Parent!.FirstAncestorOrSelf<ClassDeclarationSyntax>();
 
     /// <summary>Gets the position of the <c>abstract</c> modifier in a modifier list.</summary>
     /// <param name="modifiers">The class's modifiers.</param>

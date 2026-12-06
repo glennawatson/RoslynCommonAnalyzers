@@ -3,6 +3,8 @@
 // See the LICENSE file in the project root for full license information.
 
 using System.Runtime.CompilerServices;
+using Microsoft.CodeAnalysis.CSharp;
+using Microsoft.CodeAnalysis.Text;
 using VerifyLayout = StyleSharp.Analyzers.Tests.CSharpAnalyzerVerifier<StyleSharp.Analyzers.ParameterListLayoutAnalyzer>;
 
 namespace StyleSharp.Analyzers.Tests;
@@ -135,4 +137,13 @@ public class ParameterListLayoutAnalyzerCoverageTests
                 }
             }
             """);
+
+    /// <summary>Verifies an opening parenthesis at the start of a fragment with no preceding token is treated as on its line.</summary>
+    /// <returns>A task that represents the asynchronous test operation.</returns>
+    [Test]
+    public async Task OpeningParenWithoutPreviousTokenIsOnDeclarationLineAsync()
+    {
+        var list = SyntaxFactory.ParseParameterList("(int value)");
+        await Assert.That(ParameterListLayoutAnalyzer.IsOpeningOnDeclarationLine(SourceText.From("(int value)"), list.OpenParenToken, 0)).IsTrue();
+    }
 }

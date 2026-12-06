@@ -174,8 +174,7 @@ public sealed class Psh1220RedundantLengthArgumentAnalyzer : DiagnosticAnalyzer
     /// <param name="name">The expected simple name.</param>
     /// <returns><see langword="true"/> when the type matches.</returns>
     private static bool IsInSystem(INamedTypeSymbol type, string name) =>
-        type.Name == name
-            && type.ContainingNamespace is { Name: nameof(System), ContainingNamespace.IsGlobalNamespace: true };
+        type.Name == name && NamespaceChain.IsTopLevel(type.ContainingNamespace, nameof(System));
 
     /// <summary>Proves the length argument lands exactly on the end of the receiver.</summary>
     /// <param name="model">The semantic model.</param>
@@ -201,9 +200,14 @@ public sealed class Psh1220RedundantLengthArgumentAnalyzer : DiagnosticAnalyzer
     /// <param name="expression">The candidate length read.</param>
     /// <param name="cancellationToken">A token that cancels the operation.</param>
     /// <returns><see langword="true"/> when the expression is <c>receiver.Length</c>.</returns>
+    /// <remarks>
+    /// Every receiver an end-to-end slice binds on (a string, an array, a span or a memory) declares
+    /// <c>Length</c> as an <see cref="int"/> property, so binding only has to prove the read resolved. A receiver
+    /// such as <c>ArraySegment&lt;T&gt;</c> has no <c>Length</c>, and its read does not bind.
+    /// </remarks>
     private static bool IsLengthOf(SemanticModel model, ExpressionSyntax receiver, ExpressionSyntax expression, CancellationToken cancellationToken) =>
         ExpressionShapes.WalkDownParentheses(expression) is MemberAccessExpressionSyntax { RawKind: (int)SyntaxKind.SimpleMemberAccessExpression } access
             && access.Name.Identifier.ValueText == LengthPropertyName
             && SyntaxFactory.AreEquivalent(ExpressionShapes.WalkDownParentheses(access.Expression), ExpressionShapes.WalkDownParentheses(receiver))
-            && model.GetSymbolInfo(access, cancellationToken).Symbol is IPropertySymbol { Type.SpecialType: SpecialType.System_Int32 };
+            && model.GetSymbolInfo(access, cancellationToken).Symbol is IPropertySymbol;
 }

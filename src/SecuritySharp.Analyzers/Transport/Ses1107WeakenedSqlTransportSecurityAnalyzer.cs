@@ -3,6 +3,7 @@
 // See the LICENSE file in the project root for full license information.
 
 using System.Buffers;
+using System.Runtime.CompilerServices;
 
 namespace SecuritySharp.Analyzers;
 
@@ -201,15 +202,11 @@ public sealed class Ses1107WeakenedSqlTransportSecurityAnalyzer : DiagnosticAnal
     }
 
     /// <summary>Returns the argument list of an explicit or implicit object creation, if it has one.</summary>
-    /// <param name="node">The object-creation node.</param>
+    /// <param name="node">The explicit or implicit object-creation node; the rule registers for no other kind.</param>
     /// <returns>The argument list, or <see langword="null"/> when the creation has no arguments.</returns>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
     private static ArgumentListSyntax? GetConstructorArguments(SyntaxNode node) =>
-        node switch
-        {
-            ObjectCreationExpressionSyntax { ArgumentList: { } arguments } => arguments,
-            ImplicitObjectCreationExpressionSyntax { ArgumentList: { } arguments } => arguments,
-            _ => null,
-        };
+        ((BaseObjectCreationExpressionSyntax)node).ArgumentList;
 
     /// <summary>Returns the connection-string literal argument that carries a weakening setting, honouring a named argument.</summary>
     /// <param name="argumentList">The constructor argument list.</param>

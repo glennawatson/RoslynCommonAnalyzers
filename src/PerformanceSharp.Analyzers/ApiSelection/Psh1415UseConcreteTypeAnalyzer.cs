@@ -61,19 +61,15 @@ public sealed class Psh1415UseConcreteTypeAnalyzer : DiagnosticAnalyzer
         var declaration = (LocalDeclarationStatementSyntax)context.Node;
         if (declaration.IsConst
             || declaration.Declaration.Variables.Count != 1
-            || declaration.Declaration.Type.IsVar
-            || FindScope(declaration) is not { } scope)
+            || declaration.Declaration.Type.IsVar)
         {
             return;
         }
 
+        // A local declaration statement's declarator always declares a local.
         var variable = declaration.Declaration.Variables[0];
-        if (context.SemanticModel.GetDeclaredSymbol(variable, context.CancellationToken) is not ILocalSymbol symbol)
-        {
-            return;
-        }
-
-        ReportIfSingleConcreteType(context, declaration.Declaration, scope, symbol, symbol.Type);
+        var symbol = (ILocalSymbol)context.SemanticModel.GetDeclaredSymbol(variable, context.CancellationToken)!;
+        ReportIfSingleConcreteType(context, declaration.Declaration, FindScope(declaration), symbol, symbol.Type);
     }
 
     /// <summary>Reports PSH1415 for a private field that only ever holds one concrete type.</summary>
@@ -248,24 +244,24 @@ public sealed class Psh1415UseConcreteTypeAnalyzer : DiagnosticAnalyzer
         {
             IMethodSymbol method => !method.ExplicitInterfaceImplementations.IsEmpty,
             IPropertySymbol property => !property.ExplicitInterfaceImplementations.IsEmpty,
-            IEventSymbol @event => !@event.ExplicitInterfaceImplementations.IsEmpty,
-            _ => false,
+
+            // An interface member's implementation is a method, a property or an event.
+            _ => !((IEventSymbol)implementation).ExplicitInterfaceImplementations.IsEmpty,
         };
 
     /// <summary>Finds the member or function body that bounds a local's usages.</summary>
     /// <param name="node">The local declaration.</param>
-    /// <returns>The enclosing declaration to scan, or <see langword="null"/>.</returns>
-    private static SyntaxNode? FindScope(SyntaxNode node)
+    /// <returns>The enclosing declaration to scan.</returns>
+    /// <remarks>A local declaration always sits under a member, a global statement for top-level code, so the walk always returns.</remarks>
+    private static SyntaxNode FindScope(SyntaxNode node)
     {
-        for (var current = node.Parent; current is not null; current = current.Parent)
+        for (var current = node.Parent!;; current = current.Parent!)
         {
             if (current is MemberDeclarationSyntax or AnonymousFunctionExpressionSyntax or LocalFunctionStatementSyntax)
             {
                 return current;
             }
         }
-
-        return null;
     }
 
     /// <summary>Tracks one candidate while scanning for the values it is given.</summary>

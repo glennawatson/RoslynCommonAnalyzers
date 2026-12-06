@@ -39,7 +39,7 @@ public sealed class Sst2335PartialStaticMismatchCodeFixProvider : CodeFixProvide
     /// <returns>The class declaration, or <see langword="null"/> when the shape no longer matches.</returns>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     private static ClassDeclarationSyntax? FindDeclaration(SyntaxNode root, Diagnostic diagnostic) =>
-        root.FindToken(diagnostic.Location.SourceSpan.Start).Parent?.FirstAncestorOrSelf<ClassDeclarationSyntax>();
+        root.FindToken(diagnostic.Location.SourceSpan.Start).Parent!.FirstAncestorOrSelf<ClassDeclarationSyntax>();
 
     /// <summary>Builds the class declaration with <c>static</c> inserted before <c>partial</c>.</summary>
     /// <param name="declaration">The class part to make static.</param>

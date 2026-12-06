@@ -3,6 +3,9 @@
 // See the LICENSE file in the project root for full license information.
 
 using System.Runtime.CompilerServices;
+using Microsoft.CodeAnalysis;
+using Microsoft.CodeAnalysis.CSharp;
+using Microsoft.CodeAnalysis.Diagnostics;
 using Verify = StyleSharp.Analyzers.Tests.CSharpAnalyzerVerifier<
     StyleSharp.Analyzers.Sst1449NoConsoleOutputAnalyzer>;
 
@@ -126,6 +129,30 @@ public class Sst1449NoConsoleOutputAnalyzerUnitTest
                 public string M() => Console.ReadLine();
             }
             """);
+
+    /// <summary>Verifies a compilation without System.Console stays clean.</summary>
+    /// <returns>A task representing the asynchronous operation.</returns>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    [Test]
+    public async Task CompilationWithoutFrameworkConsoleIsCleanAsync()
+    {
+        var tree = CSharpSyntaxTree.ParseText(
+            """
+            public class C
+            {
+                public void M() => System.Console.WriteLine("text");
+            }
+            """);
+        var compilation = CSharpCompilation.Create(
+            "NoConsole",
+            [tree],
+            [],
+            new(OutputKind.DynamicallyLinkedLibrary));
+        var diagnostics = await compilation
+            .WithAnalyzers([new Sst1449NoConsoleOutputAnalyzer()])
+            .GetAnalyzerDiagnosticsAsync(CancellationToken.None);
+        await Assert.That(diagnostics).IsEmpty();
+    }
 
     /// <summary>Verifies a user type named Console is clean.</summary>
     /// <returns>A task representing the asynchronous operation.</returns>

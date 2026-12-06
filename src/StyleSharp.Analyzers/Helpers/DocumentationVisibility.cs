@@ -174,9 +174,9 @@ internal static class DocumentationVisibility
     private static int Bucket(Accessibility accessibility) => accessibility switch
     {
         Accessibility.NotApplicable => UnsetBucket,
-        Accessibility.Public or Accessibility.Protected or Accessibility.ProtectedOrInternal => ExposedBucket,
-        Accessibility.Internal or Accessibility.ProtectedAndInternal => InternalBucket,
-        _ => 0,
+        Accessibility.Private => 0,
+        Accessibility.ProtectedAndInternal or Accessibility.Internal => InternalBucket,
+        _ => ExposedBucket,
     };
 
     /// <summary>Computes the declared accessibility of a declaration from its modifiers and the language default for its context.</summary>

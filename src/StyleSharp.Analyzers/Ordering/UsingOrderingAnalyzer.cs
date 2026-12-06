@@ -2,6 +2,8 @@
 // Glenn Watson and Contributors licenses this file to you under the MIT license.
 // See the LICENSE file in the project root for full license information.
 
+using System.Runtime.CompilerServices;
+
 namespace StyleSharp.Analyzers;
 
 /// <summary>
@@ -75,7 +77,7 @@ public sealed class UsingOrderingAnalyzer : DiagnosticAnalyzer
             // sorted on its own and directives are never compared across the boundary. Without this,
             // an active branch's directives are compared against the unconditional ones around it,
             // producing false SST1208/1210/… reports for placements that cannot be corrected.
-            if (!ConditionalDirectiveBetween(previous.Directive, current.Directive))
+            if (!ConditionalDirectiveBetween(current.Directive))
             {
                 CheckPair(context, previous, current);
             }
@@ -85,11 +87,11 @@ public sealed class UsingOrderingAnalyzer : DiagnosticAnalyzer
     }
 
     /// <summary>Returns whether a conditional compilation directive separates two adjacent using directives.</summary>
-    /// <param name="previous">The earlier directive.</param>
     /// <param name="current">The later directive.</param>
-    /// <returns><see langword="true"/> when an <c>#if</c>/<c>#elif</c>/<c>#else</c>/<c>#endif</c> lies between them.</returns>
-    private static bool ConditionalDirectiveBetween(UsingDirectiveSyntax previous, UsingDirectiveSyntax current) =>
-        HasConditionalDirective(previous.GetTrailingTrivia()) || HasConditionalDirective(current.GetLeadingTrivia());
+    /// <returns><see langword="true"/> when an <c>#if</c>/<c>#elif</c>/<c>#else</c>/<c>#endif</c> lies before <paramref name="current"/>.</returns>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    private static bool ConditionalDirectiveBetween(UsingDirectiveSyntax current) =>
+        HasConditionalDirective(current.GetLeadingTrivia());
 
     /// <summary>Returns whether a trivia list contains a conditional compilation directive.</summary>
     /// <param name="trivia">The trivia list to scan.</param>
@@ -126,8 +128,7 @@ public sealed class UsingOrderingAnalyzer : DiagnosticAnalyzer
     {
         CompilationUnitSyntax unit => unit.Usings,
         NamespaceDeclarationSyntax ns => ns.Usings,
-        FileScopedNamespaceDeclarationSyntax file => file.Usings,
-        _ => default
+        _ => ((FileScopedNamespaceDeclarationSyntax)node).Usings
     };
 
     /// <summary>Reports the ordering violation, if any, between two adjacent using directives.</summary>

@@ -120,9 +120,26 @@ Run these commands from `src/`:
 
 ```bash
 dotnet build RoslynCommonAnalyzers.slnx -c Release
-dotnet test --project tests/StyleSharp.Analyzers.Tests/StyleSharp.Analyzers.Tests.csproj -c Release
-dotnet test --project tests/PerformanceSharp.Analyzers.Tests/PerformanceSharp.Analyzers.Tests.csproj -c Release
-dotnet test --project tests/SecuritySharp.Analyzers.Tests/SecuritySharp.Analyzers.Tests.csproj -c Release
+dotnet test --solution RoslynCommonAnalyzers.slnx -c Release
+```
+
+The solution runs tests for all three packages against each supported Roslyn
+version on .NET 10 and .NET 11. The .NET 11 runs include fuzz tests that generate
+C# to check that analyzers do not crash and that offered code fixes keep it compiling.
+Set `CsCheck_Iter` to sample more programs, or set `CsCheck_Seed` to the seed from
+a failing test to replay it. To run just the StyleSharp fuzz tests, for example:
+
+```bash
+dotnet test --project tests/StyleSharp.Analyzers.Tests/StyleSharp.Analyzers.Tests.csproj -c Release -f net11.0 --treenode-filter "/*/*/*FuzzTests/*"
+```
+
+The coverage target is 100% of instrumented production lines and branches across
+the three packages. Collect each package's report in a separate results directory
+and count shared source only once, as covered when any package exercises it. For
+example, to collect a Cobertura report for StyleSharp:
+
+```bash
+dotnet test --project tests/StyleSharp.Analyzers.Tests/StyleSharp.Analyzers.Tests.csproj -c Release -f net11.0 --coverage --coverage-output-format cobertura --results-directory TestResults/StyleSharp --coverage-output StyleSharp.cobertura.xml
 ```
 
 To pack every Roslyn slot into the published NuGet packages:

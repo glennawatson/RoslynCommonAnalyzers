@@ -72,6 +72,29 @@ public class ModernSyntaxFlowAnalyzerUnitTest
             }
             """);
 
+    /// <summary>Verifies an unbraced switch section declaration without an enclosing block is ignored.</summary>
+    /// <returns>A task representing the asynchronous test.</returns>
+    [Test]
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    public Task SwitchSectionOutDeclarationIsIgnoredAsync() =>
+        VerifyModernSyntaxFlow.VerifyAnalyzerAsync("""
+            class C
+            {
+                int M(string text)
+                {
+                    switch (text.Length)
+                    {
+                        case 1:
+                            int parsed;
+                            _ = int.TryParse(text, out parsed);
+                            return parsed;
+                        default:
+                            return 0;
+                    }
+                }
+            }
+            """);
+
     /// <summary>Verifies near-miss guards cannot be folded into a return expression.</summary>
     /// <param name="body">The guard and following statements.</param>
     /// <returns>A task representing the asynchronous test.</returns>

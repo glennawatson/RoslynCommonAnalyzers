@@ -164,13 +164,14 @@ public sealed class Sst2410DisposableNeverDisposedAnalyzer : DiagnosticAnalyzer
     /// </remarks>
     private static bool HandsBackAnOwner(IdentifierNameSyntax reference, ref UsageScan state)
     {
-        if (reference.Parent?.Parent is not InvocationExpressionSyntax invocation)
+        if (reference.Parent!.Parent is not InvocationExpressionSyntax invocation)
         {
             return false;
         }
 
-        var returned = state.Context.SemanticModel.GetTypeInfo(invocation, state.Context.CancellationToken).Type;
-        return returned is not null && state.Types.IsOwnedDisposable(returned);
+        // An invocation expression always carries a type symbol (Void or error type when unbound).
+        var returned = state.Context.SemanticModel.GetTypeInfo(invocation, state.Context.CancellationToken).Type!;
+        return state.Types.IsOwnedDisposable(returned);
     }
 
     /// <summary>Returns whether a reference disposes the local.</summary>

@@ -26,13 +26,46 @@ public class Sst2421ReadonlyGenericFieldWriteAnalyzerCoverageTests
                     _items = items;
                 }
 
-                public void M()
+                public void M(C<T> other)
                 {
                     {|SST2421:_items[0] = 1|};
+                    other._items.Add(2);
                 }
             }
             """;
         var test = new VerifyReadonlyGenericWrite.Test { ReferenceAssemblies = AnalyzerFrameworks.Net90, TestCode = Source };
+        await test.RunAsync(CancellationToken.None);
+    }
+
+    /// <summary>Verifies an erroneous static call through a readonly generic field receiver is ignored.</summary>
+    /// <returns>The assertion task.</returns>
+    [Test]
+    public async Task StaticMethodAccessedThroughInstanceUnderErrorRecoveryIsCleanAsync()
+    {
+        const string Source = """
+            public class Base
+            {
+                public static void Touch()
+                {
+                }
+            }
+
+            public class C<T>
+                where T : Base
+            {
+                private readonly T _value;
+
+                public C(T value) => _value = value;
+
+                public void M() => _value.Touch();
+            }
+            """;
+        var test = new VerifyReadonlyGenericWrite.Test
+        {
+            ReferenceAssemblies = AnalyzerFrameworks.Net90,
+            CompilerDiagnostics = Microsoft.CodeAnalysis.Testing.CompilerDiagnostics.None,
+            TestCode = Source,
+        };
         await test.RunAsync(CancellationToken.None);
     }
 }

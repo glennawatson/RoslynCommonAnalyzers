@@ -44,6 +44,7 @@ public class ConstInt32ArithmeticCoverageTests
     [Arguments("m - a", false)]
     [Arguments("m * 2", false)]
     [Arguments("++a", false)]
+    [Arguments("-p", false)]
     [Arguments("a == 1", false)]
     [Arguments("(short)a + 1", false)]
     [Arguments("'c' + a", true)]

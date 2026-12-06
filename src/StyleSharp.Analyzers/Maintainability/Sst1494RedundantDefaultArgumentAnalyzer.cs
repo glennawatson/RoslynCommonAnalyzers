@@ -70,6 +70,7 @@ public sealed class Sst1494RedundantDefaultArgumentAnalyzer : DiagnosticAnalyzer
     /// <summary>Returns whether the shortened call still binds to the method the full call binds to.</summary>
     /// <param name="model">The semantic model.</param>
     /// <param name="call">The invocation, object creation, or constructor initializer.</param>
+    /// <param name="list">The call's argument list.</param>
     /// <param name="index">The first argument index to drop.</param>
     /// <param name="cancellationToken">A token that cancels the operation.</param>
     /// <returns><see langword="true"/> when omitting the arguments changes nothing about what is called.</returns>
@@ -79,10 +80,14 @@ public sealed class Sst1494RedundantDefaultArgumentAnalyzer : DiagnosticAnalyzer
     /// looks droppable but moves the call elsewhere must never be reported — the diagnostic would be a bug
     /// report against working code, and the fix would silently change behavior.
     /// </remarks>
-    internal static bool OmissionKeepsTheSameTarget(SemanticModel model, SyntaxNode call, int index, CancellationToken cancellationToken)
+    internal static bool OmissionKeepsTheSameTarget(
+        SemanticModel model,
+        SyntaxNode call,
+        ArgumentListSyntax list,
+        int index,
+        CancellationToken cancellationToken)
     {
-        if (model.GetSymbolInfo(call, cancellationToken).Symbol is not IMethodSymbol method
-            || ArgumentBinding.GetArgumentList(call) is not { } list)
+        if (model.GetSymbolInfo(call, cancellationToken).Symbol is not IMethodSymbol method)
         {
             return false;
         }
@@ -135,7 +140,7 @@ public sealed class Sst1494RedundantDefaultArgumentAnalyzer : DiagnosticAnalyzer
         var firstRedundant = FindFirstRedundantArgument(method, arguments, context);
         if (firstRedundant == arguments.Count
             || IsInsideExpressionTree(context)
-            || !OmissionKeepsTheSameTarget(context.SemanticModel, context.Node, firstRedundant, context.CancellationToken))
+            || !OmissionKeepsTheSameTarget(context.SemanticModel, context.Node, argumentList, firstRedundant, context.CancellationToken))
         {
             return;
         }
@@ -209,7 +214,7 @@ public sealed class Sst1494RedundantDefaultArgumentAnalyzer : DiagnosticAnalyzer
         var attributes = parameter.GetAttributes();
         for (var i = 0; i < attributes.Length; i++)
         {
-            if (attributes[i].AttributeClass?.Name is "CallerMemberNameAttribute"
+            if (attributes[i].AttributeClass!.Name is "CallerMemberNameAttribute"
                 or "CallerFilePathAttribute"
                 or "CallerLineNumberAttribute"
                 or "CallerArgumentExpressionAttribute")

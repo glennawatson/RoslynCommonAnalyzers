@@ -286,6 +286,17 @@ public class UnconditionalStateHasChangedAnalyzerUnitTest
         await test.RunAsync(CancellationToken.None);
     }
 
+    /// <summary>Verifies a <c>StateHasChanged</c> call outside any member, while the code is being written, is left alone.</summary>
+    /// <returns>A task that represents the asynchronous test operation.</returns>
+    [Test]
+    public async Task CallOutsideAnyMemberIsCleanAsync()
+    {
+        const string Source = "[assembly: System.Obsolete(StateHasChanged())]";
+        var test = new Analyze.Test { ReferenceAssemblies = ReferenceAssemblies.Net.Net90, TestCode = $"{Source}\n{Stubs}", CompilerDiagnostics = CompilerDiagnostics.None };
+
+        await test.RunAsync(CancellationToken.None);
+    }
+
     /// <summary>Runs the analyzer against the source plus the component stubs on the .NET 9 reference assemblies.</summary>
     /// <param name="source">The source with diagnostic markup.</param>
     /// <returns>A task that represents the asynchronous test operation.</returns>

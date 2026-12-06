@@ -41,9 +41,7 @@ public sealed class Sst2333NonGenericContractCodeFixProvider : CodeFixProvider
             context.RegisterCodeFix(
                 CodeAction.Create(
                     "Add the non-generic member",
-                    _ => Task.FromResult(AddContract(declaration, contract, argument) is { } updated
-                        ? context.Document.WithSyntaxRoot(root.ReplaceNode(declaration, updated))
-                        : context.Document),
+                    _ => Task.FromResult(context.Document.WithSyntaxRoot(root.ReplaceNode(declaration, AddContract(declaration, contract, argument)))),
                     equivalenceKey: nameof(Sst2333NonGenericContractCodeFixProvider) + contract),
                 diagnostic);
         }
@@ -54,8 +52,8 @@ public sealed class Sst2333NonGenericContractCodeFixProvider : CodeFixProvider
     /// <param name="diagnostic">The diagnostic to fix.</param>
     /// <returns>The declaration and its replacement, or <see langword="null"/> when the contract cannot be added.</returns>
     private static NodeReplacement? TryRewrite(SyntaxNode root, Diagnostic diagnostic) =>
-        Resolve(root, diagnostic) is var (declaration, contract, argument) && AddContract(declaration, contract, argument) is { } updated
-            ? new NodeReplacement(declaration, updated)
+        Resolve(root, diagnostic) is var (declaration, contract, argument)
+            ? new NodeReplacement(declaration, AddContract(declaration, contract, argument))
             : null;
 
     /// <summary>Resolves a supported contract without constructing its members.</summary>
@@ -79,21 +77,11 @@ public sealed class Sst2333NonGenericContractCodeFixProvider : CodeFixProvider
     /// <param name="declaration">The type declaration.</param>
     /// <param name="contract">The contract to add.</param>
     /// <param name="argument">The fully-qualified generic type argument.</param>
-    /// <returns>The rewritten declaration, or <see langword="null"/> when the contract is unknown.</returns>
-    private static TypeDeclarationSyntax? AddContract(TypeDeclarationSyntax declaration, string contract, string argument)
+    /// <returns>The rewritten declaration.</returns>
+    private static TypeDeclarationSyntax AddContract(TypeDeclarationSyntax declaration, string contract, string argument)
     {
         var (baseTypeName, memberTexts) = Template(contract, argument);
-        if (memberTexts is null)
-        {
-            return null;
-        }
-
         var members = ParseMembers(memberTexts);
-        if (members.Length == 0)
-        {
-            return null;
-        }
-
         var updated = declaration;
         if (baseTypeName is not null)
         {
@@ -105,8 +93,8 @@ public sealed class Sst2333NonGenericContractCodeFixProvider : CodeFixProvider
             .WithAdditionalAnnotations(Formatter.Annotation, Simplifier.Annotation);
     }
 
-    /// <summary>Returns the base type and member texts for a contract, or an empty template for an unknown one.</summary>
-    /// <param name="contract">The contract to add.</param>
+    /// <summary>Returns the base type and member texts for a contract.</summary>
+    /// <param name="contract">The contract to add, one of the four <see cref="Resolve"/> admits.</param>
     /// <param name="argument">The fully-qualified generic type argument.</param>
     /// <returns>The base type name (or <see langword="null"/>) and the member declaration texts.</returns>
     private static ContractTemplate Template(string contract, string argument) => contract switch
@@ -131,33 +119,29 @@ public sealed class Sst2333NonGenericContractCodeFixProvider : CodeFixProvider
                 "int global::System.Collections.IEqualityComparer.GetHashCode(object obj) => "
                 + $"((global::System.Collections.Generic.IEqualityComparer<{argument}>)this).GetHashCode(({argument})obj);",
             ]),
-        Sst2333NonGenericContractAnalyzer.EquatableContract => new(
+        _ => new(
             null,
             [
                 $"public override bool Equals(object obj) => obj is {argument} other "
                 + $"&& ((global::System.IEquatable<{argument}>)this).Equals(other);",
             ]),
-        _ => new(null, null),
     };
 
-    /// <summary>Parses the member declaration texts, dropping any that fail to parse.</summary>
-    /// <param name="memberTexts">The member declaration texts.</param>
+    /// <summary>Parses the member declaration texts.</summary>
+    /// <param name="memberTexts">The member declaration texts, each a complete member the templates build.</param>
     /// <returns>The parsed member declarations, formatter-annotated.</returns>
     private static MemberDeclarationSyntax[] ParseMembers(string[] memberTexts)
     {
-        var parsed = new List<MemberDeclarationSyntax>(memberTexts.Length);
+        var parsed = new MemberDeclarationSyntax[memberTexts.Length];
         for (var i = 0; i < memberTexts.Length; i++)
         {
-            if (SyntaxFactory.ParseMemberDeclaration(memberTexts[i]) is { } member)
-            {
-                // A leading blank line separates the added member from the one before it (the last existing
-                // member, or a previous added member), which the formatter would otherwise glue onto one line.
-                parsed.Add(member
-                    .WithLeadingTrivia(SyntaxFactory.ElasticCarriageReturnLineFeed)
-                    .WithAdditionalAnnotations(Formatter.Annotation));
-            }
+            // A leading blank line separates the added member from the one before it (the last existing
+            // member, or a previous added member), which the formatter would otherwise glue onto one line.
+            parsed[i] = SyntaxFactory.ParseMemberDeclaration(memberTexts[i])!
+                .WithLeadingTrivia(SyntaxFactory.ElasticCarriageReturnLineFeed)
+                .WithAdditionalAnnotations(Formatter.Annotation);
         }
 
-        return [.. parsed];
+        return parsed;
     }
 }

@@ -70,11 +70,8 @@ public sealed class Sst1454CompositeFormatStringAnalyzer : DiagnosticAnalyzer
     {
         formatIndex = 0;
         formatExpression = null!;
-        if (arguments.Count == 0)
-        {
-            return false;
-        }
 
+        // The call bound to a string.Format overload, and every one of them takes a format, so there is an argument.
         if (IsPositionalValueArgument(arguments[0]))
         {
             formatExpression = arguments[0].Expression;

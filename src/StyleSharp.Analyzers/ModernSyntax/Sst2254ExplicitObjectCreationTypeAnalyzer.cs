@@ -75,7 +75,7 @@ public sealed class Sst2254ExplicitObjectCreationTypeAnalyzer : DiagnosticAnalyz
             creation.Initializer);
 
         var bound = model.GetSpeculativeTypeInfo(creation.SpanStart, explicitCreation, SpeculativeBindingOption.BindAsExpression).Type;
-        return bound is not null && SymbolEqualityComparer.Default.Equals(bound, type);
+        return SymbolEqualityComparer.Default.Equals(bound, type);
     }
 
     /// <summary>Reports a target-typed creation whose type can be named explicitly.</summary>
@@ -83,8 +83,7 @@ public sealed class Sst2254ExplicitObjectCreationTypeAnalyzer : DiagnosticAnalyz
     private static void Analyze(SyntaxNodeAnalysisContext context)
     {
         var creation = (ImplicitObjectCreationExpressionSyntax)context.Node;
-        var typeInfo = context.SemanticModel.GetTypeInfo(creation, context.CancellationToken);
-        var type = typeInfo.Type ?? typeInfo.ConvertedType;
+        var type = context.SemanticModel.GetTypeInfo(creation, context.CancellationToken).Type;
         if (!IsExpressibleTypeName(type))
         {
             return;

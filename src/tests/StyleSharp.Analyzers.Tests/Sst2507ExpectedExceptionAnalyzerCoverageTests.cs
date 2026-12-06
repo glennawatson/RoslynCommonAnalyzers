@@ -3,6 +3,7 @@
 // See the LICENSE file in the project root for full license information.
 
 using System.Runtime.CompilerServices;
+using Microsoft.CodeAnalysis.Testing;
 using VerifyExpectedException = StyleSharp.Analyzers.Tests.CSharpAnalyzerVerifier<StyleSharp.Analyzers.Sst2507ExpectedExceptionAnalyzer>;
 
 namespace StyleSharp.Analyzers.Tests;
@@ -24,4 +25,23 @@ public class Sst2507ExpectedExceptionAnalyzerCoverageTests
                 }
             }
             """);
+
+    /// <summary>Verifies a generic attribute on a method is ignored by the expected-exception name check.</summary>
+    /// <returns>A task that represents the asynchronous test operation.</returns>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    [Test]
+    public Task GenericAttributeNameIsCleanAsync() =>
+        new VerifyExpectedException.Test
+        {
+            CompilerDiagnostics = CompilerDiagnostics.None,
+            TestCode = """
+                public class C
+                {
+                    [Marker<int>]
+                    public void M()
+                    {
+                    }
+                }
+                """,
+        }.RunAsync(CancellationToken.None);
 }

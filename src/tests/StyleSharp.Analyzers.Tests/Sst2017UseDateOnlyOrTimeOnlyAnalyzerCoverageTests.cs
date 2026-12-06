@@ -3,6 +3,9 @@
 // See the LICENSE file in the project root for full license information.
 
 using System.Runtime.CompilerServices;
+using Microsoft.CodeAnalysis;
+using Microsoft.CodeAnalysis.CSharp;
+using Microsoft.CodeAnalysis.Diagnostics;
 using Microsoft.CodeAnalysis.Testing;
 using RoslynCommon.Analyzers.Tests;
 using VerifyDateOnly = StyleSharp.Analyzers.Tests.CSharpAnalyzerVerifier<StyleSharp.Analyzers.Sst2017UseDateOnlyOrTimeOnlyAnalyzer>;
@@ -79,6 +82,35 @@ public class Sst2017UseDateOnlyOrTimeOnlyAnalyzerCoverageTests
             }
             """,
             AnalyzerFrameworks.Net48);
+
+    /// <summary>Verifies a compilation without System.DateTime stays clean.</summary>
+    /// <returns>A task that represents the asynchronous test operation.</returns>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    [Test]
+    public async Task CompilationWithoutDateTimeIsCleanAsync()
+    {
+        var tree = CSharpSyntaxTree.ParseText(
+            """
+            public class Holder
+            {
+                public int Date => 0;
+            }
+
+            public class C
+            {
+                public int M(Holder holder) => holder.Date;
+            }
+            """);
+        var compilation = CSharpCompilation.Create(
+            "NoDateTime",
+            [tree],
+            [],
+            new(OutputKind.DynamicallyLinkedLibrary));
+        var diagnostics = await compilation
+            .WithAnalyzers([new Sst2017UseDateOnlyOrTimeOnlyAnalyzer()])
+            .GetAnalyzerDiagnosticsAsync(CancellationToken.None);
+        await Assert.That(diagnostics).IsEmpty();
+    }
 
     /// <summary>Runs the analyzer against the given reference set.</summary>
     /// <param name="source">The markup source.</param>

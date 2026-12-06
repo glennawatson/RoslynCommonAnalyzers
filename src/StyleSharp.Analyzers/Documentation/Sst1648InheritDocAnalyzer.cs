@@ -89,7 +89,7 @@ public sealed class Sst1648InheritDocAnalyzer : DiagnosticAnalyzer
     private static bool Inherits(ISymbol symbol) =>
         symbol is INamedTypeSymbol type
             ? !type.Interfaces.IsEmpty
-              || (type.TypeKind == TypeKind.Class && type.BaseType is { SpecialType: not SpecialType.System_Object })
+              || (type.TypeKind == TypeKind.Class && type.BaseType!.SpecialType != SpecialType.System_Object)
             : symbol.IsOverride || ImplementsInterfaceMember(symbol);
 
     /// <summary>Returns whether the member implicitly implements an interface member of its containing type.</summary>
@@ -98,11 +98,6 @@ public sealed class Sst1648InheritDocAnalyzer : DiagnosticAnalyzer
     private static bool ImplementsInterfaceMember(ISymbol symbol)
     {
         var containingType = symbol.ContainingType;
-        if (containingType is null)
-        {
-            return false;
-        }
-
         foreach (var @interface in containingType.AllInterfaces)
         {
             foreach (var member in @interface.GetMembers())

@@ -14,6 +14,7 @@ public class Sst2265FoldFluentCallChainCodeFixProviderCoverageTests
     [Test]
     [Arguments("class C { }", "class C")]
     [Arguments("class C { void M() { N(); } void N() { } }", "N();")]
+    [Arguments("class C { C A(int x) => this; void M() { this.A(1); this.A(\n#region R\n2\n#endregion\n); this.A(3); } }", "this.A(1);")]
     public async Task StaleDiagnosticIsDeclinedAsync(string source, string target)
     {
         await Batch05StaleDiagnosticHarness.VerifyNoRegistrationSemanticAsync<Sst2265FoldFluentCallChainCodeFixProvider>("SST2265", source, target);

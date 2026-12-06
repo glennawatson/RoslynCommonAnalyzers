@@ -118,7 +118,7 @@ public sealed class Psh1019UseAsSpanOverRangeIndexerAnalyzer : DiagnosticAnalyze
     /// lack them cannot even parse <c>data[1..5]</c> — but probing the member list rather than
     /// assuming that keeps the rule honest if the two ever come apart.
     /// </remarks>
-    private static bool HasRangeSlice(Compilation compilation)
+    internal static bool HasRangeSlice(Compilation compilation)
     {
         if (compilation.GetTypeByMetadataName(MemoryExtensionsMetadataName) is not { } extensions
             || compilation.GetTypeByMetadataName("System.Range") is not { } range)

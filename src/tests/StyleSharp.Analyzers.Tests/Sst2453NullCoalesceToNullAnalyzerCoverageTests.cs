@@ -34,4 +34,22 @@ public class Sst2453NullCoalesceToNullAnalyzerCoverageTests
                 string M(string text) => {|SST2453:text ?? null|};
             }
             """);
+
+    /// <summary>Checks a typeless coalesce expression under error recovery is ignored.</summary>
+    /// <returns>The verification task.</returns>
+    [Test]
+    public async Task TypelessCoalesceUnderErrorRecoveryIsCleanAsync()
+    {
+        const string Source = """
+            class C
+            {
+                void M()
+                {
+                    _ = M ?? null;
+                }
+            }
+            """;
+        var test = new VerifyCoalesce.Test { CompilerDiagnostics = Microsoft.CodeAnalysis.Testing.CompilerDiagnostics.None, TestCode = Source };
+        await test.RunAsync(CancellationToken.None);
+    }
 }

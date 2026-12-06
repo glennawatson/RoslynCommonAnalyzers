@@ -87,13 +87,9 @@ public sealed class Ses1008UntrustedXmlSignatureKeyAnalyzer : DiagnosticAnalyzer
 
         // The parameterless overload trusts the document's KeyInfo outright; the single-bool overload only
         // toggles reference resolution and still supplies no key. Every other overload takes a key or
-        // certificate the caller controls, so it is safe and left alone.
-        return parameters.Length switch
-        {
-            0 => true,
-            1 => parameters[0].Type.SpecialType == SpecialType.System_Boolean,
-            _ => false,
-        };
+        // certificate the caller controls, so it is safe and left alone. The call was matched with at most one
+        // argument and no overload has an optional parameter, so the bound overload has at most one parameter.
+        return parameters.IsEmpty || parameters[0].Type.SpecialType == SpecialType.System_Boolean;
     }
 
     /// <summary>Returns a readable name for the verified <c>SignedXml</c> receiver to fill the diagnostic message.</summary>

@@ -174,11 +174,6 @@ public sealed class Sst2502ReversedEqualityAssertionAnalyzer : DiagnosticAnalyze
         INamedTypeSymbol? nunit)
     {
         var containingType = method.ContainingType;
-        if (containingType is null)
-        {
-            return false;
-        }
-
         return SymbolEqualityComparer.Default.Equals(containingType, xunit)
             ? method.Name == XunitEqualName
             : method.Name == ClassicAreEqualName

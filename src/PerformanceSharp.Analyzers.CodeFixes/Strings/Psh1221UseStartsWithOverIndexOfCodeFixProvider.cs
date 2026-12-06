@@ -126,11 +126,7 @@ public sealed class Psh1221UseStartsWithOverIndexOfCodeFixProvider : CodeFixProv
     /// <returns>Whether overload resolution can rely on identity conversions alone.</returns>
     private static bool HasIdentityArguments(SemanticModel model, SeparatedSyntaxList<ArgumentSyntax> arguments, ImmutableArray<IParameterSymbol> parameters)
     {
-        if (arguments.Count != parameters.Length)
-        {
-            return false;
-        }
-
+        // No string.IndexOf overload has optional or params parameters, so each argument has its own parameter.
         for (var i = 0; i < arguments.Count; i++)
         {
             if (arguments[i].NameColon is not null

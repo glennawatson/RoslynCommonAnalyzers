@@ -37,6 +37,11 @@ public class Sst2496RedundantDisposeAnalyzerCoverageTests
 
                     var plain = new Resource();
                     plain.Dispose();
+
+                    if (plain is IDisposable patternLocal)
+                    {
+                        patternLocal.Dispose();
+                    }
                 }
             }
             """);

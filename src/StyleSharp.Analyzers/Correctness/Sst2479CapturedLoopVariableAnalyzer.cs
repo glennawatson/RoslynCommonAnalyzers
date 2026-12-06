@@ -189,7 +189,8 @@ public sealed class Sst2479CapturedLoopVariableAnalyzer : DiagnosticAnalyzer
     /// <returns><see langword="true"/> when the local is a <c>for</c> header variable or is mutated inside an enclosing loop.</returns>
     private static bool IsLoopStepped(ILocalSymbol local, SyntaxNode captureRoot, SemanticModel model, CancellationToken cancellationToken)
     {
-        for (var current = captureRoot.Parent; current is not null; current = current.Parent)
+        // Every captured local lives inside an enclosing member or global statement declaration.
+        for (SyntaxNode current = captureRoot.Parent!;; current = current.Parent!)
         {
             if (current is MemberDeclarationSyntax)
             {
@@ -201,8 +202,6 @@ public sealed class Sst2479CapturedLoopVariableAnalyzer : DiagnosticAnalyzer
                 return true;
             }
         }
-
-        return false;
     }
 
     /// <summary>Returns whether one enclosing statement is a loop that steps the local across iterations.</summary>
@@ -358,7 +357,7 @@ public sealed class Sst2479CapturedLoopVariableAnalyzer : DiagnosticAnalyzer
     /// <returns><see langword="true"/> when an enclosing loop exists.</returns>
     private static bool HasLoopAncestor(SyntaxNode node)
     {
-        for (var current = node.Parent; current is not null; current = current.Parent)
+        for (SyntaxNode current = node.Parent!;; current = current.Parent!)
         {
             if (current is ForStatementSyntax or WhileStatementSyntax or DoStatementSyntax)
             {
@@ -370,8 +369,6 @@ public sealed class Sst2479CapturedLoopVariableAnalyzer : DiagnosticAnalyzer
                 return false;
             }
         }
-
-        return false;
     }
 
     /// <summary>Peels parentheses and casts off an expression.</summary>

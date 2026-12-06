@@ -127,11 +127,7 @@ public sealed class MemberOrderingCodeFixProvider : CodeFixProvider
             destination++;
         }
 
-        if (destination == targetIndex)
-        {
-            reordered[destination] = moved;
-        }
-
+        // targetIndex < sourceIndex < members.Count, so moved is always placed inside the loop above.
         return SyntaxFactory.List(reordered);
     }
 

@@ -42,35 +42,11 @@ public sealed class Sst2263HoistLoopConditionCodeFixProvider : CodeFixProvider
                 continue;
             }
 
-            return CanHoist((StatementSyntax)current);
+            return Sst2263HoistLoopConditionAnalyzer.CanHoist((StatementSyntax)current);
         }
 
         return false;
     }
-
-    /// <summary>Checks the infinite loop and its leading break without constructing the new condition.</summary>
-    /// <param name="loop">The nearest loop.</param>
-    /// <returns>Whether the leading condition can be hoisted.</returns>
-    private static bool CanHoist(StatementSyntax loop) =>
-        loop switch
-        {
-            WhileStatementSyntax { Statement: BlockSyntax body } whileLoop when whileLoop.Condition.IsKind(SyntaxKind.TrueLiteralExpression) => CanHoistBody(body),
-            ForStatementSyntax { Condition: null, Declaration: null, Initializers.Count: 0, Incrementors.Count: 0, Statement: BlockSyntax body } => CanHoistBody(body),
-            _ => false,
-        };
-
-    /// <summary>Checks the leading break shape without removing statements or negating syntax.</summary>
-    /// <param name="block">The infinite loop body.</param>
-    /// <returns>Whether the body starts with a hoistable break condition.</returns>
-    private static bool CanHoistBody(BlockSyntax block) =>
-        block.Statements.Count > 0
-            && block.Statements[0] is IfStatementSyntax guard
-            && (block.Statements.Count == 1
-                ? guard.Else is { } otherwise
-                    && otherwise.Statement is BreakStatementSyntax or BlockSyntax { Statements: [BreakStatementSyntax] }
-                    && guard.Statement is not (EmptyStatementSyntax or BlockSyntax { Statements.Count: 0 })
-                : guard.Else is null
-                    && guard.Statement is BreakStatementSyntax or BlockSyntax { Statements: [BreakStatementSyntax] });
 
     /// <summary>Resolves the reported loop and rewrites it with the hoisted condition.</summary>
     /// <param name="root">The syntax root.</param>

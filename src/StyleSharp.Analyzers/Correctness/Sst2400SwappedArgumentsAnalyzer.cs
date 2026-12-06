@@ -173,10 +173,12 @@ public sealed class Sst2400SwappedArgumentsAnalyzer : DiagnosticAnalyzer
     /// <returns><see langword="true"/> when the two name the same thing.</returns>
     /// <remarks>
     /// Case is ignored so a <c>Source</c> property or a <c>Target</c> local still reads as the parameter it
-    /// is named after; a transposition is a naming mistake, and casing does not make it less of one.
+    /// is named after; a transposition is a naming mistake, and casing does not make it less of one. A
+    /// missing argument name never equals a parameter name, which is never null.
     /// </remarks>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
     private static bool NameMatches(string? argumentName, string parameterName) =>
-        argumentName is not null && string.Equals(argumentName, parameterName, StringComparison.OrdinalIgnoreCase);
+        string.Equals(argumentName, parameterName, StringComparison.OrdinalIgnoreCase);
 
     /// <summary>Builds the property bag telling the fix where the reported argument belongs.</summary>
     /// <param name="partner">The transposed partner's position.</param>
@@ -217,10 +219,12 @@ public sealed class Sst2400SwappedArgumentsAnalyzer : DiagnosticAnalyzer
     /// <returns><see langword="true"/> when the call may be in expanded form.</returns>
     /// <remarks>
     /// With a <c>params</c> tail an argument's position no longer maps to a parameter's position, so a name
-    /// landing in the "wrong" slot proves nothing.
+    /// landing in the "wrong" slot proves nothing. Only called with one parameter per argument, and the call
+    /// has at least two, so the list is never empty.
     /// </remarks>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
     private static bool TakesParameterArray(ImmutableArray<IParameterSymbol> parameters) =>
-        !parameters.IsEmpty && parameters[parameters.Length - 1].IsParams;
+        parameters[parameters.Length - 1].IsParams;
 
     /// <summary>Gets an argument's identifier text.</summary>
     /// <param name="argument">The argument.</param>
@@ -230,11 +234,9 @@ public sealed class Sst2400SwappedArgumentsAnalyzer : DiagnosticAnalyzer
 
     /// <summary>Gets the argument list of a call.</summary>
     /// <param name="node">The invocation or object creation.</param>
-    /// <returns>The argument list, or <see langword="null"/> when the call has none.</returns>
-    private static ArgumentListSyntax? GetArgumentList(SyntaxNode node) => node switch
-    {
-        InvocationExpressionSyntax invocation => invocation.ArgumentList,
-        BaseObjectCreationExpressionSyntax creation => creation.ArgumentList,
-        _ => null,
-    };
+    /// <returns>The argument list, or <see langword="null"/> when the creation has none.</returns>
+    /// <remarks>The rule only registers invocations and object creations.</remarks>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    private static ArgumentListSyntax? GetArgumentList(SyntaxNode node) =>
+        node is InvocationExpressionSyntax invocation ? invocation.ArgumentList : ((BaseObjectCreationExpressionSyntax)node).ArgumentList;
 }

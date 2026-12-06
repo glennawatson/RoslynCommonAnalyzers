@@ -3,6 +3,7 @@
 // See the LICENSE file in the project root for full license information.
 
 using System.Runtime.CompilerServices;
+using Microsoft.CodeAnalysis.Testing;
 using VerifyReversedEquality = StyleSharp.Analyzers.Tests.CSharpCodeFixVerifier<
     StyleSharp.Analyzers.Sst2502ReversedEqualityAssertionAnalyzer,
     StyleSharp.Analyzers.Sst2502ReversedEqualityAssertionCodeFixProvider>;
@@ -423,4 +424,33 @@ public class ReversedEqualityAssertionAnalyzerUnitTest
                 }
             }
             """);
+
+    /// <summary>Verifies an unresolved overload call when a test framework is present stays clean.</summary>
+    /// <returns>A task that represents the asynchronous test operation.</returns>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    [Test]
+    public Task UnresolvedEqualityCallWithFrameworkIsCleanAsync() =>
+        new VerifyReversedEquality.Test
+        {
+            CompilerDiagnostics = CompilerDiagnostics.None,
+            TestCode = """
+                using Xunit;
+
+                namespace Xunit
+                {
+                    public static class Assert
+                    {
+                        public static void Equal(string expected, string actual) { }
+                    }
+                }
+
+                public sealed class C
+                {
+                    public void M(int result)
+                    {
+                        Assert.Equal(result, 42);
+                    }
+                }
+                """,
+        }.RunAsync(CancellationToken.None);
 }

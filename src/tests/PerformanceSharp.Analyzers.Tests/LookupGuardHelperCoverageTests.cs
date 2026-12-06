@@ -33,6 +33,10 @@ public class LookupGuardHelperCoverageTests
 
         public class Plain { }
 
+        public interface IUnrelated { void Other(); }
+
+        public class UnrelatedImpl : IUnrelated { public void Other() { } }
+
         public class Site { public void M() { } }
         """;
 
@@ -96,6 +100,7 @@ public class LookupGuardHelperCoverageTests
     [Arguments("StaticOnly", "TryGetValue", true, false)]
     [Arguments("WrongReturn", "TryGetValue", true, false)]
     [Arguments("WrongCount", "TryGetValue", true, false)]
+    [Arguments("UnrelatedImpl", "TryAdd", false, false)]
     [Arguments("WrongRef", "TryGetValue", true, false)]
     [Arguments("WrongRef", "TryGetValue", false, true)]
     [Arguments("Hidden", "TryGetValue", true, false)]

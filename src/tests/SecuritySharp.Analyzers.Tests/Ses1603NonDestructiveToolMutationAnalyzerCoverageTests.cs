@@ -67,6 +67,39 @@ public class Ses1603NonDestructiveToolMutationAnalyzerCoverageTests
                                                }
                                                """;
 
+    /// <summary>Every Entity Framework bulk-mutation extension name the rule treats as destructive.</summary>
+    private static readonly string[] BulkMutationNames =
+    [
+        "ExecuteSqlRaw", "ExecuteSqlRawAsync", "ExecuteSqlInterpolated", "ExecuteSqlInterpolatedAsync",
+        "ExecuteDelete", "ExecuteDeleteAsync", "ExecuteUpdate", "ExecuteUpdateAsync",
+    ];
+
+    /// <summary>Verifies every bulk-mutation name matches, and that changing any one character of it does not.</summary>
+    /// <returns>A task that represents the asynchronous test operation.</returns>
+    [Test]
+    public async Task OnlyBulkMutationNamesMatchAsync()
+    {
+        await Assert.That(Ses1603NonDestructiveToolMutationAnalyzer.IsEntityFrameworkBulkMutation(null)).IsFalse();
+        await Assert.That(Ses1603NonDestructiveToolMutationAnalyzer.IsEntityFrameworkBulkMutation(string.Empty)).IsFalse();
+        await Assert.That(Ses1603NonDestructiveToolMutationAnalyzer.IsEntityFrameworkBulkMutation("ExecuteSqlRawX")).IsFalse();
+
+        // Every length up to past the longest name, so each length test the compiled switch makes sees a miss.
+        for (var length = 1; length <= BulkMutationNames[3].Length + 1; length++)
+        {
+            await Assert.That(Ses1603NonDestructiveToolMutationAnalyzer.IsEntityFrameworkBulkMutation(new('#', length))).IsFalse();
+        }
+
+        foreach (var name in BulkMutationNames)
+        {
+            await Assert.That(Ses1603NonDestructiveToolMutationAnalyzer.IsEntityFrameworkBulkMutation(name)).IsTrue();
+            for (var i = 0; i < name.Length; i++)
+            {
+                var altered = string.Concat(name.AsSpan(0, i), "#", name.AsSpan(i + 1));
+                await Assert.That(Ses1603NonDestructiveToolMutationAnalyzer.IsEntityFrameworkBulkMutation(altered)).IsFalse();
+            }
+        }
+    }
+
     /// <summary>Verifies a hint that is a constant but not a promise leaves the tool unchecked.</summary>
     /// <returns>A task that represents the asynchronous test operation.</returns>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
@@ -81,6 +114,26 @@ public class Ses1603NonDestructiveToolMutationAnalyzerCoverageTests
             {
                 [McpServerTool(ReadOnly = default(bool))]
                 public void Cleanup(string path) => File.Delete(path);
+            }
+            """);
+
+    /// <summary>Verifies hints that admit the tool writes, <c>ReadOnly = false</c> or <c>Destructive = true</c>, promise nothing.</summary>
+    /// <returns>A task that represents the asynchronous test operation.</returns>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    [Test]
+    public Task HintsThatAdmitWritesAreSilentAsync() =>
+        VerifyAsync(
+            """
+            using System.IO;
+            using ModelContextProtocol.Server;
+
+            public class Tools
+            {
+                [McpServerTool(ReadOnly = false)]
+                public void Cleanup(string path) => File.Delete(path);
+
+                [McpServerTool(Destructive = true)]
+                public void Purge(string path) => File.Delete(path);
             }
             """);
 
@@ -143,6 +196,30 @@ public class Ses1603NonDestructiveToolMutationAnalyzerCoverageTests
                 public static int ExecuteUpdate(this Microsoft.EntityFrameworkCore.DbContext context) => 0;
             }
             """);
+
+    /// <summary>Verifies a safety hint on an attribute that does not bind to a constructor promises nothing.</summary>
+    /// <returns>A task that represents the asynchronous test operation.</returns>
+    [Test]
+    public async Task UnboundAttributeHintIsSilentAsync()
+    {
+        var test = new AnalyzeTool.Test
+        {
+            ReferenceAssemblies = AnalyzerFrameworks.Net90,
+            TestCode = """
+                       using System.IO;
+                       using ModelContextProtocol.Server;
+
+                       public class Tools
+                       {
+                           [McpServerTool(1, ReadOnly = true)]
+                           public void Cleanup(string path) => File.Delete(path);
+                       }
+                       """ + McpStub,
+            CompilerDiagnostics = Microsoft.CodeAnalysis.Testing.CompilerDiagnostics.None,
+        };
+
+        await test.RunAsync(CancellationToken.None);
+    }
 
     /// <summary>Runs an analyzer-only verification with the stubs appended.</summary>
     /// <param name="source">The source with diagnostic markup.</param>

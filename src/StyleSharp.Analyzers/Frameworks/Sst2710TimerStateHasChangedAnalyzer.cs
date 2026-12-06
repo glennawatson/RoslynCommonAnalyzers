@@ -150,12 +150,10 @@ public sealed class Sst2710TimerStateHasChangedAnalyzer : DiagnosticAnalyzer
     /// <param name="context">The syntax node analysis context.</param>
     /// <param name="callback">The callback delegate expression.</param>
     /// <returns>The scan root, or <see langword="null"/> when it cannot be reached from here.</returns>
-    private static SyntaxNode? GetCallbackScanRoot(in SyntaxNodeAnalysisContext context, ExpressionSyntax callback) => callback switch
-    {
-        SimpleLambdaExpressionSyntax or ParenthesizedLambdaExpressionSyntax or AnonymousMethodExpressionSyntax => callback,
-        IdentifierNameSyntax or MemberAccessExpressionSyntax => GetMethodGroupDeclaration(context, callback),
-        _ => null,
-    };
+    private static SyntaxNode? GetCallbackScanRoot(in SyntaxNodeAnalysisContext context, ExpressionSyntax callback) =>
+        callback is IdentifierNameSyntax or MemberAccessExpressionSyntax
+            ? GetMethodGroupDeclaration(context, callback)
+            : callback;
 
     /// <summary>Returns the declaration of the method a method-group callback names, when it is in the same file.</summary>
     /// <param name="context">The syntax node analysis context.</param>

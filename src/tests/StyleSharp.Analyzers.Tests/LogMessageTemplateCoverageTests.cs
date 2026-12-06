@@ -19,9 +19,12 @@ public class LogMessageTemplateCoverageTests
     [Arguments("{{escaped}}", 0, "", "")]
     [Arguments("a }} b", 0, "", "")]
     [Arguments("a } b", 0, "", "")]
+    [Arguments("trailing }", 0, "", "")]
+    [Arguments("trailing {", 0, "", "")]
     [Arguments("{unclosed", 0, "", "")]
     [Arguments("{a{b}", 1, "b", "Named")]
-    [Arguments("{name}", 1, "name", "Named")]
+    [Arguments("{name_1}", 1, "name_1", "Named")]
+    [Arguments("{Name}", 1, "Name", "Named")]
     [Arguments("{@name}", 1, "name", "Named")]
     [Arguments("{$name}", 1, "name", "Named")]
     [Arguments("{name,5}", 1, "name", "Named")]
@@ -29,6 +32,7 @@ public class LogMessageTemplateCoverageTests
     [Arguments("{0}", 1, "0", "Numeric")]
     [Arguments("{}", 1, "", "Malformed")]
     [Arguments("{a-b}", 1, "a-b", "Malformed")]
+    [Arguments("{a~b}", 1, "a~b", "Malformed")]
     [Arguments("{@}", 1, "", "Malformed")]
     public async Task TemplatesParseToPlaceholdersAsync(string template, int count, string firstName, string firstKind)
     {

@@ -233,9 +233,9 @@ public sealed class Psh1018RedundantParamsArrayAnalyzer : DiagnosticAnalyzer
             return false;
         }
 
+        // The call is an 'Empty<T>()' whose type matched the params array, so it bound to a generic method named Empty.
         return arrayExpression is not InvocationExpressionSyntax
-            || (context.SemanticModel.GetSymbolInfo(arrayExpression, context.CancellationToken).Symbol is IMethodSymbol { Name: EmptyMethodName } factory
-                && factory.ContainingType.SpecialType == SpecialType.System_Array);
+            || context.SemanticModel.GetSymbolInfo(arrayExpression, context.CancellationToken).Symbol!.ContainingType.SpecialType == SpecialType.System_Array;
     }
 
     /// <summary>Returns whether removing the array leaves a call that means the same thing.</summary>

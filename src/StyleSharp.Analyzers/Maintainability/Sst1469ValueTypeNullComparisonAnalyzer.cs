@@ -74,5 +74,5 @@ public sealed class Sst1469ValueTypeNullComparisonAnalyzer : DiagnosticAnalyzer
     private static bool IsNonNullableValueType(ITypeSymbol type) =>
         type.IsValueType
             && type.OriginalDefinition.SpecialType != SpecialType.System_Nullable_T
-            && type.TypeKind is not (TypeKind.Pointer or TypeKind.FunctionPointer or TypeKind.TypeParameter);
+            && type.TypeKind != TypeKind.TypeParameter;
 }

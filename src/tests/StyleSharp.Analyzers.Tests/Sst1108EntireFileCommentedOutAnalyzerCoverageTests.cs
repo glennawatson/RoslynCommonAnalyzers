@@ -44,4 +44,14 @@ public class Sst1108EntireFileCommentedOutAnalyzerCoverageTests
         var test = new VerifyCommentedOut.Test { TestCode = "// a\n{|SST1108:// public class C { }|}\n", };
         await test.RunAsync(CancellationToken.None);
     }
+
+    /// <summary>Verifies commented-out delegates report while top-level statements and malformed brace comments stay clean.</summary>
+    /// <returns>A task that represents the asynchronous test operation.</returns>
+    [Test]
+    public async Task CommentedDelegateAndNonDeclarationShapesAreDistinguishedAsync()
+    {
+        await new VerifyCommentedOut.Test { TestCode = "{|SST1108:// public delegate void Callback();|}\n" }.RunAsync(CancellationToken.None);
+        await new VerifyCommentedOut.Test { TestCode = "// static void Local() { }\n" }.RunAsync(CancellationToken.None);
+        await new VerifyCommentedOut.Test { TestCode = "// class{}\n" }.RunAsync(CancellationToken.None);
+    }
 }

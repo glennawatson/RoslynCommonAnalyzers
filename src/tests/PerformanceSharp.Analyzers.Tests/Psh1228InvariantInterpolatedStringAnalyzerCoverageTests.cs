@@ -108,6 +108,71 @@ public class Psh1228InvariantInterpolatedStringAnalyzerCoverageTests
             }
             """);
 
+    /// <summary>Verifies a hole holding a value with no type, such as <see langword="null"/>, is left alone.</summary>
+    /// <returns>A task that represents the asynchronous test operation.</returns>
+    [Test]
+    public async Task UntypedArgumentIsSilentAsync()
+    {
+        const string Source = """
+            using System;
+
+            class C
+            {
+                string Write() => FormattableString.Invariant($"Value: {null}");
+            }
+            """;
+        var test = new Verify.Test { ReferenceAssemblies = AnalyzerFrameworks.Net90, TestCode = Source, CompilerDiagnostics = CompilerDiagnostics.None };
+        await test.RunAsync(CancellationToken.None);
+    }
+
+    /// <summary>Verifies only a <c>string.Create</c> whose second parameter is the handler, by reference, makes the rule report.</summary>
+    /// <param name="create">The <c>Create</c> overload the core library's string declares.</param>
+    /// <param name="expected">The number of diagnostics expected.</param>
+    /// <returns>A task that represents the asynchronous test operation.</returns>
+    [Test]
+    [Arguments("public static string Create(int a, int b) => null; public static string Create(int a, int b, int c) => null;", 0)]
+    [Arguments("public static string Create(object provider, ref int handler) => null;", 0)]
+    [Arguments("public static string Create(object provider, ref System.Runtime.CompilerServices.DefaultInterpolatedStringHandler handler) => null;", 1)]
+    public async Task ReportsOnlyWithProviderAwareCreateAsync(string create, int expected)
+    {
+        var source = $$"""
+            namespace System
+            {
+                public class Object { }
+                public class ValueType { }
+                public struct Void { }
+                public struct Boolean { }
+                public struct Int32 { }
+                public sealed class String
+                {
+                    {{create}}
+                }
+
+                public abstract class FormattableString
+                {
+                    public static string Invariant(FormattableString formattable) => null;
+                }
+            }
+
+            namespace System.Runtime.CompilerServices
+            {
+                public struct DefaultInterpolatedStringHandler { }
+
+                public static class FormattableStringFactory
+                {
+                    public static System.FormattableString Create(string format, params object[] arguments) => null;
+                }
+            }
+
+            class C
+            {
+                string Write(int count) => System.FormattableString.Invariant($"Count: {count}");
+            }
+            """;
+        var diagnostics = await ReferencelessCompilationAnalysis.GetAnalyzerDiagnosticsAsync(new Psh1228InvariantInterpolatedStringAnalyzer(), source);
+        await Assert.That(diagnostics.Length).IsEqualTo(expected);
+    }
+
     /// <summary>Runs an analyzer-only verification.</summary>
     /// <param name="references">The reference assemblies.</param>
     /// <param name="source">The source with diagnostic markup.</param>

@@ -61,21 +61,33 @@ public sealed class Sst1300ElementNamingAnalyzer : DiagnosticAnalyzer
                 break;
             }
 
-            case MethodDeclarationSyntax method when !IsInherited(method.Modifiers, method.ExplicitInterfaceSpecifier):
+            case MethodDeclarationSyntax method:
             {
-                CheckPascalCase(context, method.Identifier);
+                if (!IsInherited(method.Modifiers, method.ExplicitInterfaceSpecifier))
+                {
+                    CheckPascalCase(context, method.Identifier);
+                }
+
                 break;
             }
 
-            case PropertyDeclarationSyntax property when !IsInherited(property.Modifiers, property.ExplicitInterfaceSpecifier):
+            case PropertyDeclarationSyntax property:
             {
-                CheckPascalCase(context, property.Identifier);
+                if (!IsInherited(property.Modifiers, property.ExplicitInterfaceSpecifier))
+                {
+                    CheckPascalCase(context, property.Identifier);
+                }
+
                 break;
             }
 
-            case EventDeclarationSyntax @event when !IsInherited(@event.Modifiers, @event.ExplicitInterfaceSpecifier):
+            case EventDeclarationSyntax @event:
             {
-                CheckPascalCase(context, @event.Identifier);
+                if (!IsInherited(@event.Modifiers, @event.ExplicitInterfaceSpecifier))
+                {
+                    CheckPascalCase(context, @event.Identifier);
+                }
+
                 break;
             }
 
@@ -97,9 +109,9 @@ public sealed class Sst1300ElementNamingAnalyzer : DiagnosticAnalyzer
                 break;
             }
 
-            case EnumMemberDeclarationSyntax enumMember:
+            default:
             {
-                CheckPascalCase(context, enumMember.Identifier);
+                CheckPascalCase(context, ((EnumMemberDeclarationSyntax)context.Node).Identifier);
                 break;
             }
         }

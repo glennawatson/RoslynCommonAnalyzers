@@ -139,6 +139,32 @@ public class UseConcatOverEmptyJoinAnalyzerUnitTest
         await VerifyNet90Async(Source, FixedSource);
     }
 
+    /// <summary>Verifies an explicit type argument on <c>Join&lt;T&gt;</c> is kept on the generic Concat.</summary>
+    /// <returns>A task that represents the asynchronous test operation.</returns>
+    [Test]
+    public async Task ExplicitTypeArgumentIsKeptAsync()
+    {
+        const string Source = """
+                              using System.Collections.Generic;
+
+                              public class C
+                              {
+                                  public string M(IEnumerable<int> numbers)
+                                      => {|PSH1215:string.Join<int>("", numbers)|};
+                              }
+                              """;
+        const string FixedSource = """
+                                   using System.Collections.Generic;
+
+                                   public class C
+                                   {
+                                       public string M(IEnumerable<int> numbers)
+                                           => string.Concat<int>(numbers);
+                                   }
+                                   """;
+        await VerifyNet90Async(Source, FixedSource);
+    }
+
     /// <summary>Verifies a non-empty separator is not reported.</summary>
     /// <returns>A task that represents the asynchronous test operation.</returns>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]

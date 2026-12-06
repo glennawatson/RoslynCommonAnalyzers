@@ -55,7 +55,7 @@ public sealed class Psh1213UseSearchValuesAnalyzer : DiagnosticAnalyzer
         expression switch
         {
             ArrayCreationExpressionSyntax { Initializer: { } initializer } => AllCharLiterals(initializer.Expressions),
-            ImplicitArrayCreationExpressionSyntax { Initializer: { } initializer } => AllCharLiterals(initializer.Expressions),
+            ImplicitArrayCreationExpressionSyntax implicitArray => AllCharLiterals(implicitArray.Initializer.Expressions),
             CollectionExpressionSyntax collection => AllCharLiteralElements(collection),
             _ => false,
         };

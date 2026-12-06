@@ -108,17 +108,13 @@ public sealed class Sst2505ParameterizedTestWithoutDataSourceAnalyzer : Diagnost
     /// <returns><see langword="true"/> when the method should be reported.</returns>
     private static bool IsReportableTest(SemanticModel model, MethodDeclarationSyntax method, LazyMetadataTypeSlots symbols, CancellationToken cancellationToken)
     {
-        if (model.GetDeclaredSymbol(method, cancellationToken) is not { } methodSymbol)
-        {
-            return false;
-        }
-
+        var methodSymbol = model.GetDeclaredSymbol(method, cancellationToken)!;
         var hasTestMarker = false;
         return !ContainsDataSource(methodSymbol.GetAttributes(), method, symbols, cancellationToken, ref hasTestMarker)
             && !ContainsDataSource(methodSymbol.GetReturnTypeAttributes(), method, symbols, cancellationToken, ref hasTestMarker)
             && hasTestMarker
-            && !ParameterCarriesDataSource(model, method.ParameterList, symbols, cancellationToken)
-            && HasDataRequiringParameter(model, method, symbols, cancellationToken);
+            && !ParameterCarriesDataSource(methodSymbol, method.ParameterList, symbols, cancellationToken)
+            && HasDataRequiringParameter(methodSymbol, symbols);
     }
 
     /// <summary>Checks a declaration's attributes for data sources while collecting test markers.</summary>
@@ -159,22 +155,15 @@ public sealed class Sst2505ParameterizedTestWithoutDataSourceAnalyzer : Diagnost
     }
 
     /// <summary>Returns whether the method declares a parameter that a data source would have to fill.</summary>
-    /// <param name="model">The semantic model.</param>
-    /// <param name="method">The method declaration.</param>
+    /// <param name="methodSymbol">The bound method symbol.</param>
     /// <param name="symbols">The resolved test-framework symbols.</param>
-    /// <param name="cancellationToken">A token that cancels the operation.</param>
     /// <returns>
     /// <see langword="true"/> when at least one parameter is not framework-injected. A test whose only
     /// parameters are framework-injected — a <c>CancellationToken</c> the runner supplies for a timeout —
     /// needs no data source, so it is not reported.
     /// </returns>
-    private static bool HasDataRequiringParameter(SemanticModel model, MethodDeclarationSyntax method, LazyMetadataTypeSlots symbols, CancellationToken cancellationToken)
+    private static bool HasDataRequiringParameter(IMethodSymbol methodSymbol, LazyMetadataTypeSlots symbols)
     {
-        if (model.GetDeclaredSymbol(method, cancellationToken) is not { } methodSymbol)
-        {
-            return true;
-        }
-
         var parameters = methodSymbol.Parameters;
         for (var i = 0; i < parameters.Length; i++)
         {
@@ -188,18 +177,13 @@ public sealed class Sst2505ParameterizedTestWithoutDataSourceAnalyzer : Diagnost
     }
 
     /// <summary>Returns whether any of the method's parameters carries a recognized data-source attribute.</summary>
-    /// <param name="model">The semantic model.</param>
+    /// <param name="methodSymbol">The bound method symbol.</param>
     /// <param name="parameterList">The method's parameter list.</param>
     /// <param name="symbols">The resolved test-framework symbols.</param>
     /// <param name="cancellationToken">A token that cancels the operation.</param>
     /// <returns><see langword="true"/> when a per-parameter data source is present.</returns>
-    private static bool ParameterCarriesDataSource(SemanticModel model, ParameterListSyntax parameterList, LazyMetadataTypeSlots symbols, CancellationToken cancellationToken)
+    private static bool ParameterCarriesDataSource(IMethodSymbol methodSymbol, ParameterListSyntax parameterList, LazyMetadataTypeSlots symbols, CancellationToken cancellationToken)
     {
-        if (model.GetDeclaredSymbol(parameterList.Parent!, cancellationToken) is not IMethodSymbol methodSymbol)
-        {
-            return false;
-        }
-
         var parameters = methodSymbol.Parameters;
         for (var p = 0; p < parameters.Length; p++)
         {

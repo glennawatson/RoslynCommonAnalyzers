@@ -233,7 +233,9 @@ public sealed class Sst2306ReturnEmptyCollectionNotNullAnalyzer : DiagnosticAnal
     {
         // A returned expression always sits inside a member, a global statement or a function, and each of
         // those ends the walk, so it never climbs past the root.
-        for (var current = node.Parent!;; current = current.Parent!)
+        var current = node.Parent!;
+
+        while (true)
         {
             switch (current)
             {
@@ -272,6 +274,7 @@ public sealed class Sst2306ReturnEmptyCollectionNotNullAnalyzer : DiagnosticAnal
                     return null;
                 }
             }
+            current = current.Parent!;
         }
     }
 

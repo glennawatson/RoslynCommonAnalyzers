@@ -163,7 +163,7 @@ public sealed class Sst2302InconsistentOperatorOverloadsAnalyzer : DiagnosticAna
         {
             true when missingHashCode => "Equals(object) and GetHashCode()",
             true => "Equals(object)",
-            false => "GetHashCode()",
+            _ => "GetHashCode()",
         };
 
         Report(context, location, type, "==", missing);

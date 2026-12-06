@@ -277,7 +277,7 @@ public sealed class Sst1662ThrownExceptionDocumentationAnalyzer : DiagnosticAnal
             }
 
             AppendCrefForm(types, exception.Type);
-            _ = reasons!.Append(description);
+            _ = reasons.Append(description);
         }
 
         if (types is null)

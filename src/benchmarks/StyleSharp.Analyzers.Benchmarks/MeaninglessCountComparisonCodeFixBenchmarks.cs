@@ -28,9 +28,6 @@ public class MeaninglessCountComparisonCodeFixBenchmarks : IDisposable
     /// <summary>The cached syntax root for the benchmark document.</summary>
     private SyntaxNode _root = null!;
 
-    /// <summary>The representative decided comparison passed to the code fix.</summary>
-    private BinaryExpressionSyntax _comparison = null!;
-
     /// <summary>The diagnostic reported on the representative comparison.</summary>
     private Diagnostic _diagnostic = null!;
 
@@ -51,11 +48,11 @@ public class MeaninglessCountComparisonCodeFixBenchmarks : IDisposable
             _workspace,
             MeaninglessCountComparisonBenchmarkSource.Generate(Nodes, violating: true));
         _root = (await _document.GetSyntaxRootAsync().ConfigureAwait(false))!;
-        _comparison = CodeFixBenchmarkSyntaxLookup.GetNthDescendant<BinaryExpressionSyntax>(
+        var comparison = CodeFixBenchmarkSyntaxLookup.GetNthDescendant<BinaryExpressionSyntax>(
             _root,
             Nodes / MiddleNodeDivisor,
             static binary => Sst1479MeaninglessCountComparisonAnalyzer.TryGetConstantResult(binary, out _));
-        _diagnostic = Diagnostic.Create(MaintainabilityRules.MeaninglessCountComparison, _comparison.GetLocation());
+        _diagnostic = Diagnostic.Create(MaintainabilityRules.MeaninglessCountComparison, comparison.GetLocation());
     }
 
     /// <summary>Disposes the workspace created for the benchmark document.</summary>

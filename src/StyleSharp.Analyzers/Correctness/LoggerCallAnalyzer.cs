@@ -516,7 +516,9 @@ public sealed class LoggerCallAnalyzer : DiagnosticAnalyzer
     private static CatchClauseSyntax? FindEnclosingCatch(InvocationExpressionSyntax invocation)
     {
         // Every bound logger call sits inside a member or global statement declaration.
-        for (SyntaxNode node = invocation.Parent!;; node = node.Parent!)
+        var node = invocation.Parent!;
+
+        while (true)
         {
             switch (node)
             {
@@ -524,9 +526,9 @@ public sealed class LoggerCallAnalyzer : DiagnosticAnalyzer
                     return catchClause;
                 case AnonymousFunctionExpressionSyntax or LocalFunctionStatementSyntax or MemberDeclarationSyntax:
                     return null;
-                default:
-                    continue;
             }
+
+            node = node.Parent!;
         }
     }
 

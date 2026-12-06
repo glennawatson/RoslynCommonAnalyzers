@@ -203,12 +203,16 @@ public sealed class Psh1114FreezeStaticLookupsCodeFixProvider : CodeFixProvider
         if (argument.NameColon is { } nameColon)
         {
             // The constructor bound, so every named argument names one of its parameters and the scan always finds it.
-            for (var i = 0;; i++)
+            var i = 0;
+
+            while (true)
             {
                 if (parameters[i].Name == nameColon.Name.Identifier.ValueText)
                 {
                     return parameters[i];
                 }
+
+                i++;
             }
         }
 

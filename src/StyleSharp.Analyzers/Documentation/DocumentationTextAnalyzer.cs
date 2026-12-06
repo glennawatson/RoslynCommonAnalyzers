@@ -146,7 +146,9 @@ public sealed class DocumentationTextAnalyzer : DiagnosticAnalyzer
     {
         // Only called when normalized text starts with a lowercase letter, so `summary` is a non-empty XmlElementSyntax.
         var element = (XmlElementSyntax)summary;
-        for (var i = 0;; i++)
+        var i = 0;
+
+        while (true)
         {
             switch (element.Content[i])
             {
@@ -155,6 +157,7 @@ public sealed class DocumentationTextAnalyzer : DiagnosticAnalyzer
                 case XmlTextSyntax text when HasLetterOrDigit(text):
                     return false;
             }
+            i++;
         }
     }
 

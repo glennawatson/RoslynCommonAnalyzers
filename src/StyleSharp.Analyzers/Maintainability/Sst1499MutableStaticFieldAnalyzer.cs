@@ -168,7 +168,7 @@ public sealed class Sst1499MutableStaticFieldAnalyzer : DiagnosticAnalyzer
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public ConcurrentDictionary<SyntaxTree, MutableStaticFieldOptions> GetOptionsByTree()
         {
-            if (_optionsByTree is { } optionsByTree)
+            if (Volatile.Read(ref _optionsByTree) is { } optionsByTree)
             {
                 return optionsByTree;
             }
@@ -179,9 +179,10 @@ public sealed class Sst1499MutableStaticFieldAnalyzer : DiagnosticAnalyzer
                 treeCount++;
             }
 
-            return _optionsByTree ??= new ConcurrentDictionary<SyntaxTree, MutableStaticFieldOptions>(
+            var candidate = new ConcurrentDictionary<SyntaxTree, MutableStaticFieldOptions>(
                 concurrencyLevel: 1,
                 capacity: treeCount);
+            return Interlocked.CompareExchange(ref _optionsByTree, candidate, null) ?? candidate;
         }
     }
 }

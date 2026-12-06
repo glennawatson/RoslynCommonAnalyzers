@@ -340,12 +340,16 @@ public sealed class ModernSyntaxFlowAnalyzer : DiagnosticAnalyzer
     private static SyntaxNode GetInlineScope(SyntaxNode node)
     {
         // The matched out argument sits inside declarationBlock, so the walk always reaches a BlockSyntax.
-        for (var ancestor = node.Parent!;; ancestor = ancestor.Parent!)
+        var ancestor = node.Parent!;
+
+        while (true)
         {
             if (IsRestrictedDeclarationExpressionScope(ancestor, node) || ancestor is BlockSyntax)
             {
                 return ancestor;
             }
+
+            ancestor = ancestor.Parent!;
         }
     }
 

@@ -24,9 +24,6 @@ public class ConditionalOperatorIndentationCodeFixBenchmarks : IDisposable
     /// <summary>The prepared benchmark document.</summary>
     private Document _document = null!;
 
-    /// <summary>The cached syntax root for the benchmark document.</summary>
-    private CompilationUnitSyntax _root = null!;
-
     /// <summary>The representative diagnostic passed to the code fix.</summary>
     private Diagnostic _diagnostic = null!;
 
@@ -44,8 +41,8 @@ public class ConditionalOperatorIndentationCodeFixBenchmarks : IDisposable
     {
         _workspace = new();
         _document = CodeFixBenchmarkDocumentFactory.CreateDocument(_workspace, DiscreteAnalyzerBenchmarkSource.GenerateConditionalOperatorPlacement(Nodes, violating: true));
-        _root = (CompilationUnitSyntax)(await _document.GetSyntaxRootAsync().ConfigureAwait(false))!;
-        var method = CodeFixBenchmarkSyntaxLookup.GetNthTypeMember<MethodDeclarationSyntax>(_root, Nodes / MiddleNodeDivisor);
+        var root = (CompilationUnitSyntax)(await _document.GetSyntaxRootAsync().ConfigureAwait(false))!;
+        var method = CodeFixBenchmarkSyntaxLookup.GetNthTypeMember<MethodDeclarationSyntax>(root, Nodes / MiddleNodeDivisor);
         var conditional = (ConditionalExpressionSyntax)method.ExpressionBody!.Expression;
         _diagnostic = Diagnostic.Create(ReadabilityRules.ConditionalOperatorIndentedLine, conditional.QuestionToken.GetLocation(), "?");
     }

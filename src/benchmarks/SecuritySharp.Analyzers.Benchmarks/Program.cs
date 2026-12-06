@@ -13,4 +13,4 @@ var config = DefaultConfig.Instance
     .AddJob(Job.ShortRun)
     .AddDiagnoser(MemoryDiagnoser.Default);
 
-_ = BenchmarkSwitcher.FromAssembly(typeof(Program).Assembly).Run(args, config);
+_ = await BenchmarkSwitcher.FromAssembly(typeof(Program).Assembly).RunAsync(args, config).ConfigureAwait(false);

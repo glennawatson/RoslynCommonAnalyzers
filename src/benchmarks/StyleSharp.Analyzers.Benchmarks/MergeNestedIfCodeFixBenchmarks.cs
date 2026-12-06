@@ -28,9 +28,6 @@ public class MergeNestedIfCodeFixBenchmarks : IDisposable
     /// <summary>The cached syntax root for the benchmark document.</summary>
     private SyntaxNode _root = null!;
 
-    /// <summary>The representative outer if statement passed to the code fix.</summary>
-    private IfStatementSyntax _outer = null!;
-
     /// <summary>The diagnostic reported on the representative outer if statement.</summary>
     private Diagnostic _diagnostic = null!;
 
@@ -50,11 +47,11 @@ public class MergeNestedIfCodeFixBenchmarks : IDisposable
         var source = MergeNestedIfBenchmarkSource.Generate(Nodes, violating: true);
         _document = CodeFixBenchmarkDocumentFactory.CreateDocument(_workspace, source);
         _root = (await _document.GetSyntaxRootAsync().ConfigureAwait(false))!;
-        _outer = CodeFixBenchmarkSyntaxLookup.GetNthDescendant<IfStatementSyntax>(
+        var outer = CodeFixBenchmarkSyntaxLookup.GetNthDescendant<IfStatementSyntax>(
             _root,
             RepresentativeNodeIndex,
             static statement => Sst2013MergeNestedIfAnalyzer.GetMergeableInnerIf(statement) is not null);
-        _diagnostic = Diagnostic.Create(ModernizationRules.MergeNestedIf, _outer.GetLocation());
+        _diagnostic = Diagnostic.Create(ModernizationRules.MergeNestedIf, outer.GetLocation());
     }
 
     /// <summary>Disposes the benchmark workspace.</summary>

@@ -516,12 +516,16 @@ public sealed class Psh1125MultipleEnumerationAnalyzer : DiagnosticAnalyzer
     /// <returns>The common ancestor; both walks are in one tree, so the root holds them at worst.</returns>
     private static SyntaxNode FindCommonAncestor(SyntaxNode first, SyntaxNode second)
     {
-        for (var candidate = first.Parent!;; candidate = candidate.Parent!)
+        var candidate = first.Parent!;
+
+        while (true)
         {
             if (candidate.FullSpan.Contains(second.FullSpan))
             {
                 return candidate;
             }
+
+            candidate = candidate.Parent!;
         }
     }
 
@@ -531,12 +535,16 @@ public sealed class Psh1125MultipleEnumerationAnalyzer : DiagnosticAnalyzer
     /// <returns>The ancestor's child holding the walk.</returns>
     private static SyntaxNode FindBranch(SyntaxNode ancestor, SyntaxNode node)
     {
-        for (var current = node;; current = current.Parent!)
+        var current = node;
+
+        while (true)
         {
             if (current.Parent == ancestor)
             {
                 return current;
             }
+
+            current = current.Parent!;
         }
     }
 

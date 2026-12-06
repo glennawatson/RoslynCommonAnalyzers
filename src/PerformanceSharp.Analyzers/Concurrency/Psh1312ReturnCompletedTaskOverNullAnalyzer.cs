@@ -114,7 +114,9 @@ public sealed class Psh1312ReturnCompletedTaskOverNullAnalyzer : DiagnosticAnaly
     /// <remarks>A return statement always sits under a function, a member or a global statement, so the walk always stops at a case.</remarks>
     private static TypeSyntax? FindEnclosingReturnType(ReturnStatementSyntax returnStatement)
     {
-        for (var node = returnStatement.Parent!;; node = node.Parent!)
+        var node = returnStatement.Parent!;
+
+        while (true)
         {
             switch (node)
             {
@@ -129,6 +131,7 @@ public sealed class Psh1312ReturnCompletedTaskOverNullAnalyzer : DiagnosticAnaly
                 case AccessorDeclarationSyntax accessor:
                     return accessor.IsKind(SyntaxKind.GetAccessorDeclaration) ? GetAccessorOwnerType(accessor) : null;
             }
+            node = node.Parent!;
         }
     }
 

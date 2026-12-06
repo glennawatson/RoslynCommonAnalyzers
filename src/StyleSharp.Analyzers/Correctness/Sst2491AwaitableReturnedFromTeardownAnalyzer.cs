@@ -153,7 +153,9 @@ public sealed class Sst2491AwaitableReturnedFromTeardownAnalyzer : DiagnosticAna
     {
         // `child` is a direct child node of `block`, so scanning `block.Statements` always reaches it.
         var statements = block.Statements;
-        for (var i = 0;; i++)
+        var i = 0;
+
+        while (true)
         {
             var statement = statements[i];
             if (statement == child)
@@ -165,6 +167,8 @@ public sealed class Sst2491AwaitableReturnedFromTeardownAnalyzer : DiagnosticAna
             {
                 return true;
             }
+
+            i++;
         }
     }
 

@@ -38,7 +38,7 @@ public sealed class Sst1470RemoveRethrowOnlyCatchCodeFixProvider : CodeFixProvid
     internal static void RegisterBatchEdits(DocumentEditor editor, Diagnostic diagnostic)
     {
         if (!TryGetCatchClause(editor.OriginalRoot, diagnostic, out var catchClause)
-            || catchClause!.Parent is not TryStatementSyntax tryStatement
+            || catchClause.Parent is not TryStatementSyntax tryStatement
             || IsInsideUnwrappedTryBlock(tryStatement))
         {
             return;

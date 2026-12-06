@@ -117,15 +117,14 @@ public sealed class Ses1404NonConstantActivatorTypeNameAnalyzer : DiagnosticAnal
         // the second string parameter regardless of source order. A bound call carries an argument for every
         // parameter, so the search always finds it.
         var arguments = call.Arguments;
-        for (var i = 0;; i++)
-        {
-            var argument = arguments[i];
-            if (!SymbolEqualityComparer.Default.Equals(argument.Parameter, typeNameParameter))
-            {
-                continue;
-            }
+        var i = 0;
 
-            return argument.Value.ConstantValue.HasValue ? null : argument.Value.Syntax;
+        while (!SymbolEqualityComparer.Default.Equals(arguments[i].Parameter, typeNameParameter))
+        {
+            i++;
         }
+
+        var value = arguments[i].Value;
+        return value.ConstantValue.HasValue ? null : value.Syntax;
     }
 }

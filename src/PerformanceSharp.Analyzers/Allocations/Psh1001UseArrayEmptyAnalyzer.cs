@@ -203,7 +203,9 @@ public sealed class Psh1001UseArrayEmptyAnalyzer : DiagnosticAnalyzer
     {
         // A return statement always sits under a member (a global statement for top-level code), so the walk
         // returns from the switch before it can run off the root.
-        for (var current = returnStatement.Parent!;; current = current.Parent!)
+        var current = returnStatement.Parent!;
+
+        while (true)
         {
             switch (current)
             {
@@ -222,6 +224,7 @@ public sealed class Psh1001UseArrayEmptyAnalyzer : DiagnosticAnalyzer
                 case MemberDeclarationSyntax:
                     return null;
             }
+            current = current.Parent!;
         }
     }
 

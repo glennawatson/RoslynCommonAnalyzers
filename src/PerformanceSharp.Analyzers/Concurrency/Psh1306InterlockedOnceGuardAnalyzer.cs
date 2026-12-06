@@ -66,7 +66,9 @@ public sealed class Psh1306InterlockedOnceGuardAnalyzer : DiagnosticAnalyzer
     /// <remarks>Every node sits under the compilation unit, so the walk always stops at one of the cases.</remarks>
     private static SyntaxNode? FindBodyOwner(SyntaxNode node)
     {
-        for (var current = node.Parent!;; current = current.Parent!)
+        var current = node.Parent!;
+
+        while (true)
         {
             switch (current)
             {
@@ -76,6 +78,7 @@ public sealed class Psh1306InterlockedOnceGuardAnalyzer : DiagnosticAnalyzer
                 case BaseTypeDeclarationSyntax or CompilationUnitSyntax:
                     return null;
             }
+            current = current.Parent!;
         }
     }
 

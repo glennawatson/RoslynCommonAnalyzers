@@ -485,15 +485,19 @@ public sealed class Sst2324MemberMoreAccessibleThanContainingTypeAnalyzer : Diag
     /// <returns>The modifier keyword's location, or <see langword="null"/> if none was written.</returns>
     private static Location? AccessModifierLocation(ISymbol member, CancellationToken cancellationToken)
     {
-        var node = member.DeclaringSyntaxReferences[0].GetSyntax(cancellationToken);
-
-        // A field-like event points at its declarator; the modifiers sit on the event declaration two nodes up.
-        var declaration = (MemberDeclarationSyntax)(node is VariableDeclaratorSyntax variable ? variable.Parent!.Parent! : node);
-        foreach (var modifier in declaration.Modifiers)
+        // A partial type may specify its accessibility on a later declaration.
+        foreach (var reference in member.DeclaringSyntaxReferences)
         {
-            if (modifier.Kind() is SyntaxKind.PublicKeyword or SyntaxKind.PrivateKeyword or SyntaxKind.ProtectedKeyword or SyntaxKind.InternalKeyword)
+            var node = reference.GetSyntax(cancellationToken);
+
+            // A field-like event points at its declarator; the modifiers sit on the event declaration two nodes up.
+            var declaration = (MemberDeclarationSyntax)(node is VariableDeclaratorSyntax variable ? variable.Parent!.Parent! : node);
+            foreach (var modifier in declaration.Modifiers)
             {
-                return modifier.GetLocation();
+                if (modifier.Kind() is SyntaxKind.PublicKeyword or SyntaxKind.PrivateKeyword or SyntaxKind.ProtectedKeyword or SyntaxKind.InternalKeyword)
+                {
+                    return modifier.GetLocation();
+                }
             }
         }
 

@@ -39,6 +39,20 @@ public class AllocationsRulesPsh1007ToPsh1023FuzzTests
             return buffer.Length;
         }
 
+        public int UnsignedGuardedBuffer#(int length, bool reject)
+        {
+            if (reject || 128u < unchecked((uint)length)) return 0;
+            Span<byte> buffer = stackalloc byte[length];
+            return buffer.Length;
+        }
+
+        public int UnsignedGuardCanFallThrough#(int length, bool reject)
+        {
+            if (reject && (uint)length > 128) return 0;
+            Span<byte> buffer = stackalloc byte[length];
+            return buffer.Length;
+        }
+
         public int GuardBeforeLoop#(int length, bool retry)
         {
             if (length > 20) return 0;

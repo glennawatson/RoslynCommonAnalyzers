@@ -41,19 +41,9 @@ public class EnumerableInvocationHelperCoverageTests
             [RuntimeMetadataReferences.CoreLibrary]);
         var type = compilation.GetTypeByMetadataName(metadataName);
 
-        var result = EnumerableInvocationHelper.IsSystemLinqEnumerable(type);
+        var result = EnumerableInvocationHelper.IsSystemLinqEnumerable(type!);
 
         await Assert.That(result).IsEqualTo(expected);
-    }
-
-    /// <summary>Verifies a missing type is not the framework enumerable type.</summary>
-    /// <returns>A task that represents the asynchronous test operation.</returns>
-    [Test]
-    public async Task MissingTypeIsNotTheFrameworkEnumerableAsync()
-    {
-        var result = EnumerableInvocationHelper.IsSystemLinqEnumerable(null);
-
-        await Assert.That(result).IsFalse();
     }
 
     /// <summary>Verifies a string method that shares an operator name is not treated as a LINQ call.</summary>

@@ -49,6 +49,12 @@ public class AlwaysTrueCallbackCoverageTests
                 var overloaded = a.Over;
                 bool Local(string s) => true;
                 var local = Local;
+                bool LocalBlock(string s)
+                {
+                    return true;
+                }
+
+                var localBlock = LocalBlock;
             }
         }
         """;
@@ -66,7 +72,7 @@ public class AlwaysTrueCallbackCoverageTests
             new(OutputKind.DynamicallyLinkedLibrary));
         var model = compilation.GetSemanticModel(tree);
 
-        var expected = new[] { false, true, true, false, false, false, true };
+        var expected = new[] { false, true, true, false, false, false, true, true };
         var index = 0;
         foreach (var node in (await tree.GetRootAsync()).DescendantNodes())
         {

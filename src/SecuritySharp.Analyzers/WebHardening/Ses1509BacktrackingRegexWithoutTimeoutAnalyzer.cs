@@ -151,11 +151,12 @@ public sealed class Ses1509BacktrackingRegexWithoutTimeoutAnalyzer : DiagnosticA
             return;
         }
 
+        // Every guarded static overload has a required 'pattern' parameter, so a bound call supplies it.
         ReportWhenVulnerable(
             context,
             method,
             timeSpanType,
-            ArgumentLookup.FindForParameter(invocation.ArgumentList.Arguments, method, PatternParameterName)?.Expression,
+            ArgumentLookup.FindForParameter(invocation.ArgumentList.Arguments, method, PatternParameterName)!.Expression,
             ArgumentLookup.Find(invocation.ArgumentList.Arguments, OptionsParameterName, GetOptionsOrdinal(method, optionsType))?.Expression,
             $"Regex.{method.Name}");
     }

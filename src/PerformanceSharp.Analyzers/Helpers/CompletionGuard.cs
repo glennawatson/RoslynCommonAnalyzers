@@ -135,9 +135,10 @@ internal static class CompletionGuard
     /// <param name="child">The statement the wait sits in.</param>
     /// <param name="target">The task blocked on.</param>
     /// <returns><see langword="true"/> when an earlier statement proves the task is complete.</returns>
+    /// <remarks>A block's only child nodes are its statements, so the walk always reaches <paramref name="child"/>.</remarks>
     private static bool PrecedingStatementsProve(SyntaxList<StatementSyntax> statements, SyntaxNode child, ExpressionSyntax target)
     {
-        for (var i = 0; i < statements.Count; i++)
+        for (var i = 0;; i++)
         {
             var statement = statements[i];
             if (statement == child)
@@ -150,8 +151,6 @@ internal static class CompletionGuard
                 return true;
             }
         }
-
-        return false;
     }
 
     /// <summary>Returns whether one earlier statement leaves the task complete for everything after it.</summary>

@@ -36,6 +36,13 @@ public class TestAttributeNamesCoverageTests
     {
         await Assert.That(TestAttributeNames.IsTestAttributeName(bareName)).IsEqualTo(expected);
         await Assert.That(TestAttributeNames.IsTestAttributeName($"{bareName}Attribute")).IsEqualTo(expected);
+        if (bareName.Length == 0)
+        {
+            return;
+        }
+
+        await Assert.That(TestAttributeNames.IsTestAttributeName($"#{bareName[1..]}")).IsFalse();
+        await Assert.That(TestAttributeNames.IsTestAttributeName($"{bareName[..^1]}#")).IsFalse();
     }
 
     /// <summary>Verifies the marker table starts with the leading names and ends with the TUnit marker.</summary>

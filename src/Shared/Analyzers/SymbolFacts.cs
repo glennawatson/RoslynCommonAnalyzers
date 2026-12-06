@@ -36,9 +36,10 @@ internal static class SymbolFacts
     /// <returns><see langword="true"/> when an attribute's class is named <paramref name="name"/>.</returns>
     internal static bool HasAttributeNamed(ImmutableArray<AttributeData> attributes, string name)
     {
+        // A C# attribute always has a class; one that does not bind gets an error type of the written name.
         for (var i = 0; i < attributes.Length; i++)
         {
-            if (attributes[i].AttributeClass?.Name == name)
+            if (attributes[i].AttributeClass!.Name == name)
             {
                 return true;
             }

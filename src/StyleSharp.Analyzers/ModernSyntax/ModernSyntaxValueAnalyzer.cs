@@ -117,11 +117,9 @@ public sealed class ModernSyntaxValueAnalyzer : DiagnosticAnalyzer
             return false;
         }
 
-        InterpolationFormatClauseSyntax? format = null;
-        if (formatArgument is not null && !TryCreateInterpolationFormat(formatArgument, out format))
-        {
-            return false;
-        }
+        var format = formatArgument is not null
+            ? CreateInterpolationFormat((LiteralExpressionSyntax)formatArgument)
+            : null;
 
         replacement = interpolation.Update(
             interpolation.OpenBraceToken,
@@ -747,7 +745,7 @@ public sealed class ModernSyntaxValueAnalyzer : DiagnosticAnalyzer
             }
         }
 
-        return model.Compilation.Options is CSharpCompilationOptions { CheckOverflow: true };
+        return ((CSharpCompilationOptions)model.Compilation.Options).CheckOverflow;
     }
 
     /// <summary>Gets the function whose frame a return statement destroys, when nothing can run in between.</summary>
@@ -819,26 +817,18 @@ public sealed class ModernSyntaxValueAnalyzer : DiagnosticAnalyzer
         };
     }
 
-    /// <summary>Creates an interpolation format clause from a string literal expression.</summary>
-    /// <param name="expression">The format expression.</param>
-    /// <param name="format">The format clause.</param>
-    /// <returns><see langword="true"/> when the expression is a non-empty string literal.</returns>
-    private static bool TryCreateInterpolationFormat(ExpressionSyntax expression, out InterpolationFormatClauseSyntax format)
+    /// <summary>Creates an interpolation format clause from a validated string literal expression.</summary>
+    /// <param name="literal">The format literal expression.</param>
+    /// <returns>The format clause.</returns>
+    private static InterpolationFormatClauseSyntax CreateInterpolationFormat(LiteralExpressionSyntax literal)
     {
-        format = null!;
-        if (expression is not LiteralExpressionSyntax literal || !IsInterpolationFormat(expression))
-        {
-            return false;
-        }
-
         var textToken = SyntaxFactory.Token(
             default,
             SyntaxKind.InterpolatedStringTextToken,
             literal.Token.ValueText,
             literal.Token.ValueText,
             default);
-        format = SyntaxFactory.InterpolationFormatClause(SyntaxFactory.Token(SyntaxKind.ColonToken), textToken);
-        return true;
+        return SyntaxFactory.InterpolationFormatClause(SyntaxFactory.Token(SyntaxKind.ColonToken), textToken);
     }
 
     /// <summary>Gets the next statement when it is a simple identifier assignment.</summary>
@@ -943,12 +933,8 @@ public sealed class ModernSyntaxValueAnalyzer : DiagnosticAnalyzer
         SemanticModel model,
         CancellationToken cancellationToken)
     {
-        var startIndex = IndexOf(block.Statements, local);
-        if (startIndex < 0)
-        {
-            return false;
-        }
-
+        // IsLocalFunctionCandidate already verified local.Parent is block.
+        var startIndex = block.Statements.IndexOf(local);
         var seenReference = false;
         var statements = block.Statements;
         for (var i = startIndex + 1; i < statements.Count; i++)
@@ -960,23 +946,6 @@ public sealed class ModernSyntaxValueAnalyzer : DiagnosticAnalyzer
         }
 
         return seenReference;
-    }
-
-    /// <summary>Gets the index of a statement in a statement list.</summary>
-    /// <param name="statements">The statement list.</param>
-    /// <param name="statement">The statement to find.</param>
-    /// <returns>The index, or -1.</returns>
-    private static int IndexOf(SyntaxList<StatementSyntax> statements, StatementSyntax statement)
-    {
-        for (var i = 0; i < statements.Count; i++)
-        {
-            if (statements[i] == statement)
-            {
-                return i;
-            }
-        }
-
-        return -1;
     }
 
     /// <summary>Checks one statement for direct invocations of the local delegate.</summary>
@@ -1255,8 +1224,13 @@ public sealed class ModernSyntaxValueAnalyzer : DiagnosticAnalyzer
         }
 
         var operation = model.GetOperation(expression, cancellationToken);
+        if (operation is null)
+        {
+            return null;
+        }
+
         IConversionOperation? highest = null;
-        for (var current = operation?.Parent; current is IConversionOperation conversion; current = current.Parent)
+        for (var current = operation.Parent; current is IConversionOperation conversion; current = current.Parent)
         {
             if (conversion.Syntax == cast && !conversion.Conversion.IsImplicit)
             {

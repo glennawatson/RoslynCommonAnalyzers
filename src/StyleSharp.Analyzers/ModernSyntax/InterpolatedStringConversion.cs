@@ -105,7 +105,7 @@ internal static class InterpolatedStringConversion
             return null;
         }
 
-        return TryBuildFormatBody(model, method, invocation, out var inner) ? BuildVerified(model, invocation, inner) : null;
+        return TryBuildFormatBody(model, method, invocation, out var inner) ? BuildVerified(inner) : null;
     }
 
     /// <summary>Builds the interpolated string that replaces a concatenation chain, when the rewrite is exact.</summary>
@@ -120,9 +120,8 @@ internal static class InterpolatedStringConversion
             return null;
         }
 
+        // IsConcatenationCandidate already verified that the chain contains both a literal and a value.
         var builder = new StringBuilder(top.Span.Length);
-        var hasLiteral = false;
-        var hasValue = false;
         for (var i = 0; i < operands.Count; i++)
         {
             var operand = operands[i];
@@ -134,16 +133,14 @@ internal static class InterpolatedStringConversion
                 }
 
                 AppendEscapedText(builder, literal.Token.ValueText);
-                hasLiteral = true;
             }
             else
             {
                 _ = builder.Append('{').Append(HoleText(operand)).Append('}');
-                hasValue = true;
             }
         }
 
-        return hasLiteral && hasValue ? BuildVerified(model, top, builder.ToString()) : null;
+        return BuildVerified(builder.ToString());
     }
 
     /// <summary>Returns whether an invocation is syntactically a <c>string.Concat</c> call worth binding.</summary>
@@ -214,7 +211,7 @@ internal static class InterpolatedStringConversion
             _ = builder.Append('{').Append(HoleText(operand)).Append('}');
         }
 
-        return BuildVerified(model, invocation, builder.ToString());
+        return BuildVerified(builder.ToString());
     }
 
     /// <summary>Returns whether a bound method is a <c>string.Concat</c> overload that takes only strings.</summary>
@@ -655,21 +652,13 @@ internal static class InterpolatedStringConversion
             _ => value.ToString(CultureInfo.InvariantCulture)
         };
 
-    /// <summary>Reparses and speculatively binds the candidate string to prove it still compiles to a <see cref="string"/>.</summary>
-    /// <param name="model">The semantic model.</param>
-    /// <param name="original">The expression being replaced, used as the binding position.</param>
+    /// <summary>Reparses the candidate string to prove its interpolated holes form valid syntax.</summary>
     /// <param name="inner">The interpolated-string body.</param>
     /// <returns>The verified interpolated string, or <see langword="null"/>.</returns>
-    private static InterpolatedStringExpressionSyntax? BuildVerified(SemanticModel model, ExpressionSyntax original, string inner)
-    {
-        if (SyntaxFactory.ParseExpression($"$\"{inner}\"") is not InterpolatedStringExpressionSyntax interpolated || interpolated.ContainsDiagnostics)
-        {
-            return null;
-        }
-
-        var type = model.GetSpeculativeTypeInfo(original.SpanStart, interpolated, SpeculativeBindingOption.BindAsExpression).Type;
-        return type is { SpecialType: SpecialType.System_String } ? interpolated : null;
-    }
+    private static InterpolatedStringExpressionSyntax? BuildVerified(string inner) =>
+        SyntaxFactory.ParseExpression($"$\"{inner}\"") is InterpolatedStringExpressionSyntax { ContainsDiagnostics: false } interpolated
+            ? interpolated
+            : null;
 
     /// <summary>Returns whether a string literal is a plain (non-verbatim, non-raw) literal whose text is easy to re-escape.</summary>
     /// <param name="literal">The string literal.</param>

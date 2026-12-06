@@ -48,7 +48,7 @@ public sealed class Sst2416SignedRemainderTestCodeFixProvider : CodeFixProvider
     /// <param name="diagnostic">The diagnostic to resolve.</param>
     /// <returns>Whether the reported shape can be rewritten.</returns>
     private static bool CanRewrite(SyntaxNode root, SemanticModel model, Diagnostic diagnostic) =>
-        root.FindNode(diagnostic.Location.SourceSpan)?.FirstAncestorOrSelf<BinaryExpressionSyntax>()is { } comparison
+        root.FindNode(diagnostic.Location.SourceSpan).FirstAncestorOrSelf<BinaryExpressionSyntax>()is { } comparison
             && IsEqualityComparison(comparison)
             && TryGetParity(comparison, model, out var _, out var _);
 
@@ -59,7 +59,7 @@ public sealed class Sst2416SignedRemainderTestCodeFixProvider : CodeFixProvider
     /// <returns>The nodes to swap, or <see langword="null"/> when the shape is not the parity test.</returns>
     private static NodeReplacement? TryRewrite(SyntaxNode root, SemanticModel model, Diagnostic diagnostic)
     {
-        if (root.FindNode(diagnostic.Location.SourceSpan)?.FirstAncestorOrSelf<BinaryExpressionSyntax>() is not { } comparison
+        if (root.FindNode(diagnostic.Location.SourceSpan).FirstAncestorOrSelf<BinaryExpressionSyntax>() is not { } comparison
             || !IsEqualityComparison(comparison)
             || !TryGetParity(comparison, model, out var modulo, out var isOddTest))
         {

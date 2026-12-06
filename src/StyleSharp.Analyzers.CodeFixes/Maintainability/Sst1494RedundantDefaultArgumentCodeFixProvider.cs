@@ -55,9 +55,7 @@ public sealed class Sst1494RedundantDefaultArgumentCodeFixProvider : CodeFixProv
         var index = list.Arguments.IndexOf(argument);
         editor.ReplaceNode(
             list,
-            (current, _) => current is ArgumentListSyntax currentList
-                ? Sst1494RedundantDefaultArgumentAnalyzer.TruncateAt(currentList, index)
-                : current);
+            (current, _) => Sst1494RedundantDefaultArgumentAnalyzer.TruncateAt((ArgumentListSyntax)current, index));
     }
 
     /// <summary>Removes the reported argument and every argument after it.</summary>
@@ -92,6 +90,7 @@ public sealed class Sst1494RedundantDefaultArgumentCodeFixProvider : CodeFixProv
             && Sst1494RedundantDefaultArgumentAnalyzer.OmissionKeepsTheSameTarget(
                 model,
                 call,
+                list,
                 list.Arguments.IndexOf(argument),
                 cancellationToken))
         {

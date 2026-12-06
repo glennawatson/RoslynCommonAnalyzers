@@ -117,8 +117,8 @@ public sealed class Sst2403ThisEscapesConstructorAnalyzer : DiagnosticAnalyzer
 
             return invocation.Expression switch
             {
-                MemberAccessExpressionSyntax { Name: { } accessed } => accessed.Identifier.ValueText,
-                MemberBindingExpressionSyntax { Name: { } bound } => bound.Identifier.ValueText,
+                MemberAccessExpressionSyntax accessed => accessed.Name.Identifier.ValueText,
+                MemberBindingExpressionSyntax bound => bound.Name.Identifier.ValueText,
                 SimpleNameSyntax simple => simple.Identifier.ValueText,
                 _ => null
             };
@@ -195,8 +195,7 @@ public sealed class Sst2403ThisEscapesConstructorAnalyzer : DiagnosticAnalyzer
     /// <returns><see langword="true"/> when the expression is passed as an argument or stored externally.</returns>
     private static bool IsHandedOver(ExpressionSyntax escaping, in SyntaxNodeAnalysisContext context) => escaping.Parent switch
     {
-        ArgumentSyntax argument => argument.Expression == escaping
-            && !FlowsIntoOwnValueTypeField(argument, context),
+        ArgumentSyntax argument => !FlowsIntoOwnValueTypeField(argument, context),
         AssignmentExpressionSyntax assignment => assignment.Right == escaping
             && IsStoringAssignment(assignment)
             && IsExternalTarget(assignment.Left, context),
@@ -222,7 +221,7 @@ public sealed class Sst2403ThisEscapesConstructorAnalyzer : DiagnosticAnalyzer
     /// </remarks>
     private static bool FlowsIntoOwnValueTypeField(ArgumentSyntax argument, in SyntaxNodeAnalysisContext context)
     {
-        if (argument.Parent?.Parent is not BaseObjectCreationExpressionSyntax creation
+        if (argument.Parent!.Parent is not BaseObjectCreationExpressionSyntax creation
             || context.SemanticModel.GetTypeInfo(creation, context.CancellationToken).Type is not { IsValueType: true })
         {
             return false;

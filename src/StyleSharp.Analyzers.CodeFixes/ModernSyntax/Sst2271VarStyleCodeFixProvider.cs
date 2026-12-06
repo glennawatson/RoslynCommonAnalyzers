@@ -40,7 +40,7 @@ public sealed class Sst2271VarStyleCodeFixProvider : CodeFixProvider
             if (typeSyntax.IsVar)
             {
                 model ??= await context.Document.GetRequiredSemanticModelAsync(context.CancellationToken).ConfigureAwait(false);
-                if (model is null || TryGetExplicitType(model, typeSyntax) is not { } candidate)
+                if (TryGetExplicitType(model, typeSyntax) is not { } candidate)
                 {
                     continue;
                 }
@@ -98,7 +98,9 @@ public sealed class Sst2271VarStyleCodeFixProvider : CodeFixProvider
         var position = typeSyntax.SpanStart;
         var candidate = SyntaxFactory.ParseTypeName(resolvedType.ToMinimalDisplayString(model, position));
         var bound = model.GetSpeculativeTypeInfo(position, candidate, SpeculativeBindingOption.BindAsTypeOrNamespace).Type;
-        return bound is not null && SymbolEqualityComparer.Default.Equals(bound, resolvedType) ? candidate : null;
+
+        // The comparer treats a null binding as unequal to the resolved type, which is never null.
+        return SymbolEqualityComparer.Default.Equals(bound, resolvedType) ? candidate : null;
     }
 
     /// <summary>Builds the requested spelling with the original type's outer trivia.</summary>

@@ -11,6 +11,9 @@ namespace PerformanceSharp.Analyzers.Tests;
 /// <summary>Direct tests for <see cref="EmptinessComparisonClassifier"/>, the count-comparison arithmetic shared by PSH1117, PSH1119, and PSH1126.</summary>
 public class EmptinessComparisonClassifierUnitTest
 {
+    /// <summary>A literal that is neither the zero nor the one the classifier recognizes.</summary>
+    private const int UnrecognizedLiteral = 2;
+
     /// <summary>Verifies only the literals <c>0</c> and <c>1</c> are recognized.</summary>
     /// <returns>A task that represents the asynchronous test operation.</returns>
     [Test]
@@ -35,6 +38,9 @@ public class EmptinessComparisonClassifierUnitTest
         await Assert.That(EmptinessComparisonClassifier.ClassifyHasElements(SyntaxKind.LessThanOrEqualExpression, 0) is false).IsTrue();
         await Assert.That(EmptinessComparisonClassifier.ClassifyHasElements(SyntaxKind.GreaterThanExpression, 1)).IsNull();
         await Assert.That(EmptinessComparisonClassifier.ClassifyHasElements(SyntaxKind.EqualsExpression, 1)).IsNull();
+        await Assert.That(EmptinessComparisonClassifier.ClassifyHasElements(SyntaxKind.GreaterThanOrEqualExpression, UnrecognizedLiteral)).IsNull();
+        await Assert.That(EmptinessComparisonClassifier.ClassifyHasElements(SyntaxKind.LessThanExpression, UnrecognizedLiteral)).IsNull();
+        await Assert.That(EmptinessComparisonClassifier.ClassifyHasElements(SyntaxKind.AddExpression, 0)).IsNull();
     }
 
     /// <summary>Verifies a count on the left is classified as "has elements".</summary>

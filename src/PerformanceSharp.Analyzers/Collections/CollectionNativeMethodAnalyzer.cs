@@ -252,10 +252,11 @@ public sealed class CollectionNativeMethodAnalyzer : DiagnosticAnalyzer
     /// <param name="ns">The namespace to test.</param>
     /// <param name="leafName">The innermost namespace name.</param>
     /// <returns><see langword="true"/> for the requested System.Collections namespace.</returns>
-    private static bool IsSystemCollectionsNamespace(INamespaceSymbol? ns, string leafName) =>
-        ns?.Name == leafName
-            && ns.ContainingNamespace?.Name == "Collections"
-            && ns.ContainingNamespace.ContainingNamespace?.Name == "System"
+    /// <remarks>A namespace with a non-empty name is never the global one, so it always has a containing namespace.</remarks>
+    private static bool IsSystemCollectionsNamespace(INamespaceSymbol ns, string leafName) =>
+        ns.Name == leafName
+            && ns.ContainingNamespace.Name == "Collections"
+            && ns.ContainingNamespace.ContainingNamespace.Name == "System"
             && ns.ContainingNamespace.ContainingNamespace.ContainingNamespace.IsGlobalNamespace;
 
     /// <summary>Returns whether a receiver expression can move into argument position without re-evaluation concerns.</summary>

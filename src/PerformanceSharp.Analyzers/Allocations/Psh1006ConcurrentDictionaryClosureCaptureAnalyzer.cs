@@ -160,12 +160,7 @@ public sealed class Psh1006ConcurrentDictionaryClosureCaptureAnalyzer : Diagnost
     /// <param name="lambda">The lambda to inspect.</param>
     /// <returns><see langword="true"/> when the lambda has at least one parameter.</returns>
     private static bool HasOwnKeyParameter(LambdaExpressionSyntax lambda) =>
-        lambda switch
-        {
-            SimpleLambdaExpressionSyntax => true,
-            ParenthesizedLambdaExpressionSyntax parenthesized => parenthesized.ParameterList.Parameters.Count > 0,
-            _ => false
-        };
+        lambda is not ParenthesizedLambdaExpressionSyntax parenthesized || parenthesized.ParameterList.Parameters.Count > 0;
 
     /// <summary>Returns whether the receiver's type is (or derives from) <c>ConcurrentDictionary`2</c>.</summary>
     /// <param name="model">The semantic model.</param>

@@ -112,12 +112,7 @@ public sealed class ExtensionBlockDocumentationAnalyzer : DiagnosticAnalyzer
     /// <param name="documentation">The block's documentation comment.</param>
     private static void CheckParameters(in SyntaxNodeAnalysisContext context, TypeDeclarationSyntax block, DocumentationCommentTriviaSyntax documentation)
     {
-        if (block.ParameterList is not { } parameterList)
-        {
-            return;
-        }
-
-        foreach (var parameter in parameterList.Parameters)
+        foreach (var parameter in block.ParameterList!.Parameters)
         {
             ReportIfUndocumented(context, parameter.Identifier, documentation, isTypeParameter: false);
         }
@@ -203,7 +198,7 @@ public sealed class ExtensionBlockDocumentationAnalyzer : DiagnosticAnalyzer
     /// <returns><see langword="true"/> when the parameter is declared.</returns>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     private static bool DeclaresParameter(TypeDeclarationSyntax block, string name) =>
-        block.ParameterList is { } parameterList && ParameterNames.Contains(parameterList.Parameters, name);
+        ParameterNames.Contains(block.ParameterList!.Parameters, name);
 
     /// <summary>Returns whether the block declares a type parameter named <paramref name="name"/>.</summary>
     /// <param name="block">The extension block.</param>
@@ -218,11 +213,11 @@ public sealed class ExtensionBlockDocumentationAnalyzer : DiagnosticAnalyzer
     /// <returns>The name attribute syntax, or <see langword="null"/>.</returns>
     private static XmlNameAttributeSyntax? NameAttributeSyntax(XmlNodeSyntax node)
     {
+        // Checked after GetElementName matched `param` or `typeparam`, so `node` is an element or empty element.
         var attributes = node switch
         {
             XmlElementSyntax element => element.StartTag.Attributes,
-            XmlEmptyElementSyntax element => element.Attributes,
-            _ => default
+            _ => ((XmlEmptyElementSyntax)node).Attributes,
         };
 
         foreach (var attribute in attributes)

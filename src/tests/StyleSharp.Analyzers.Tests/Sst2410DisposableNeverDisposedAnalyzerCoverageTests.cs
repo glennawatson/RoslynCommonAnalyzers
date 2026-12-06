@@ -21,6 +21,9 @@ public class Sst2410DisposableNeverDisposedAnalyzerCoverageTests
             {
                 public long M()
                 {
+                    System.IO.MemoryStream uninitialized = null;
+                    _ = uninitialized;
+                    System.IO.MemoryStream neverInitialized;
                     var {|SST2410:stream|} = new System.IO.MemoryStream();
                     return stream.Length;
                 }

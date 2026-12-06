@@ -50,6 +50,7 @@ internal static class UniqueLineRule
     /// <see cref="AnalysisContext.EnableConcurrentExecution"/> and
     /// <see cref="AnalysisContext.ConfigureGeneratedCodeAnalysis"/> stay in each analyzer's
     /// <c>Initialize</c> because the analyzer-design rules that require them look for those calls there.
+    /// Callers register only syntax kinds that supply <typeparamref name="TNode"/>.
     /// </remarks>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     internal static void Register<TNode>(
@@ -59,15 +60,7 @@ internal static class UniqueLineRule
         params SyntaxKind[] syntaxKinds)
         where TNode : SyntaxNode =>
         context.RegisterSyntaxNodeAction(
-            nodeContext =>
-            {
-                if (nodeContext.Node is not TNode node)
-                {
-                    return;
-                }
-
-                handle(nodeContext, node, rule);
-            },
+            nodeContext => handle(nodeContext, (TNode)nodeContext.Node, rule),
             syntaxKinds);
 
     /// <summary>Builds a family descriptor from its id and resource keys.</summary>

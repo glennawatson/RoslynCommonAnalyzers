@@ -36,5 +36,30 @@ public class Sst2332PrivateSetterOnlyWrittenDuringConstructionAnalyzerCoverageTe
                     other.Value = 3;
                 }
             }
+
+            public class ReassignedInCollectionInitializer
+            {
+                public ReassignedInCollectionInitializer(int value)
+                {
+                    Value = value;
+                }
+
+                public int Value { get; private set; }
+
+                public int[] Capture() => new int[] { (Value = 4) };
+            }
+
+            public class UnwrappedCollectionInitializerAssignment
+            {
+                public UnwrappedCollectionInitializerAssignment(int value)
+                {
+                    Value = value;
+                }
+
+                public int Value { get; private set; }
+
+                public System.Collections.Generic.Dictionary<int, int> Capture() =>
+                    new System.Collections.Generic.Dictionary<int, int> { { Value = 5, 1 } };
+            }
             """);
 }

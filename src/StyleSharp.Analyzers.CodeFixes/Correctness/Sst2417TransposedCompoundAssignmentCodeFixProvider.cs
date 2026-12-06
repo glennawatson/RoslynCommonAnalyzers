@@ -36,7 +36,7 @@ public sealed class Sst2417TransposedCompoundAssignmentCodeFixProvider : CodeFix
 
         foreach (var diagnostic in context.Diagnostics)
         {
-            if (root.FindNode(diagnostic.Location.SourceSpan)?.FirstAncestorOrSelf<AssignmentExpressionSyntax>() is not { } assignment
+            if (root.FindNode(diagnostic.Location.SourceSpan).FirstAncestorOrSelf<AssignmentExpressionSyntax>() is not { } assignment
                 || !TransposedCompoundAssignment.Matches(assignment)
                 || assignment.Right is not PrefixUnaryExpressionSyntax prefix)
             {

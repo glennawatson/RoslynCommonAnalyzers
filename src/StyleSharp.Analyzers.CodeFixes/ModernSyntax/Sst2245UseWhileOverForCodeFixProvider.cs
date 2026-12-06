@@ -82,9 +82,9 @@ public sealed class Sst2245UseWhileOverForCodeFixProvider : CodeFixProvider
 
     /// <summary>Rewrites the current loop during batch FixAll composition.</summary>
     /// <param name="current">The current loop node, possibly carrying nested edits.</param>
-    /// <returns>The rewritten loop, or the node unchanged when the shape no longer matches.</returns>
-    private static SyntaxNode RewriteCurrent(SyntaxNode current) =>
-        current is ForStatementSyntax statement && Sst2245UseWhileOverForAnalyzer.IsConditionOnlyLoop(statement)
-            ? Rewrite(statement)
-            : current;
+    /// <returns>The rewritten loop.</returns>
+    /// <remarks>Nested edits only reach the condition and the body, so the loop keeps its condition-only header.</remarks>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    private static WhileStatementSyntax RewriteCurrent(SyntaxNode current) =>
+        Rewrite((ForStatementSyntax)current);
 }

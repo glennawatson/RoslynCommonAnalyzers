@@ -2,6 +2,8 @@
 // Glenn Watson and Contributors licenses this file to you under the MIT license.
 // See the LICENSE file in the project root for full license information.
 
+using System.Runtime.CompilerServices;
+
 namespace StyleSharp.Analyzers;
 
 /// <summary>
@@ -38,16 +40,15 @@ public sealed class Sst1219DefaultSectionLastCodeFixProvider : CodeFixProvider
     {
         // A directive among the sections marks a position, not a section, so moving one past it leaves the
         // directive covering different cases than it was written around.
-        if (root.FindNode(diagnostic.Location.SourceSpan)?.FirstAncestorOrSelf<SwitchSectionSyntax>()is not { } section
+        if (root.FindNode(diagnostic.Location.SourceSpan).FirstAncestorOrSelf<SwitchSectionSyntax>()is not { } section
             || section.Parent is not SwitchStatementSyntax switchStatement
             || DirectiveBoundaries.Cross(switchStatement, switchStatement.Span))
         {
             return false;
         }
 
-        var index = switchStatement.Sections.IndexOf(section);
-        return !(index < 0
-            || index == switchStatement.Sections.Count - 1);
+        // The section's parent is this switch, so it is always one of its sections.
+        return switchStatement.Sections.IndexOf(section) != switchStatement.Sections.Count - 1;
     }
 
     /// <summary>Resolves the reported switch and moves its default section last.</summary>
@@ -58,7 +59,7 @@ public sealed class Sst1219DefaultSectionLastCodeFixProvider : CodeFixProvider
     {
         // A directive among the sections marks a position, not a section, so moving one past it leaves the
         // directive covering different cases than it was written around.
-        if (root.FindNode(diagnostic.Location.SourceSpan)?.FirstAncestorOrSelf<SwitchSectionSyntax>() is not { } section
+        if (root.FindNode(diagnostic.Location.SourceSpan).FirstAncestorOrSelf<SwitchSectionSyntax>() is not { } section
             || section.Parent is not SwitchStatementSyntax switchStatement
             || DirectiveBoundaries.Cross(switchStatement, switchStatement.Span))
         {
@@ -66,17 +67,17 @@ public sealed class Sst1219DefaultSectionLastCodeFixProvider : CodeFixProvider
         }
 
         var index = switchStatement.Sections.IndexOf(section);
-        return index < 0 || index == switchStatement.Sections.Count - 1 ? null : new NodeReplacement(switchStatement, Move(switchStatement, index), current => Rewrite(current, index));
+        return index == switchStatement.Sections.Count - 1 ? null : new NodeReplacement(switchStatement, Move(switchStatement, index), current => Rewrite(current, index));
     }
 
     /// <summary>Re-applies the move after any nested batch edit.</summary>
     /// <param name="current">The current switch statement.</param>
-    /// <param name="index">The default section's position.</param>
-    /// <returns>The reordered switch, or the node unchanged.</returns>
-    private static SyntaxNode Rewrite(SyntaxNode current, int index) =>
-        current is SwitchStatementSyntax switchStatement && index >= 0 && index < switchStatement.Sections.Count - 1
-            ? Move(switchStatement, index)
-            : current;
+    /// <param name="index">The default section's position, before the last.</param>
+    /// <returns>The reordered switch.</returns>
+    /// <remarks>Nested edits only reach inside the sections, so the switch keeps the same sections in the same order.</remarks>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    private static SwitchStatementSyntax Rewrite(SyntaxNode current, int index) =>
+        Move((SwitchStatementSyntax)current, index);
 
     /// <summary>Moves the section at a position to the end of the switch.</summary>
     /// <param name="switchStatement">The switch statement.</param>

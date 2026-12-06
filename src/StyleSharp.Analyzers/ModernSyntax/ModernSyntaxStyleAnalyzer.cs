@@ -246,21 +246,9 @@ public sealed class ModernSyntaxStyleAnalyzer : DiagnosticAnalyzer
             return false;
         }
 
-        if (argument.NameColon is { Name.Identifier.ValueText: { } name })
-        {
-            return string.Equals(name, parameters[parameters.Length - 1].Name, StringComparison.Ordinal);
-        }
-
-        var arguments = invocation.ArgumentList.Arguments;
-        for (var i = 0; i < arguments.Count; i++)
-        {
-            if (arguments[i].Span == argument.Span)
-            {
-                return i >= parameters.Length - 1;
-            }
-        }
-
-        return false;
+        return argument.NameColon is { Name.Identifier.ValueText: { } name }
+            ? string.Equals(name, parameters[parameters.Length - 1].Name, StringComparison.Ordinal)
+            : invocation.ArgumentList.Arguments.IndexOf(argument) >= parameters.Length - 1;
     }
 
     /// <summary>Returns whether rewriting an argument to target-typed <c>new</c> still binds the call to the same method.</summary>
@@ -394,17 +382,11 @@ public sealed class ModernSyntaxStyleAnalyzer : DiagnosticAnalyzer
     private static bool IsStringSubstring(
         InvocationExpressionSyntax invocation,
         SemanticModel model,
-        CancellationToken cancellationToken)
-    {
-        var symbol = model.GetSymbolInfo(invocation, cancellationToken).Symbol as IMethodSymbol;
-        return symbol is
+        CancellationToken cancellationToken) =>
+        model.GetSymbolInfo(invocation, cancellationToken).Symbol is IMethodSymbol
         {
-            Name: "Substring",
             ContainingType.SpecialType: SpecialType.System_String,
-            Parameters.Length: SubstringStartOnlyArgumentCount or SubstringStartAndLengthArgumentCount,
-            ReturnType.SpecialType: SpecialType.System_String
         };
-    }
 
     /// <summary>Returns whether the syntax call has a stable string receiver.</summary>
     /// <param name="invocation">The invocation expression.</param>
@@ -422,7 +404,7 @@ public sealed class ModernSyntaxStyleAnalyzer : DiagnosticAnalyzer
         if (invocation.Expression is not MemberAccessExpressionSyntax { Name.Identifier.ValueText: "Substring" } candidate
             || ExpressionShapes.WalkDownParentheses(candidate.Expression) is not IdentifierNameSyntax receiver
             || !TryGetStableReceiverType(receiver, model, cancellationToken, out var receiverType)
-            || receiverType?.SpecialType != SpecialType.System_String)
+            || receiverType.SpecialType != SpecialType.System_String)
         {
             return false;
         }
@@ -470,9 +452,8 @@ public sealed class ModernSyntaxStyleAnalyzer : DiagnosticAnalyzer
     /// <summary>Returns whether the supplied type supports intrinsic array/string index-from-end semantics.</summary>
     /// <param name="type">The type symbol.</param>
     /// <returns><see langword="true"/> for arrays and strings.</returns>
-    private static bool IsArrayOrString(ITypeSymbol? type) =>
-        type is IArrayTypeSymbol
-        || type?.SpecialType == SpecialType.System_String;
+    private static bool IsArrayOrString(ITypeSymbol type) =>
+        type is IArrayTypeSymbol || type.SpecialType == SpecialType.System_String;
 
     /// <summary>Gets the type for a receiver that can be read repeatedly without invoking user code.</summary>
     /// <param name="receiver">The receiver identifier.</param>
@@ -484,7 +465,7 @@ public sealed class ModernSyntaxStyleAnalyzer : DiagnosticAnalyzer
         IdentifierNameSyntax receiver,
         SemanticModel model,
         CancellationToken cancellationToken,
-        out ITypeSymbol? receiverType)
+        [NotNullWhen(true)] out ITypeSymbol? receiverType)
     {
         receiverType = model.GetSymbolInfo(receiver, cancellationToken).Symbol switch
         {

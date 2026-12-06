@@ -63,7 +63,7 @@ public sealed class RedundantCodeAnalyzer : DiagnosticAnalyzer
         {
             SyntaxKind.DefaultLiteralExpression or SyntaxKind.NullLiteralExpression or SyntaxKind.FalseLiteralExpression => true,
             SyntaxKind.NumericLiteralExpression => IsNumericZero(literal.Token.Value),
-            SyntaxKind.CharacterLiteralExpression => literal.Token.Value is '\0',
+            SyntaxKind.CharacterLiteralExpression => (char)literal.Token.Value! == '\0',
             _ => false
         },
         _ => false
@@ -280,14 +280,9 @@ public sealed class RedundantCodeAnalyzer : DiagnosticAnalyzer
         long l => l == 0,
         uint ui => ui == 0,
         ulong ul => ul == 0,
-        short s => s == 0,
-        ushort us => us == 0,
-        byte b => b == 0,
-        sbyte sb => sb == 0,
         double d => d.CompareTo(0D) == 0,
         float f => f.CompareTo(0F) == 0,
-        decimal m => m == 0,
-        _ => false
+        _ => (decimal)value! == 0M,
     };
 
     /// <summary>Returns whether a node is a member/function whose block body a tail <c>return;</c> can leave.</summary>

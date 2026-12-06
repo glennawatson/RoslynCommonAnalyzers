@@ -144,12 +144,9 @@ public sealed class DocumentationTextAnalyzer : DiagnosticAnalyzer
     /// </remarks>
     private static bool BeginsWithElement(XmlNodeSyntax summary)
     {
-        if (summary is not XmlElementSyntax element)
-        {
-            return false;
-        }
-
-        for (var i = 0; i < element.Content.Count; i++)
+        // Only called when normalized text starts with a lowercase letter, so `summary` is a non-empty XmlElementSyntax.
+        var element = (XmlElementSyntax)summary;
+        for (var i = 0;; i++)
         {
             switch (element.Content[i])
             {
@@ -159,8 +156,6 @@ public sealed class DocumentationTextAnalyzer : DiagnosticAnalyzer
                     return false;
             }
         }
-
-        return false;
     }
 
     /// <summary>Returns whether a summary is a caption for a code form rather than prose.</summary>

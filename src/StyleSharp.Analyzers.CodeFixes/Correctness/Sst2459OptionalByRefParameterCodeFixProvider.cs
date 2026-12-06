@@ -49,11 +49,10 @@ public sealed class Sst2459OptionalByRefParameterCodeFixProvider : CodeFixProvid
         }
 
         // The list holds more than [Optional]: drop the one attribute and keep the rest of the list intact.
+        // Removing a child, rather than the list itself, always leaves a list behind.
         if (list.Attributes.Count > 1)
         {
-            return list.RemoveNode(attribute, SyntaxRemoveOptions.KeepNoTrivia) is { } trimmedList
-                ? new NodeReplacement(list, trimmedList)
-                : null;
+            return new NodeReplacement(list, list.RemoveNode(attribute, SyntaxRemoveOptions.KeepNoTrivia)!);
         }
 
         // [Optional] stood alone: remove the whole list, keeping any leading trivia so the parameter's

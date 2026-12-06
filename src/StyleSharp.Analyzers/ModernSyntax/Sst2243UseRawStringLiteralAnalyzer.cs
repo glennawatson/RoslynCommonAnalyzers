@@ -68,8 +68,9 @@ public sealed class Sst2243UseRawStringLiteralAnalyzer : DiagnosticAnalyzer
     /// </returns>
     private static bool IsConvertible(string text)
     {
+        // A StringLiteralExpression starting with '@' always has '"' at index 1; only the closing quote can be missing.
         var closingQuote = text.Length - 1;
-        if (text[1] != '"' || text[closingQuote] != '"')
+        if (text[closingQuote] != '"')
         {
             return false;
         }

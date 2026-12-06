@@ -113,17 +113,13 @@ public sealed class Sst1499MutableStaticFieldCodeFixProvider : CodeFixProvider
         Diagnostic diagnostic,
         CancellationToken cancellationToken)
     {
-        if (root.FindToken(diagnostic.Location.SourceSpan.Start).Parent?.FirstAncestorOrSelf<FieldDeclarationSyntax>() is not { } field
+        if (root.FindToken(diagnostic.Location.SourceSpan.Start).Parent!.FirstAncestorOrSelf<FieldDeclarationSyntax>() is not { } field
             || !CanTakeTheKeyword(field.Modifiers))
         {
             return null;
         }
 
-        if (await document.GetRequiredSemanticModelAsync(cancellationToken).ConfigureAwait(false) is not { } model)
-        {
-            return null;
-        }
-
+        var model = await document.GetRequiredSemanticModelAsync(cancellationToken).ConfigureAwait(false);
         return await AreAllVariablesFixableAsync(document, model, field, cancellationToken).ConfigureAwait(false) ? field : null;
     }
 
@@ -155,8 +151,9 @@ public sealed class Sst1499MutableStaticFieldCodeFixProvider : CodeFixProvider
         var variables = field.Declaration.Variables;
         for (var i = 0; i < variables.Count; i++)
         {
-            if (model.GetDeclaredSymbol(variables[i], cancellationToken) is not IFieldSymbol symbol
-                || !CanHoldReadonly(symbol.Type)
+            // A field declaration's variable always declares a field symbol.
+            var symbol = (IFieldSymbol)model.GetDeclaredSymbol(variables[i], cancellationToken)!;
+            if (!CanHoldReadonly(symbol.Type)
                 || await IsReassignedAsync(document.Project.Solution, symbol, cancellationToken).ConfigureAwait(false))
             {
                 return false;
@@ -209,23 +206,14 @@ public sealed class Sst1499MutableStaticFieldCodeFixProvider : CodeFixProvider
     /// <param name="field">The field symbol.</param>
     /// <param name="cancellationToken">A token that cancels the operation.</param>
     /// <returns><see langword="true"/> when the reference disqualifies the field.</returns>
+    /// <remarks>
+    /// A field is only ever referenced by name, so every reference is an explicit identifier: in code, in
+    /// <c>nameof</c>, or in a documentation <c>cref</c>.
+    /// </remarks>
     private static async Task<bool> IsDisqualifyingWriteAsync(ReferenceLocation location, IFieldSymbol field, CancellationToken cancellationToken)
     {
-        if (location.IsImplicit)
-        {
-            return false;
-        }
-
-        if (await location.Document.GetRequiredSyntaxRootAsync(cancellationToken).ConfigureAwait(false) is not { } root)
-        {
-            return true;
-        }
-
-        if (root.FindNode(location.Location.SourceSpan, getInnermostNodeForTie: true) is not ExpressionSyntax reference)
-        {
-            return true;
-        }
-
+        var root = await location.Document.GetRequiredSyntaxRootAsync(cancellationToken).ConfigureAwait(false);
+        var reference = (ExpressionSyntax)root.FindNode(location.Location.SourceSpan, getInnermostNodeForTie: true);
         var access = GetOutermostAccess(reference);
         if (!IsWritePosition(access))
         {
@@ -282,12 +270,7 @@ public sealed class Sst1499MutableStaticFieldCodeFixProvider : CodeFixProvider
             return false;
         }
 
-        if (await document.GetRequiredSemanticModelAsync(cancellationToken).ConfigureAwait(false) is not { } model)
-        {
-            return false;
-        }
-
-        return model.GetDeclaredSymbol(constructor, cancellationToken) is { } method
-            && SymbolEqualityComparer.Default.Equals(method.ContainingType, field.ContainingType);
+        var model = await document.GetRequiredSemanticModelAsync(cancellationToken).ConfigureAwait(false);
+        return SymbolEqualityComparer.Default.Equals(model.GetDeclaredSymbol(constructor, cancellationToken)!.ContainingType, field.ContainingType);
     }
 }

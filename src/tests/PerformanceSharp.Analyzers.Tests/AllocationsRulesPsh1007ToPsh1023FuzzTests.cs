@@ -7,13 +7,14 @@ using RoslynCommon.Analyzers.Tests;
 
 namespace PerformanceSharp.Analyzers.Tests;
 
-/// <summary>Fuzzes the PSH1007 and PSH1018 to PSH1023 allocation analyzers and their code fixes with generated programs.</summary>
+/// <summary>Fuzzes PSH1007, PSH1009 and PSH1018 to PSH1023 and their code fixes with generated programs.</summary>
 public class AllocationsRulesPsh1007ToPsh1023FuzzTests
 {
     /// <summary>The analyzers and code fixes under test.</summary>
     private static readonly AnalyzerFuzzSet Set = AnalyzerFuzzHarness.For(
         [
             typeof(Psh1007PassLargeReadonlyStructByInAnalyzer),
+            typeof(Psh1009UnboundedStackallocAnalyzer),
             typeof(Psh1018RedundantParamsArrayAnalyzer),
             typeof(Psh1019UseAsSpanOverRangeIndexerAnalyzer),
             typeof(Psh1020PreferJaggedArraysAnalyzer),
@@ -27,9 +28,37 @@ public class AllocationsRulesPsh1007ToPsh1023FuzzTests
             typeof(Psh1023PreferTupleOverAnonymousTypeCodeFixProvider),
         ]);
 
-    /// <summary>Class members aimed at PSH1007 and PSH1018 to PSH1023.</summary>
+    /// <summary>Class members aimed at PSH1007, PSH1009 and PSH1018 to PSH1023.</summary>
     private static readonly string[] ClassMembers =
     [
+        """
+        public int GuardedBuffer#(ReadOnlySpan<char> value)
+        {
+            if (value.Length is < 3 or > 20) return 0;
+            Span<byte> buffer = stackalloc byte[value.Length];
+            return buffer.Length;
+        }
+
+        public int GuardBeforeLoop#(int length, bool retry)
+        {
+            if (length > 20) return 0;
+            while (retry)
+            {
+                Span<byte> buffer = stackalloc byte[length];
+                return buffer.Length;
+            }
+
+            return length;
+        }
+
+        public int BypassedGuard#(int length)
+        {
+            if (length > 20) goto Allocate;
+            length++;
+        Allocate:
+            return (stackalloc byte[length]).Length;
+        }
+        """,
         """
         public readonly struct Wide#
         {

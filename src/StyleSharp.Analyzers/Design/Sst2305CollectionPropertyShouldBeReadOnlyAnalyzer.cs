@@ -28,6 +28,9 @@ namespace StyleSharp.Analyzers;
 [DiagnosticAnalyzer(LanguageNames.CSharp)]
 public sealed class Sst2305CollectionPropertyShouldBeReadOnlyAnalyzer : DiagnosticAnalyzer
 {
+    /// <summary>The optional suffix of an attribute name.</summary>
+    private const string AttributeSuffix = "Attribute";
+
     /// <summary>The descriptors this analyzer reports, built once rather than on every access.</summary>
     private static readonly ImmutableArray<DiagnosticDescriptor> SupportedDiagnosticsValue = ImmutableArrays.Of(DesignRules.CollectionPropertyShouldBeReadOnly);
 
@@ -217,39 +220,48 @@ public sealed class Sst2305CollectionPropertyShouldBeReadOnlyAnalyzer : Diagnost
             _ => string.Empty,
         };
 
-        return IsNonDebuggerToolingAttribute(identifier)
-            || IsDebuggerDisplayAttribute(identifier)
-            || IsDebuggerExecutionAttribute(identifier);
+        var stem = TrimAttributeSuffix(identifier);
+        return IsNonDebuggerToolingStem(stem)
+            || IsDebuggerDisplayStem(stem)
+            || IsDebuggerExecutionStem(stem);
     }
 
-    /// <summary>Recognizes suppression, coverage, editor, and compiler metadata.</summary>
+    /// <summary>Strips a trailing <c>Attribute</c> suffix from a non-empty attribute identifier.</summary>
     /// <param name="name">The unqualified attribute name.</param>
+    /// <returns>The stem without a trailing <c>Attribute</c> suffix.</returns>
+    private static string TrimAttributeSuffix(string name) =>
+        name.Length > AttributeSuffix.Length && name.EndsWith(AttributeSuffix, StringComparison.Ordinal)
+            ? name[..^AttributeSuffix.Length]
+            : name;
+
+    /// <summary>Recognizes suppression, coverage, editor, and compiler metadata stems.</summary>
+    /// <param name="stem">The attribute stem.</param>
     /// <returns>True when the attribute does not express a setter contract.</returns>
-    private static bool IsNonDebuggerToolingAttribute(string name) =>
-        name is "SuppressMessage" or "SuppressMessageAttribute"
-            or "UnconditionalSuppressMessage" or "UnconditionalSuppressMessageAttribute"
-            or "ExcludeFromCodeCoverage" or "ExcludeFromCodeCoverageAttribute"
-            or "EditorBrowsable" or "EditorBrowsableAttribute"
-            or "CompilerGenerated" or "CompilerGeneratedAttribute";
+    private static bool IsNonDebuggerToolingStem(string stem) =>
+        stem is "SuppressMessage"
+            or "UnconditionalSuppressMessage"
+            or "ExcludeFromCodeCoverage"
+            or "EditorBrowsable"
+            or "CompilerGenerated";
 
-    /// <summary>Recognizes attributes that change how the debugger displays a value.</summary>
-    /// <param name="name">The unqualified attribute name.</param>
+    /// <summary>Recognizes attribute stems that change how the debugger displays a value.</summary>
+    /// <param name="stem">The attribute stem.</param>
     /// <returns>True for debugger display metadata.</returns>
-    private static bool IsDebuggerDisplayAttribute(string name) =>
-        name is "DebuggerBrowsable" or "DebuggerBrowsableAttribute"
-            or "DebuggerDisplay" or "DebuggerDisplayAttribute"
-            or "DebuggerTypeProxy" or "DebuggerTypeProxyAttribute"
-            or "DebuggerVisualizer" or "DebuggerVisualizerAttribute";
+    private static bool IsDebuggerDisplayStem(string stem) =>
+        stem is "DebuggerBrowsable"
+            or "DebuggerDisplay"
+            or "DebuggerTypeProxy"
+            or "DebuggerVisualizer";
 
-    /// <summary>Recognizes attributes that control debugger stepping and exception handling.</summary>
-    /// <param name="name">The unqualified attribute name.</param>
+    /// <summary>Recognizes attribute stems that control debugger stepping and exception handling.</summary>
+    /// <param name="stem">The attribute stem.</param>
     /// <returns>True for debugger execution metadata.</returns>
-    private static bool IsDebuggerExecutionAttribute(string name) =>
-        name is "DebuggerHidden" or "DebuggerHiddenAttribute"
-            or "DebuggerNonUserCode" or "DebuggerNonUserCodeAttribute"
-            or "DebuggerStepThrough" or "DebuggerStepThroughAttribute"
-            or "DebuggerStepperBoundary" or "DebuggerStepperBoundaryAttribute"
-            or "DebuggerDisableUserUnhandledExceptions" or "DebuggerDisableUserUnhandledExceptionsAttribute";
+    private static bool IsDebuggerExecutionStem(string stem) =>
+        stem is "DebuggerHidden"
+            or "DebuggerNonUserCode"
+            or "DebuggerStepThrough"
+            or "DebuggerStepperBoundary"
+            or "DebuggerDisableUserUnhandledExceptions";
 
     /// <summary>Carries the property binding context through the assignment scan.</summary>
     private readonly record struct PropertyWriteState

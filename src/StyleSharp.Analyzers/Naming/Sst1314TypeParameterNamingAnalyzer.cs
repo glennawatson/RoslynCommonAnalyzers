@@ -27,12 +27,7 @@ public sealed class Sst1314TypeParameterNamingAnalyzer : DiagnosticAnalyzer
     /// <param name="context">The syntax node analysis context.</param>
     private static void Analyze(SyntaxNodeAnalysisContext context)
     {
-        if (context.Node is not TypeParameterSyntax typeParameter)
-        {
-            return;
-        }
-
-        var identifier = typeParameter.Identifier;
+        var identifier = ((TypeParameterSyntax)context.Node).Identifier;
         var name = identifier.ValueText;
         if (NamingHelper.IsAllUnderscores(name) || NamingHelper.BeginsWithCapitalT(name))
         {

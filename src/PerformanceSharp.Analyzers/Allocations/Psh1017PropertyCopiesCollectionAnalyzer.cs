@@ -129,12 +129,8 @@ public sealed class Psh1017PropertyCopiesCollectionAnalyzer : DiagnosticAnalyzer
             return arrow.Expression;
         }
 
-        if (property.AccessorList is not { } accessorList)
-        {
-            return null;
-        }
-
-        var accessors = accessorList.Accessors;
+        // The parser gives every property either an arrow body or an accessor list, even an empty one.
+        var accessors = property.AccessorList!.Accessors;
         for (var i = 0; i < accessors.Count; i++)
         {
             var accessor = accessors[i];
@@ -150,15 +146,9 @@ public sealed class Psh1017PropertyCopiesCollectionAnalyzer : DiagnosticAnalyzer
     /// <summary>Finds the allocating expression the getter hands back, if there is one.</summary>
     /// <param name="body">The getter's expression or block.</param>
     /// <returns>The unwrapped allocating expression, or <see langword="null"/>.</returns>
-    private static ExpressionSyntax? FindCopyExpression(SyntaxNode body)
-    {
-        if (body is ExpressionSyntax expression)
-        {
-            return GetCopyExpression(expression);
-        }
-
-        return body is BlockSyntax block ? FindCopyReturn(block) : null;
-    }
+    /// <remarks>GetGetterBody returns either an expression or an accessor's block.</remarks>
+    private static ExpressionSyntax? FindCopyExpression(SyntaxNode body) =>
+        body is ExpressionSyntax expression ? GetCopyExpression(expression) : FindCopyReturn(body);
 
     /// <summary>Scans a getter's statements for a <c>return</c> of a fresh allocation.</summary>
     /// <param name="node">The statement or statement container to scan.</param>
@@ -263,8 +253,9 @@ public sealed class Psh1017PropertyCopiesCollectionAnalyzer : DiagnosticAnalyzer
     {
         InvocationExpressionSyntax invocation => IsCopyingCall(context, invocation),
         BaseObjectCreationExpressionSyntax creation => IsSeedingConstructor(context, creation),
-        ArrayCreationExpressionSyntax or ImplicitArrayCreationExpressionSyntax => true,
-        _ => false,
+
+        // IsCopyShape admits only invocations, object creations and the two array creations.
+        _ => true,
     };
 
     /// <summary>Returns whether a <c>To*</c> or <c>Clone</c> call produces a fresh collection.</summary>
@@ -284,9 +275,10 @@ public sealed class Psh1017PropertyCopiesCollectionAnalyzer : DiagnosticAnalyzer
             return CollectionTypeClassification.IsCollection(method.ReturnType);
         }
 
-        // Array.Clone is declared to return object, so the receiver is what says this is a collection.
-        var receiverType = context.SemanticModel.GetTypeInfo(access.Expression, context.CancellationToken).Type;
-        return receiverType is not null && CollectionTypeClassification.IsCollection(receiverType);
+        // Array.Clone is declared to return object, so the receiver is what says this is a collection. The call
+        // bound to a method, so its receiver is a typed value or a type, never a namespace.
+        var receiverType = context.SemanticModel.GetTypeInfo(access.Expression, context.CancellationToken).Type!;
+        return CollectionTypeClassification.IsCollection(receiverType);
     }
 
     /// <summary>Returns whether an object creation seeds a copying collection from a source sequence.</summary>

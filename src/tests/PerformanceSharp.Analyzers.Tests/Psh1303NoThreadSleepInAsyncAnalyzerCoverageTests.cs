@@ -54,4 +54,17 @@ public class Psh1303NoThreadSleepInAsyncAnalyzerCoverageTests
 
         await Assert.That(result).IsEqualTo(expected);
     }
+
+    /// <summary>Verifies a compilation missing either the thread or the task type is not told to await a delay.</summary>
+    /// <param name="frameworkTypes">The framework stand-ins the compilation declares.</param>
+    /// <returns>A task that represents the asynchronous test operation.</returns>
+    [Test]
+    [Arguments("")]
+    [Arguments("namespace System.Threading { public class Thread { public static void Sleep(int milliseconds) { } } }")]
+    public async Task CompilationWithoutThreadOrTaskIsCleanAsync(string frameworkTypes)
+    {
+        var source = $"{frameworkTypes}\nclass C {{ async void M() {{ System.Threading.Thread.Sleep(1); }} }}";
+        var diagnostics = await ReferencelessCompilationAnalysis.GetAnalyzerDiagnosticsAsync(new Psh1303NoThreadSleepInAsyncAnalyzer(), source);
+        await Assert.That(diagnostics).IsEmpty();
+    }
 }

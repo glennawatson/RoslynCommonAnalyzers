@@ -194,9 +194,8 @@ public sealed class Sst2408StringBuilderNeverReadAnalyzer : DiagnosticAnalyzer
     /// <param name="type">The local's type.</param>
     /// <returns><see langword="true"/> for the framework's builder, and nothing else that shares its name.</returns>
     private static bool IsStringBuilder(ITypeSymbol type) =>
-        type is INamedTypeSymbol { Name: StringBuilderName, ContainingNamespace: { Name: TextNamespace } text }
-            && text.ContainingNamespace is { Name: SystemNamespace } system
-            && system.ContainingNamespace is { IsGlobalNamespace: true };
+        type is INamedTypeSymbol { Name: StringBuilderName } named
+            && NamespaceChain.Is(named.ContainingNamespace, [TextNamespace, SystemNamespace]);
 
     /// <summary>Gets the block a local lives in, which is as far as any reference to it can reach.</summary>
     /// <param name="declaration">The local declaration.</param>

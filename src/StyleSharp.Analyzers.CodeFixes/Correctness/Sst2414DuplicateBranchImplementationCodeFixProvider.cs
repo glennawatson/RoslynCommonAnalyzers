@@ -64,12 +64,12 @@ public sealed class Sst2414DuplicateBranchImplementationCodeFixProvider : CodeFi
     private static NodeReplacement? TryRewrite(SyntaxNode root, AnalyzerConfigOptions options, Diagnostic diagnostic)
     {
         var reported = root.FindNode(diagnostic.Location.SourceSpan);
-        if (reported?.FirstAncestorOrSelf<SwitchExpressionArmSyntax>() is { Parent: SwitchExpressionSyntax switchExpression } arm)
+        if (reported.FirstAncestorOrSelf<SwitchExpressionArmSyntax>() is { Parent: SwitchExpressionSyntax switchExpression } arm)
         {
             return TryMergeArms(switchExpression, options, arm);
         }
 
-        if (reported?.FirstAncestorOrSelf<SwitchSectionSyntax>() is not { Parent: SwitchStatementSyntax switchStatement } duplicate)
+        if (reported.FirstAncestorOrSelf<SwitchSectionSyntax>() is not { Parent: SwitchStatementSyntax switchStatement } duplicate)
         {
             return null;
         }
@@ -87,9 +87,9 @@ public sealed class Sst2414DuplicateBranchImplementationCodeFixProvider : CodeFi
     private static bool CanRewrite(SyntaxNode root, Diagnostic diagnostic)
     {
         var reported = root.FindNode(diagnostic.Location.SourceSpan);
-        return reported?.FirstAncestorOrSelf<SwitchExpressionArmSyntax>() is { Parent: SwitchExpressionSyntax expression } arm
+        return reported.FirstAncestorOrSelf<SwitchExpressionArmSyntax>() is { Parent: SwitchExpressionSyntax expression } arm
             ? FindArmPartner(expression.Arms, expression.Arms.IndexOf(arm)) >= 0
-            : reported?.FirstAncestorOrSelf<SwitchSectionSyntax>()is { Parent: SwitchStatementSyntax statement } section
+            : reported.FirstAncestorOrSelf<SwitchSectionSyntax>() is { Parent: SwitchStatementSyntax statement } section
             && FindPartner(statement.Sections, statement.Sections.IndexOf(section)) >= 0;
     }
 

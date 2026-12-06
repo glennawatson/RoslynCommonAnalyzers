@@ -181,24 +181,21 @@ public sealed class Sst2458NonFlagsEnumBitwiseAnalyzer : DiagnosticAnalyzer
     /// </remarks>
     private static bool IsInsideBitwiseOperation(SyntaxNode node)
     {
-        for (var parent = node.Parent; parent is not null; parent = parent.Parent)
+        // An expression is never the root of a tree, so every step up has a parent.
+        var parent = node.Parent!;
+        while (parent is ParenthesizedExpressionSyntax)
         {
-            if (parent is ParenthesizedExpressionSyntax)
-            {
-                continue;
-            }
-
-            return parent.RawKind
-                is (int)SyntaxKind.BitwiseOrExpression
-                or (int)SyntaxKind.BitwiseAndExpression
-                or (int)SyntaxKind.ExclusiveOrExpression
-                or (int)SyntaxKind.BitwiseNotExpression
-                or (int)SyntaxKind.OrAssignmentExpression
-                or (int)SyntaxKind.AndAssignmentExpression
-                or (int)SyntaxKind.ExclusiveOrAssignmentExpression;
+            parent = parent.Parent!;
         }
 
-        return false;
+        return parent.RawKind
+            is (int)SyntaxKind.BitwiseOrExpression
+            or (int)SyntaxKind.BitwiseAndExpression
+            or (int)SyntaxKind.ExclusiveOrExpression
+            or (int)SyntaxKind.BitwiseNotExpression
+            or (int)SyntaxKind.OrAssignmentExpression
+            or (int)SyntaxKind.AndAssignmentExpression
+            or (int)SyntaxKind.ExclusiveOrAssignmentExpression;
     }
 
     /// <summary>Returns whether an operand's shape already proves it is a number rather than an enum.</summary>

@@ -40,7 +40,7 @@ public sealed class Sst1493MethodReturnsConstantCodeFixProvider : CodeFixProvide
 
         foreach (var diagnostic in context.Diagnostics)
         {
-            if (root.FindNode(diagnostic.Location.SourceSpan)?.FirstAncestorOrSelf<MethodDeclarationSyntax>() is not { } method)
+            if (root.FindNode(diagnostic.Location.SourceSpan).FirstAncestorOrSelf<MethodDeclarationSyntax>() is not { } method)
             {
                 continue;
             }
@@ -183,11 +183,7 @@ public sealed class Sst1493MethodReturnsConstantCodeFixProvider : CodeFixProvide
         }
 
         var byDocument = new List<DocumentCallSites>(1);
-        if (await GetOrAddAsync(byDocument, document, cancellationToken).ConfigureAwait(false) is null)
-        {
-            return null;
-        }
-
+        _ = await GetOrAddAsync(byDocument, document, cancellationToken).ConfigureAwait(false);
         var references = await SymbolFinder.FindReferencesAsync(symbol, document.Project.Solution, cancellationToken).ConfigureAwait(false);
         return await TryAddCallSitesAsync(byDocument, references, cancellationToken).ConfigureAwait(false);
     }
@@ -206,9 +202,10 @@ public sealed class Sst1493MethodReturnsConstantCodeFixProvider : CodeFixProvide
         {
             foreach (var reference in referenced.Locations)
             {
-                if (reference.IsImplicit
-                    || await GetOrAddAsync(byDocument, reference.Document, cancellationToken).ConfigureAwait(false) is not { } sites
-                    || TryGetCallSite(sites.Root, reference.Location.SourceSpan) is not { } invocation)
+                // An implicit reference, such as a foreach calling GetEnumerator, is never a plain call
+                // expression, so TryGetCallSite turns it down like any other reference it cannot rewrite.
+                var sites = await GetOrAddAsync(byDocument, reference.Document, cancellationToken).ConfigureAwait(false);
+                if (TryGetCallSite(sites.Root, reference.Location.SourceSpan) is not { } invocation)
                 {
                     return null;
                 }
@@ -224,14 +221,14 @@ public sealed class Sst1493MethodReturnsConstantCodeFixProvider : CodeFixProvide
     /// <param name="byDocument">The call sites gathered so far.</param>
     /// <param name="document">The document to look up.</param>
     /// <param name="cancellationToken">The cancellation token.</param>
-    /// <returns>The entry, or <see langword="null"/> when the document has no syntax root.</returns>
+    /// <returns>The entry.</returns>
     /// <remarks>
     /// Called once per reference location, and all but the first per document hit the loop below and
     /// never await. An async method allocates its state machine whether or not it suspends, so the
     /// synchronous answer is returned from a plain method and only the first sighting of a document
     /// enters the async path.
     /// </remarks>
-    private static ValueTask<DocumentCallSites?> GetOrAddAsync(List<DocumentCallSites> byDocument, Document document, CancellationToken cancellationToken)
+    private static ValueTask<DocumentCallSites> GetOrAddAsync(List<DocumentCallSites> byDocument, Document document, CancellationToken cancellationToken)
     {
         for (var i = 0; i < byDocument.Count; i++)
         {
@@ -248,14 +245,10 @@ public sealed class Sst1493MethodReturnsConstantCodeFixProvider : CodeFixProvide
     /// <param name="byDocument">The call sites gathered so far.</param>
     /// <param name="document">The document to add.</param>
     /// <param name="cancellationToken">The cancellation token.</param>
-    /// <returns>The new entry, or <see langword="null"/> when the document has no syntax root.</returns>
-    private static async Task<DocumentCallSites?> AddAsync(List<DocumentCallSites> byDocument, Document document, CancellationToken cancellationToken)
+    /// <returns>The new entry.</returns>
+    private static async Task<DocumentCallSites> AddAsync(List<DocumentCallSites> byDocument, Document document, CancellationToken cancellationToken)
     {
-        if (await document.GetRequiredSyntaxRootAsync(cancellationToken).ConfigureAwait(false) is not { } root)
-        {
-            return null;
-        }
-
+        var root = await document.GetRequiredSyntaxRootAsync(cancellationToken).ConfigureAwait(false);
         var sites = new DocumentCallSites(document.Id, root);
         byDocument.Add(sites);
         return sites;
@@ -275,11 +268,11 @@ public sealed class Sst1493MethodReturnsConstantCodeFixProvider : CodeFixProvide
         var called = name.Parent switch
         {
             MemberAccessExpressionSyntax access when access.Name == name => access,
-            MemberBindingExpressionSyntax binding when binding.Name == name => (ExpressionSyntax)binding,
-            _ => name as ExpressionSyntax,
+            MemberBindingExpressionSyntax binding when binding.Name == name => binding,
+            _ => name,
         };
 
-        return called?.Parent is InvocationExpressionSyntax { ArgumentList.Arguments.Count: 0 } invocation
+        return called.Parent is InvocationExpressionSyntax { ArgumentList.Arguments.Count: 0 } invocation
             && invocation.Expression == called
             && invocation.Parent is not ExpressionStatementSyntax
             ? invocation

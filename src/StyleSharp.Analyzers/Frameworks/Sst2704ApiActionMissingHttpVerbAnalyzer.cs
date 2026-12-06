@@ -2,6 +2,8 @@
 // Glenn Watson and Contributors licenses this file to you under the MIT license.
 // See the LICENSE file in the project root for full license information.
 
+using System.Runtime.CompilerServices;
+
 namespace StyleSharp.Analyzers;
 
 /// <summary>
@@ -126,8 +128,9 @@ public sealed class Sst2704ApiActionMissingHttpVerbAnalyzer : DiagnosticAnalyzer
     /// <summary>Returns whether a method has the shape of a routable action (before attributes are considered).</summary>
     /// <param name="method">The candidate method.</param>
     /// <returns><see langword="true"/> for a public, non-static, non-generic, ordinary method that is not an <c>object</c> override.</returns>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
     private static bool IsActionCandidate(IMethodSymbol method) =>
-        !method.Locations.IsEmpty && ControllerActionShape.IsRoutable(method);
+        ControllerActionShape.IsRoutable(method);
 
     /// <summary>Returns whether a method already declares its HTTP verbs or opts out of action discovery.</summary>
     /// <param name="method">The candidate method.</param>

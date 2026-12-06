@@ -2,7 +2,12 @@
 // Glenn Watson and Contributors licenses this file to you under the MIT license.
 // See the LICENSE file in the project root for full license information.
 
+using System.Collections.Immutable;
 using System.Runtime.CompilerServices;
+using Microsoft.CodeAnalysis;
+using Microsoft.CodeAnalysis.CSharp;
+using Microsoft.CodeAnalysis.Diagnostics;
+using Microsoft.CodeAnalysis.Testing;
 using Verify = StyleSharp.Analyzers.Tests.CSharpAnalyzerVerifier<StyleSharp.Analyzers.NonShortCircuitOperatorAnalyzer>;
 
 namespace StyleSharp.Analyzers.Tests;
@@ -52,6 +57,46 @@ public class NonShortCircuitOperatorAnalyzerCoverageTests
                 public Func<bool, bool, bool> M() => (a, b) => a {|SST1468:&|} b;
             }
             """);
+
+    /// <summary>Verifies a typeless operand and a compilation without Expression&lt;T&gt; are handled cleanly.</summary>
+    /// <returns>A task representing the asynchronous operation.</returns>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    [Test]
+    public async Task TypelessOperandAndMissingExpressionTreeTypeAreHandledAsync()
+    {
+        await new Verify.Test
+        {
+            CompilerDiagnostics = CompilerDiagnostics.None,
+            TestCode = """
+                public class C
+                {
+                    public void M(bool right)
+                    {
+                        _ = null & right;
+                    }
+                }
+                """,
+        }.RunAsync(CancellationToken.None);
+
+        var tree = CSharpSyntaxTree.ParseText(
+            """
+            using System;
+
+            public class C
+            {
+                public Func<bool, bool, bool> M() => (a, b) => a & b;
+            }
+            """);
+        var compilation = CSharpCompilation.Create(
+            "Minimal",
+            [tree],
+            [MetadataReference.CreateFromFile(typeof(object).Assembly.Location)],
+            new(OutputKind.DynamicallyLinkedLibrary));
+        var diagnostics = await compilation
+            .WithAnalyzers([new NonShortCircuitOperatorAnalyzer()])
+            .GetAnalyzerDiagnosticsAsync(CancellationToken.None);
+        await Assert.That(diagnostics).Count().IsEqualTo(1);
+    }
 
     /// <summary>Verifies an operator in a statement-bodied lambda is reported, with the right operand doing work.</summary>
     /// <returns>A task representing the asynchronous operation.</returns>

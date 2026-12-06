@@ -89,7 +89,7 @@ public sealed class Ses1302ShellExecuteFileNameAnalyzer : DiagnosticAnalyzer
         // Bind 'UseShellExecute' by symbol + containing type: this proves the object really is a
         // ProcessStartInfo (an unrelated type that merely shares the name fails here) and never relies on
         // identifier text alone. The 'FileName' member and constructor of that same creation follow from it.
-        if (!IsMemberOf(model, useShellExecuteAssignment.Left, UseShellExecuteMemberName, processStartInfoType, context.CancellationToken))
+        if (!IsMemberOf(model, useShellExecuteAssignment.Left, processStartInfoType, context.CancellationToken))
         {
             return;
         }
@@ -127,10 +127,11 @@ public sealed class Ses1302ShellExecuteFileNameAnalyzer : DiagnosticAnalyzer
             return fileNameAssignment.Right;
         }
 
-        // No initializer filename: fall back to the constructor's 'fileName' argument, binding the
-        // constructor only to map that parameter (its containing type is already established as ProcessStartInfo).
-        return model.GetSymbolInfo(objectCreation, cancellationToken).Symbol is IMethodSymbol constructor
-            ? GetConstructorFileNameArgument(objectCreation.ArgumentList, constructor)
+        // No initializer filename: fall back to the constructor's 'fileName' argument once the constructor binds
+        // (its containing type is already established as ProcessStartInfo). The caller only gets here when the
+        // creation passes at least one argument.
+        return model.GetSymbolInfo(objectCreation, cancellationToken).Symbol is IMethodSymbol
+            ? GetConstructorFileNameArgument(objectCreation.ArgumentList!.Arguments)
             : null;
     }
 
@@ -167,35 +168,14 @@ public sealed class Ses1302ShellExecuteFileNameAnalyzer : DiagnosticAnalyzer
     }
 
     /// <summary>Returns the constructor argument bound to the <c>fileName</c> parameter, honouring a named argument.</summary>
-    /// <param name="argumentList">The object-creation argument list, or <see langword="null"/> when omitted.</param>
-    /// <param name="constructor">The bound <c>ProcessStartInfo</c> constructor.</param>
-    /// <returns>The filename argument expression, or <see langword="null"/> when the constructor takes no filename.</returns>
-    private static ExpressionSyntax? GetConstructorFileNameArgument(ArgumentListSyntax? argumentList, IMethodSymbol constructor)
+    /// <param name="arguments">The arguments of a cleanly bound <c>ProcessStartInfo</c> constructor call, at least one.</param>
+    /// <returns>The filename argument expression.</returns>
+    /// <remarks>
+    /// Every <c>ProcessStartInfo</c> constructor that takes arguments takes <c>fileName</c> first, so a call that
+    /// bound with any argument supplied the filename either by name or as its first positional argument.
+    /// </remarks>
+    private static ExpressionSyntax GetConstructorFileNameArgument(SeparatedSyntaxList<ArgumentSyntax> arguments)
     {
-        if (argumentList is null || argumentList.Arguments.Count == 0)
-        {
-            return null;
-        }
-
-        var fileNameOrdinal = -1;
-        var parameters = constructor.Parameters;
-        for (var i = 0; i < parameters.Length; i++)
-        {
-            if (parameters[i].Name != FileNameParameterName)
-            {
-                continue;
-            }
-
-            fileNameOrdinal = i;
-            break;
-        }
-
-        if (fileNameOrdinal < 0)
-        {
-            return null;
-        }
-
-        var arguments = argumentList.Arguments;
         for (var i = 0; i < arguments.Count; i++)
         {
             if (arguments[i].NameColon is { Name.Identifier.ValueText: FileNameParameterName })
@@ -204,26 +184,22 @@ public sealed class Ses1302ShellExecuteFileNameAnalyzer : DiagnosticAnalyzer
             }
         }
 
-        // Positional: the filename occupies its parameter's slot when no argument names it.
-        return fileNameOrdinal < arguments.Count && arguments[fileNameOrdinal].NameColon is null
-            ? arguments[fileNameOrdinal].Expression
-            : null;
+        // No argument names it, so it is the first argument, given by position.
+        return arguments[0].Expression;
     }
 
-    /// <summary>Returns whether an expression binds to a member of the given name on the gated type.</summary>
+    /// <summary>Returns whether an initializer target binds to a member of the gated type.</summary>
     /// <param name="model">The semantic model.</param>
     /// <param name="expression">The member reference expression (an initializer assignment target).</param>
-    /// <param name="memberName">The expected member name.</param>
     /// <param name="containingType">The gated <c>ProcessStartInfo</c> type.</param>
     /// <param name="cancellationToken">A token that cancels the operation.</param>
-    /// <returns><see langword="true"/> when the expression resolves to that member on the gated type.</returns>
+    /// <returns><see langword="true"/> when the expression resolves to a member on the gated type.</returns>
+    /// <remarks>The target is a bare name, so the member it binds to already has the name the caller matched.</remarks>
     private static bool IsMemberOf(
         SemanticModel model,
         ExpressionSyntax expression,
-        string memberName,
         INamedTypeSymbol containingType,
         CancellationToken cancellationToken) =>
         model.GetSymbolInfo(expression, cancellationToken).Symbol is { } member
-            && member.Name == memberName
             && SymbolEqualityComparer.Default.Equals(member.ContainingType, containingType);
 }

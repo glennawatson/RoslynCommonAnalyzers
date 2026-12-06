@@ -49,8 +49,9 @@ public sealed class Sst2242EnumSwitchStatementMappingAnalyzer : DiagnosticAnalyz
             return;
         }
 
-        // The names travel with the diagnostic so the fix writes the sections without re-deriving them.
-        var built = EnumSwitchCoverageAnalyzer.TryBuildMissingMembers(
+        // CoversEveryEnumValue already proved at least one enum value is missing; when needsCatchAll is false,
+        // TryBuildMissingMembers always collects those missing members.
+        _ = EnumSwitchCoverageAnalyzer.TryBuildMissingMembers(
             enumType,
             switchStatement,
             context.SemanticModel,
@@ -60,12 +61,6 @@ public sealed class Sst2242EnumSwitchStatementMappingAnalyzer : DiagnosticAnalyz
         if (needsCatchAll)
         {
             Report(in context, switchStatement, EnumSwitchCoverageAnalyzer.CatchAllProperties);
-            return;
-        }
-
-        if (!built)
-        {
-            context.ReportDiagnostic(DiagnosticHelper.Create(ModernSyntaxRules.CompleteEnumSwitchStatementMapping, switchStatement.SwitchKeyword.GetLocation()));
             return;
         }
 

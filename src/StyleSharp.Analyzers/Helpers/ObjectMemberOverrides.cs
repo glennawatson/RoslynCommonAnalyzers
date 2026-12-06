@@ -23,6 +23,7 @@ internal static class ObjectMemberOverrides
             root = overridden;
         }
 
-        return root.ContainingType?.SpecialType == SpecialType.System_Object;
+        // A method always belongs to a type.
+        return root.ContainingType.SpecialType == SpecialType.System_Object;
     }
 }

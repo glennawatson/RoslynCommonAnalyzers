@@ -77,7 +77,7 @@ public sealed class Sst2017UseDateOnlyOrTimeOnlyAnalyzer : DiagnosticAnalyzer
         var resolved = suggestions.Get();
         if (!resolved.Any
             || SuggestedTypeFor(access, resolved) is not { } suggested
-            || !ReadsDateTimeProperty(context.SemanticModel, access, resolved.DateTime, context.CancellationToken))
+            || !ReadsDateTimeProperty(context.SemanticModel, access, resolved.DateTime!, context.CancellationToken))
         {
             return;
         }
@@ -94,13 +94,13 @@ public sealed class Sst2017UseDateOnlyOrTimeOnlyAnalyzer : DiagnosticAnalyzer
     /// <param name="access">The member access to inspect.</param>
     /// <param name="suggestions">The split types resolved for this compilation.</param>
     /// <returns><c>DateOnly</c>, <c>TimeOnly</c>, or <see langword="null"/> when the read is neither, or when the type it would name is absent.</returns>
-    private static string? SuggestedTypeFor(MemberAccessExpressionSyntax access, in SplitTypes suggestions) =>
-        access.Name.Identifier.ValueText switch
-        {
-            DateMemberName when suggestions.DateOnly is not null => DateOnlyTypeName,
-            TimeOfDayMemberName when suggestions.TimeOnly is not null => TimeOnlyTypeName,
-            _ => null,
-        };
+    private static string? SuggestedTypeFor(MemberAccessExpressionSyntax access, in SplitTypes suggestions)
+    {
+        var (type, name) = access.Name.Identifier.ValueText == DateMemberName
+            ? (suggestions.DateOnly, DateOnlyTypeName)
+            : (suggestions.TimeOnly, TimeOnlyTypeName);
+        return type is not null ? name : null;
+    }
 
     /// <summary>Returns whether the receiver is a direct read of the machine clock, which SST2010 owns.</summary>
     /// <param name="receiver">The expression the member is read from.</param>
@@ -121,16 +121,10 @@ public sealed class Sst2017UseDateOnlyOrTimeOnlyAnalyzer : DiagnosticAnalyzer
     private static bool ReadsDateTimeProperty(
         SemanticModel model,
         MemberAccessExpressionSyntax access,
-        INamedTypeSymbol? dateTime,
-        CancellationToken cancellationToken)
-    {
-        if (dateTime is null || model.GetSymbolInfo(access, cancellationToken).Symbol is not IPropertySymbol { IsStatic: false } property)
-        {
-            return false;
-        }
-
-        return SymbolEqualityComparer.Default.Equals(property.ContainingType, dateTime);
-    }
+        INamedTypeSymbol dateTime,
+        CancellationToken cancellationToken) =>
+        model.GetSymbolInfo(access, cancellationToken).Symbol is IPropertySymbol { IsStatic: false } property
+            && SymbolEqualityComparer.Default.Equals(property.ContainingType, dateTime);
 
     /// <summary>The types this rule can suggest, resolved once per compilation.</summary>
     /// <param name="DateTime">The <c>System.DateTime</c> symbol, or <see langword="null"/>.</param>

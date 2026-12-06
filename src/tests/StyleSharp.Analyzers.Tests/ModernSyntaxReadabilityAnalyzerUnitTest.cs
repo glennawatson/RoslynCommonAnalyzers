@@ -85,6 +85,45 @@ public class ModernSyntaxReadabilityAnalyzerUnitTest
         await test.RunAsync(cancellationToken);
     }
 
+    /// <summary>Checks ReadOnlySpan lookalikes without an accessible parameterless instance ToArray method block array UTF-8 replacements.</summary>
+    /// <param name="members">The source-defined ReadOnlySpan members.</param>
+    /// <returns>A task representing the asynchronous test.</returns>
+    [Test]
+    [Arguments("")]
+    [Arguments("public int ToArray;")]
+    [Arguments("public static T[] ToArray() => null;")]
+    [Arguments("public U[] ToArray<U>() => null;")]
+    [Arguments("public T[] ToArray(int count) => null;")]
+    [Arguments("public int ToArray() => 0;")]
+    [Arguments("public int[] ToArray() => null;")]
+    [Arguments("private T[] ToArray() => null;")]
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    public Task Utf8ArrayReplacementRequiresMatchingSpanToArrayMethodAsync(string members)
+    {
+        var test = new VerifyModernSyntaxReadability.Test
+        {
+            ReferenceAssemblies = AnalyzerFrameworks.NetStandard20,
+            CompilerDiagnostics = CompilerDiagnostics.None,
+            TestCode = $$"""
+                namespace System
+                {
+                    public readonly ref struct ReadOnlySpan<T>
+                    {
+                        {{members}}
+                    }
+                }
+
+                class C
+                {
+                    byte[] Encode() => System.Text.Encoding.UTF8.GetBytes("GET");
+                }
+                """,
+        };
+        test.SolutionTransforms.Add(static (solution, projectId) =>
+            solution.WithProjectParseOptions(projectId, new CSharpParseOptions(LanguageVersion.CSharp11)));
+        return test.RunAsync(CancellationToken.None);
+    }
+
     /// <summary>Checks a return statement inside GetHashCode is rewritten like an expression body.</summary>
     /// <returns>A task representing the asynchronous test.</returns>
     [Test]

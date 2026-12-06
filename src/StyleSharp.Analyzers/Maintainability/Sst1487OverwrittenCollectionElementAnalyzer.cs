@@ -163,11 +163,6 @@ public sealed class Sst1487OverwrittenCollectionElementAnalyzer : DiagnosticAnal
         }
 
         var arguments = access.ArgumentList.Arguments;
-        if (arguments.Count == 0)
-        {
-            return false;
-        }
-
         for (var i = 0; i < arguments.Count; i++)
         {
             var argument = arguments[i];

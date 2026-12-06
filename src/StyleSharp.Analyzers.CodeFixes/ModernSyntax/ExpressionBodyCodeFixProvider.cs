@@ -62,11 +62,13 @@ public sealed class ExpressionBodyCodeFixProvider : CodeFixProvider
     /// <param name="document">The document being fixed.</param>
     /// <param name="root">The syntax root.</param>
     /// <param name="diagnostic">The diagnostic to fix.</param>
-    /// <returns>The updated document, or the original document when the shape no longer matches.</returns>
-    private static Document Apply(Document document, SyntaxNode root, Diagnostic diagnostic) =>
-        TryRewrite(root, OptionsFor(document, root), diagnostic) is { } edit
-            ? document.WithSyntaxRoot(root.ReplaceNode(edit.Original, edit.Replacement))
-            : document;
+    /// <returns>The updated document.</returns>
+    /// <remarks>Only runs for a diagnostic <see cref="CanRewrite"/> accepted against this same root.</remarks>
+    private static Document Apply(Document document, SyntaxNode root, Diagnostic diagnostic)
+    {
+        var edit = TryRewrite(root, OptionsFor(document, root), diagnostic)!.Value;
+        return document.WithSyntaxRoot(root.ReplaceNode(edit.Original, edit.Replacement));
+    }
 
     /// <summary>Gets the configuration that applies to a document's syntax tree.</summary>
     /// <param name="document">The document being fixed.</param>
@@ -102,37 +104,38 @@ public sealed class ExpressionBodyCodeFixProvider : CodeFixProvider
         root.FindToken(diagnostic.Location.SourceSpan.Start).Parent switch
         {
             MethodDeclarationSyntax method when ExpressionBodyAnalyzer.TryGetMethodExpression(method, out var expression)
-                => Replace(method, options, ToExpressionBody(method, expression)),
+                => Replace(method, method.Body!, options, ToExpressionBody(method, expression)),
 
             ConstructorDeclarationSyntax constructor when ExpressionBodyAnalyzer.TryGetConstructorExpression(constructor, out var expression)
-                => Replace(constructor, options, ToExpressionBody(constructor, expression)),
+                => Replace(constructor, constructor.Body!, options, ToExpressionBody(constructor, expression)),
 
             OperatorDeclarationSyntax declared when ExpressionBodyAnalyzer.TryGetOperatorExpression(declared, out var expression)
-                => Replace(declared, options, ToExpressionBody(declared, expression)),
+                => Replace(declared, declared.Body!, options, ToExpressionBody(declared, expression)),
 
             ConversionOperatorDeclarationSyntax conversion when ExpressionBodyAnalyzer.TryGetConversionOperatorExpression(conversion, out var expression)
-                => Replace(conversion, options, ToExpressionBody(conversion, expression)),
+                => Replace(conversion, conversion.Body!, options, ToExpressionBody(conversion, expression)),
 
             PropertyDeclarationSyntax property when ExpressionBodyAnalyzer.TryGetPropertyExpression(property, out var expression)
-                => Replace(property, options, ToExpressionBody(property, expression)),
+                => Replace(property, property.AccessorList!, options, ToExpressionBody(property, expression)),
 
             IndexerDeclarationSyntax indexer when ExpressionBodyAnalyzer.TryGetIndexerExpression(indexer, out var expression)
-                => Replace(indexer, options, ToExpressionBody(indexer, expression)),
+                => Replace(indexer, indexer.AccessorList!, options, ToExpressionBody(indexer, expression)),
 
             LocalFunctionStatementSyntax localFunction when ExpressionBodyAnalyzer.TryGetLocalFunctionExpression(localFunction, out var expression)
-                => Replace(localFunction, options, ToExpressionBody(localFunction, expression)),
+                => Replace(localFunction, localFunction.Body!, options, ToExpressionBody(localFunction, expression)),
 
             _ => null,
         };
 
     /// <summary>Pairs a member with its expression-bodied rewrite, laid out to fit the line budget.</summary>
     /// <param name="original">The member as it was written.</param>
+    /// <param name="originalBody">The block body or accessor list the member was written with.</param>
     /// <param name="options">The tree's configuration.</param>
     /// <param name="rewritten">The member already carrying its expression body.</param>
     /// <returns>The nodes to swap.</returns>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    private static NodeReplacement Replace(SyntaxNode original, AnalyzerConfigOptions options, SyntaxNode rewritten) =>
-        new(original, Layout(original, options, rewritten));
+    private static NodeReplacement Replace(SyntaxNode original, SyntaxNode originalBody, AnalyzerConfigOptions options, SyntaxNode rewritten) =>
+        new(original, Layout(original, originalBody, options, rewritten));
 
     /// <summary>Replaces the block with an expression body while preserving the other children.</summary>
     /// <param name="method">The original member.</param>
@@ -259,37 +262,19 @@ public sealed class ExpressionBodyCodeFixProvider : CodeFixProvider
             Arrow(expression),
             Semicolon(localFunction.Body!.CloseBraceToken));
 
-    /// <summary>Gets the block body or accessor list a member was written with.</summary>
-    /// <param name="original">The member as it was written.</param>
-    /// <returns>The body, or <see langword="null"/> when the member has neither.</returns>
-    private static SyntaxNode? OriginalBody(SyntaxNode original)
-    {
-        foreach (var child in original.ChildNodes())
+    /// <summary>Gets the expression body clause of a rewritten member.</summary>
+    /// <param name="member">The rewritten member, carrying an expression body.</param>
+    /// <returns>The arrow clause.</returns>
+    private static ArrowExpressionClauseSyntax GetArrow(SyntaxNode member) =>
+        member switch
         {
-            if (child is BlockSyntax or AccessorListSyntax)
-            {
-                return child;
-            }
-        }
+            BaseMethodDeclarationSyntax method => method.ExpressionBody!,
+            PropertyDeclarationSyntax property => property.ExpressionBody!,
+            IndexerDeclarationSyntax indexer => indexer.ExpressionBody!,
 
-        return null;
-    }
-
-    /// <summary>Gets a member's expression body clause.</summary>
-    /// <param name="member">The member to inspect.</param>
-    /// <returns>The arrow clause, or <see langword="null"/> when the member has none.</returns>
-    private static ArrowExpressionClauseSyntax? ArrowOf(SyntaxNode member)
-    {
-        foreach (var child in member.ChildNodes())
-        {
-            if (child is ArrowExpressionClauseSyntax arrow)
-            {
-                return arrow;
-            }
-        }
-
-        return null;
-    }
+            // Local functions are the only other member kind this fix rewrites.
+            _ => ((LocalFunctionStatementSyntax)member).ExpressionBody!,
+        };
 
     /// <summary>Builds the arrow clause for the collapsed body.</summary>
     /// <param name="expression">The surviving expression.</param>
@@ -309,6 +294,7 @@ public sealed class ExpressionBodyCodeFixProvider : CodeFixProvider
 
     /// <summary>Lays the new expression body out, wrapping it when one line would run past the maximum.</summary>
     /// <param name="original">The member as it was written.</param>
+    /// <param name="originalBody">The block body or accessor list the member was written with.</param>
     /// <param name="options">The tree's configuration.</param>
     /// <param name="rewritten">The member already carrying its expression body.</param>
     /// <returns>The member laid out to fit the line budget.</returns>
@@ -317,10 +303,10 @@ public sealed class ExpressionBodyCodeFixProvider : CodeFixProvider
     /// signature's line. The break goes where <c>stylesharp.arrow_token_new_line</c> says, so the wrap does
     /// not simply trade this rule's diagnostic for SST1527's.
     /// </remarks>
-    private static SyntaxNode Layout(SyntaxNode original, AnalyzerConfigOptions options, SyntaxNode rewritten)
+    private static SyntaxNode Layout(SyntaxNode original, SyntaxNode originalBody, AnalyzerConfigOptions options, SyntaxNode rewritten)
     {
         var collapsed = Collapse(rewritten);
-        if (JoinedLineFits(original, rewritten, options))
+        if (JoinedLineFits(original, originalBody, rewritten, options))
         {
             return collapsed;
         }
@@ -340,25 +326,18 @@ public sealed class ExpressionBodyCodeFixProvider : CodeFixProvider
 
     /// <summary>Returns whether the signature and the expression fit on one line together.</summary>
     /// <param name="original">The member as it was written.</param>
+    /// <param name="originalBody">The block body or accessor list the member was written with.</param>
     /// <param name="rewritten">The member already carrying its expression body.</param>
     /// <param name="options">The tree's configuration.</param>
     /// <returns><see langword="true"/> when the joined line stays within the maximum.</returns>
-    private static bool JoinedLineFits(SyntaxNode original, SyntaxNode rewritten, AnalyzerConfigOptions options)
+    private static bool JoinedLineFits(SyntaxNode original, SyntaxNode originalBody, SyntaxNode rewritten, AnalyzerConfigOptions options)
     {
-        if (OriginalBody(original) is not { } body || ArrowOf(rewritten) is not { } arrow)
-        {
-            return true;
-        }
-
-        var expression = arrow.Expression;
+        var expression = GetArrow(rewritten).Expression;
         var text = original.SyntaxTree.GetText();
-        var signatureEnd = body.GetFirstToken().GetPreviousToken().Span.End;
-        var line = text.Lines.GetLineFromPosition(signatureEnd);
-        while (signatureEnd > line.Start && char.IsWhiteSpace(text[signatureEnd - 1]))
-        {
-            signatureEnd--;
-        }
 
+        // Span excludes trailing trivia, so the token preceding the body ends at the last signature character.
+        var signatureEnd = originalBody.GetFirstToken().GetPreviousToken().Span.End;
+        var line = text.Lines.GetLineFromPosition(signatureEnd);
         var signatureLength = signatureEnd - line.Start;
 
         var expressionText = expression.ToString();
@@ -410,25 +389,16 @@ public sealed class ExpressionBodyCodeFixProvider : CodeFixProvider
     /// <param name="member">The member carrying an expression body.</param>
     /// <param name="previousTrailing">The trailing trivia for the token before the arrow.</param>
     /// <param name="arrowTrailing">The trailing trivia for the arrow.</param>
-    /// <returns>The member with the arrow laid out, or unchanged when it has no expression body.</returns>
+    /// <returns>The member with the arrow laid out.</returns>
     private static SyntaxNode ReplaceArrow(SyntaxNode member, in SyntaxTriviaList previousTrailing, in SyntaxTriviaList arrowTrailing)
     {
-        foreach (var child in member.ChildNodes())
-        {
-            if (child is not ArrowExpressionClauseSyntax arrow)
-            {
-                continue;
-            }
-
-            var previous = arrow.ArrowToken.GetPreviousToken();
-            var replacedPrevious = previous.WithTrailingTrivia(previousTrailing);
-            var replacedArrow = arrow.ArrowToken.WithTrailingTrivia(arrowTrailing);
-            return member.ReplaceTokens(
-                [previous, arrow.ArrowToken],
-                (original, _) => original == previous ? replacedPrevious : replacedArrow);
-        }
-
-        return member;
+        var arrow = GetArrow(member);
+        var previous = arrow.ArrowToken.GetPreviousToken();
+        var replacedPrevious = previous.WithTrailingTrivia(previousTrailing);
+        var replacedArrow = arrow.ArrowToken.WithTrailingTrivia(arrowTrailing);
+        return member.ReplaceTokens(
+            [previous, arrow.ArrowToken],
+            (original, _) => original == previous ? replacedPrevious : replacedArrow);
     }
 
     /// <summary>Pulls the arrow up beside the signature by collapsing the whitespace that preceded the old brace.</summary>
@@ -436,18 +406,8 @@ public sealed class ExpressionBodyCodeFixProvider : CodeFixProvider
     /// <returns>The member with a single space before its arrow, keeping any comment that was there.</returns>
     private static SyntaxNode Collapse(SyntaxNode member)
     {
-        foreach (var child in member.ChildNodes())
-        {
-            if (child is not ArrowExpressionClauseSyntax arrow)
-            {
-                continue;
-            }
-
-            var previous = arrow.ArrowToken.GetPreviousToken();
-            return member.ReplaceToken(previous, previous.WithTrailingTrivia(SingleSpaceKeepingComments(previous.TrailingTrivia)));
-        }
-
-        return member;
+        var previous = GetArrow(member).ArrowToken.GetPreviousToken();
+        return member.ReplaceToken(previous, previous.WithTrailingTrivia(SingleSpaceKeepingComments(previous.TrailingTrivia)));
     }
 
     /// <summary>Reduces a token's trailing trivia to a single space, keeping any comment it carried.</summary>

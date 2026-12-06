@@ -22,5 +22,6 @@ public class Sst1146ConditionalOnNewLineCodeFixProviderCoverageTests
         var changes = new List<TextChange>();
         Sst1146ConditionalOnNewLineCodeFixProvider.RegisterTextChanges(await tree.GetTextAsync(), root, diagnostic, changes);
         await Assert.That(changes.Count).IsEqualTo(0);
+        await StaleDiagnosticCodeFixProbe.AssertIgnoredAsync<Sst1146ConditionalOnNewLineCodeFixProvider>("class [|C|] { }", "SST1146");
     }
 }

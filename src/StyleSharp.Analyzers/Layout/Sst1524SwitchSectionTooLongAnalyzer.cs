@@ -37,11 +37,6 @@ public sealed class Sst1524SwitchSectionTooLongAnalyzer : DiagnosticAnalyzer
     private static void Analyze(SyntaxNodeAnalysisContext context)
     {
         var section = (SwitchSectionSyntax)context.Node;
-        if (section.Labels.Count == 0)
-        {
-            return;
-        }
-
         var options = context.Options.AnalyzerConfigOptionsProvider.GetOptions(section.SyntaxTree);
         var maximum = SizeLimitOptions.ReadMaxSwitchSectionLines(options);
         var text = section.SyntaxTree.GetText(context.CancellationToken);

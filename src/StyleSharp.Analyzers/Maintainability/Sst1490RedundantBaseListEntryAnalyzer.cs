@@ -148,11 +148,8 @@ public sealed class Sst1490RedundantBaseListEntryAnalyzer : DiagnosticAnalyzer
         TypeDeclarationSyntax declaration,
         in SyntaxNodeAnalysisContext context)
     {
-        if (context.SemanticModel.GetDeclaredSymbol(declaration, context.CancellationToken) is not { } type)
-        {
-            return true;
-        }
-
+        // A type declaration always declares a type.
+        var type = context.SemanticModel.GetDeclaredSymbol(declaration, context.CancellationToken)!;
         if (MappingDiffersFromBaseClass(type, baseClass, candidate, context.CancellationToken))
         {
             return true;

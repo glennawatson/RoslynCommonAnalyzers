@@ -48,7 +48,7 @@ public sealed class Sst1666DocumentationElementOrderAnalyzer : DiagnosticAnalyze
             DocumentationRules.DocumentationElementOrder,
             outOfOrder.SyntaxTree,
             outOfOrder.Span,
-            DocumentationElementOrder.NameOf(outOfOrder) ?? string.Empty,
+            DocumentationElementOrder.NameOf(outOfOrder)!,
             shouldPrecede));
     }
 }

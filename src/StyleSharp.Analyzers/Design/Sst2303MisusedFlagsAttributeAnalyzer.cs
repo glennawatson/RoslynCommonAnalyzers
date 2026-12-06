@@ -106,10 +106,6 @@ public sealed class Sst2303MisusedFlagsAttributeAnalyzer : DiagnosticAnalyzer
     /// <param name="member">The enum member.</param>
     /// <param name="cancellationToken">A token that cancels the operation.</param>
     /// <returns><see langword="true"/> when the declaration carries an initializer.</returns>
-    private static bool HasExplicitValue(ISymbol member, CancellationToken cancellationToken)
-    {
-        var references = member.DeclaringSyntaxReferences;
-        return !references.IsEmpty
-            && references[0].GetSyntax(cancellationToken) is EnumMemberDeclarationSyntax { EqualsValue: not null };
-    }
+    private static bool HasExplicitValue(ISymbol member, CancellationToken cancellationToken) =>
+        ((EnumMemberDeclarationSyntax)member.DeclaringSyntaxReferences[0].GetSyntax(cancellationToken)).EqualsValue is not null;
 }

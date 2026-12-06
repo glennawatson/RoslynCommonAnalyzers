@@ -48,6 +48,17 @@ public class Sst2325AsyncValidatesAfterAwaitAnalyzerCoverageTests
                 public void ThrowIfBad(string value)
                 {
                 }
+
+                public static void ThrowIfMissing(string value)
+                {
+                }
+            }
+
+            static class ArgumentGuard
+            {
+                public static void ThrowIfMissing(string value)
+                {
+                }
             }
 
             class C
@@ -60,10 +71,45 @@ public class Sst2325AsyncValidatesAfterAwaitAnalyzerCoverageTests
                         throw new Boxed<int>();
                     }
 
+                    if (value.Length == 0)
+                    {
+                        throw new InvalidOperationException();
+                    }
+
                     Make().ThrowIfBad(value);
+                    Checker.ThrowIfMissing(value);
+                    ArgumentGuard.ThrowIfMissing(value);
                 }
 
                 static Checker Make() => new Checker();
+            }
+            """);
+
+    /// <summary>Checks that a two-way branch and an ordinary assignment are not argument guards.</summary>
+    /// <returns>The verification task.</returns>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    [Test]
+    public Task TwoWayBranchAndAssignmentAreCleanAsync() =>
+        RunAsync("""
+            using System;
+            using System.Threading.Tasks;
+
+            class C
+            {
+                async Task M(string value)
+                {
+                    await Task.Delay(1);
+                    if (value.Length > 10)
+                    {
+                        throw new ArgumentException(nameof(value));
+                    }
+                    else
+                    {
+                        Console.WriteLine(value);
+                    }
+
+                    _ = value.Length;
+                }
             }
             """);
 

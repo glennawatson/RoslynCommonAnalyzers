@@ -103,17 +103,16 @@ public sealed class Psh1307VolatileInterlockedFieldAnalyzer : DiagnosticAnalyzer
     /// <param name="node">The node to test.</param>
     /// <param name="type">The type declaration being scanned.</param>
     /// <returns><see langword="false"/> for nodes inside nested types, which get their own scan.</returns>
+    /// <remarks>The node comes from a scan of the type, so the walk always reaches a type declaration.</remarks>
     private static bool IsDirectlyInType(SyntaxNode node, TypeDeclarationSyntax type)
     {
-        for (var current = node.Parent; current is not null; current = current.Parent)
+        for (var current = node.Parent!;; current = current.Parent!)
         {
             if (current is TypeDeclarationSyntax found)
             {
                 return found == type;
             }
         }
-
-        return false;
     }
 
     /// <summary>Scans one type for interlocked targets and reports their plain accesses.</summary>
@@ -269,11 +268,8 @@ public sealed class Psh1307VolatileInterlockedFieldAnalyzer : DiagnosticAnalyzer
         List<ExpressionSyntax> usages,
         HashSet<string> targets)
     {
-        if (context.SemanticModel.GetDeclaredSymbol(containingType, context.CancellationToken) is not { } typeSymbol)
-        {
-            return;
-        }
-
+        // A type declaration always declares a type.
+        var typeSymbol = context.SemanticModel.GetDeclaredSymbol(containingType, context.CancellationToken)!;
         foreach (var usage in usages)
         {
             if (!targets.Contains(GetUsageName(usage))

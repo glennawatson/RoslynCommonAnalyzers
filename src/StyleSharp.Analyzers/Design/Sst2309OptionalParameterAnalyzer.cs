@@ -129,7 +129,7 @@ public sealed class Sst2309OptionalParameterAnalyzer : DiagnosticAnalyzer
         var attributes = parameter.GetAttributes();
         for (var i = 0; i < attributes.Length; i++)
         {
-            var name = attributes[i].AttributeClass?.Name;
+            var name = attributes[i].AttributeClass!.Name;
             if (name is "CallerMemberNameAttribute"
                 or "CallerFilePathAttribute"
                 or "CallerLineNumberAttribute"

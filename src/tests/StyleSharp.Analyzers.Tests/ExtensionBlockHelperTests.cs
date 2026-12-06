@@ -134,6 +134,9 @@ public class ExtensionBlockHelperTests
         await Assert.That(ExtensionBlockHelper.IsExtensionContainer(model.GetDeclaredSymbol(extension))).IsTrue();
         await Assert.That(ExtensionBlockHelper.IsExtensionContainer(model.GetDeclaredSymbol(outer))).IsFalse();
         await Assert.That(ExtensionBlockHelper.IsExtensionContainer(null)).IsFalse();
+        await Assert.That(ExtensionBlockHelper.IsExtensionContainerMetadataName("<>E__0")).IsTrue();
+        await Assert.That(ExtensionBlockHelper.IsExtensionContainerMetadataName("<M>$0")).IsTrue();
+        await Assert.That(ExtensionBlockHelper.IsExtensionContainerMetadataName("<>c")).IsFalse();
     }
 
     /// <summary>Parses one extension block inside a static class.</summary>

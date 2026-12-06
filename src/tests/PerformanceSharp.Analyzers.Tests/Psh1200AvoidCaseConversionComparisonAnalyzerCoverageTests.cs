@@ -104,6 +104,22 @@ public class Psh1200AvoidCaseConversionComparisonAnalyzerCoverageTests
             }
             """);
 
+    /// <summary>Verifies a conversion on a receiver that does not bind, while the code is being written, is left alone.</summary>
+    /// <returns>A task that represents the asynchronous test operation.</returns>
+    [Test]
+    public async Task UnboundConversionIsCleanAsync()
+    {
+        const string Source = """
+            public class C
+            {
+                public bool M(string text) => missing.ToLower() == text.ToLower();
+            }
+            """;
+        var test = new Verify.Test { ReferenceAssemblies = AnalyzerFrameworks.Net90, TestCode = Source, CompilerDiagnostics = Microsoft.CodeAnalysis.Testing.CompilerDiagnostics.None };
+
+        await test.RunAsync(CancellationToken.None);
+    }
+
     /// <summary>Runs an analyzer verification against the .NET 9 reference assemblies.</summary>
     /// <param name="source">The source with diagnostic markup.</param>
     /// <returns>A task that represents the asynchronous test operation.</returns>

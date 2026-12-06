@@ -157,14 +157,12 @@ public sealed class Psh1112SeedCollectionFromSourceAnalyzer : DiagnosticAnalyzer
             return;
         }
 
-        var resolved = types.Get();
-        if (resolved[0] is not { } listType || resolved[1] is not { } hashSetType)
+        var methodName = ((MemberAccessExpressionSyntax)invocation.Expression).Name.Identifier.ValueText;
+        if (types.Get()[methodName == AddRangeMethodName ? 0 : 1] is not { } expectedType)
         {
             return;
         }
 
-        var methodName = ((MemberAccessExpressionSyntax)invocation.Expression).Name.Identifier.ValueText;
-        var expectedType = methodName == AddRangeMethodName ? listType : hashSetType;
         if (context.SemanticModel.GetTypeInfo(creation, context.CancellationToken).Type is not INamedTypeSymbol createdType
             || !SymbolEqualityComparer.Default.Equals(createdType.OriginalDefinition, expectedType))
         {

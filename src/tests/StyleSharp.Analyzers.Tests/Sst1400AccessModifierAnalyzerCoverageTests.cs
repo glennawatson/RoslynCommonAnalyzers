@@ -59,6 +59,13 @@ public class Sst1400AccessModifierAnalyzerCoverageTests
     [Test]
     public Task TopLevelTypeWithoutModifierIsReportedAsync() =>
         Verify.VerifyAnalyzerAsync("""
+            namespace Sample
+            {
+                class {|SST1400:InNamespace|}
+                {
+                }
+            }
+
             class {|SST1400:C|}
             {
             }

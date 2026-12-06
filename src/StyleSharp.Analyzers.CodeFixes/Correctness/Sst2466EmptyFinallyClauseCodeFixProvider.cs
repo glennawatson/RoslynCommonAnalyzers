@@ -28,7 +28,7 @@ public sealed class Sst2466EmptyFinallyClauseCodeFixProvider : CodeFixProvider
             context,
             "Remove the empty finally clause",
             nameof(Sst2466EmptyFinallyClauseCodeFixProvider),
-            static (root, diagnostic) => root.FindNode(diagnostic.Location.SourceSpan)?.FirstAncestorOrSelf<TryStatementSyntax>() is { Finally: not null } tryStatement
+            static (root, diagnostic) => root.FindNode(diagnostic.Location.SourceSpan).FirstAncestorOrSelf<TryStatementSyntax>() is { Finally: not null } tryStatement
                 && !DirectiveBoundaries.Cross(tryStatement, tryStatement.Span)
                 ? tryStatement
                 : null,

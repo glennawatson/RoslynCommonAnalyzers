@@ -49,14 +49,15 @@ public sealed class Sst2447DifferenceComparedToZeroAnalyzer : DiagnosticAnalyzer
     /// </remarks>
     internal static string RewrittenOperatorText(SyntaxKind comparison, bool subtractionOnLeft)
     {
+        // GreaterThanOrEqualExpression sits at the top of the contiguous comparison kind range (8668..8673).
         var asWritten = comparison switch
         {
-            SyntaxKind.GreaterThanExpression => ">",
-            SyntaxKind.GreaterThanOrEqualExpression => ">=",
+            SyntaxKind.EqualsExpression => "==",
+            SyntaxKind.NotEqualsExpression => "!=",
             SyntaxKind.LessThanExpression => "<",
             SyntaxKind.LessThanOrEqualExpression => "<=",
-            SyntaxKind.EqualsExpression => "==",
-            _ => "!=",
+            SyntaxKind.GreaterThanExpression => ">",
+            _ => ">=",
         };
 
         return subtractionOnLeft ? asWritten : Mirrored(asWritten);

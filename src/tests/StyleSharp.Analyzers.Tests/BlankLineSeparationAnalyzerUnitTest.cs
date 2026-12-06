@@ -136,4 +136,25 @@ public class BlankLineSeparationAnalyzerUnitTest
                     42;
             }
             """);
+
+    /// <summary>Verifies an arrow whose body is missing, so there is no continuation token, is clean.</summary>
+    /// <returns>A task that represents the asynchronous test operation.</returns>
+    [Test]
+    public async Task ArrowWithMissingBodyIsCleanAsync()
+    {
+        var test = new Verify.Test
+        {
+            TestCode = """
+                public sealed class C
+                {
+                    public int M()
+                        =>
+
+                        ;
+                }
+                """,
+            CompilerDiagnostics = Microsoft.CodeAnalysis.Testing.CompilerDiagnostics.None,
+        };
+        await test.RunAsync(CancellationToken.None);
+    }
 }

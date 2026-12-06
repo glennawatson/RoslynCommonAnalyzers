@@ -43,6 +43,29 @@ public sealed class LinqUsageAnalyzer : DiagnosticAnalyzer
         context.RegisterSyntaxNodeAction(AnalyzeInvocation, SyntaxKind.InvocationExpression);
     }
 
+    /// <summary>Returns whether the method name is a common <see cref="System.Linq.Enumerable"/> operator worth screening semantically.</summary>
+    /// <param name="name">The method name.</param>
+    /// <returns><see langword="true"/> when the method can be a LINQ iterator or terminal call.</returns>
+    /// <remarks>
+    /// The names are grouped by the operator family they belong to, so a new operator lands beside the ones it
+    /// behaves like rather than at the end of one flat list.
+    /// </remarks>
+    internal static bool IsHotPathLinqMethodName(string name) =>
+        IsAggregateOperatorName(name)
+            || IsElementOperatorName(name)
+            || IsProjectionOperatorName(name)
+            || IsOrderingOperatorName(name)
+            || IsPartitioningOperatorName(name)
+            || IsSetOperatorName(name)
+            || IsGroupingOperatorName(name);
+
+    /// <summary>Returns whether the terminal method has an overload that accepts a predicate.</summary>
+    /// <param name="name">The method name.</param>
+    /// <returns><see langword="true"/> for terminal calls with predicate overloads.</returns>
+    internal static bool IsPredicateTerminalName(string name) =>
+        name is "Any" or "Count" or "First" or "FirstOrDefault" or "Last" or "LastOrDefault"
+            or "Single" or "SingleOrDefault";
+
     /// <summary>Reports LINQ chain simplifications and hot-path LINQ calls for one invocation.</summary>
     /// <param name="context">The syntax context.</param>
     private static void AnalyzeInvocation(SyntaxNodeAnalysisContext context)
@@ -213,21 +236,15 @@ public sealed class LinqUsageAnalyzer : DiagnosticAnalyzer
     {
         switch (invocation.Expression)
         {
-            case MemberAccessExpressionSyntax { Name: { } memberName }:
+            case MemberAccessExpressionSyntax memberAccess:
                 {
-                    name = memberName;
+                    name = memberAccess.Name;
                     return true;
                 }
 
-            case IdentifierNameSyntax identifier:
+            case SimpleNameSyntax simpleName:
                 {
-                    name = identifier;
-                    return true;
-                }
-
-            case GenericNameSyntax generic:
-                {
-                    name = generic;
+                    name = simpleName;
                     return true;
                 }
 
@@ -238,22 +255,6 @@ public sealed class LinqUsageAnalyzer : DiagnosticAnalyzer
                 }
         }
     }
-
-    /// <summary>Returns whether the method name is a common <see cref="System.Linq.Enumerable"/> operator worth screening semantically.</summary>
-    /// <param name="name">The method name.</param>
-    /// <returns><see langword="true"/> when the method can be a LINQ iterator or terminal call.</returns>
-    /// <remarks>
-    /// The names are grouped by the operator family they belong to, so a new operator lands beside the ones it
-    /// behaves like rather than at the end of one flat list.
-    /// </remarks>
-    private static bool IsHotPathLinqMethodName(string name) =>
-        IsAggregateOperatorName(name)
-            || IsElementOperatorName(name)
-            || IsProjectionOperatorName(name)
-            || IsOrderingOperatorName(name)
-            || IsPartitioningOperatorName(name)
-            || IsSetOperatorName(name)
-            || IsGroupingOperatorName(name);
 
     /// <summary>Returns whether the name is an operator that folds the whole sequence into one value.</summary>
     /// <param name="name">The method name.</param>
@@ -298,13 +299,6 @@ public sealed class LinqUsageAnalyzer : DiagnosticAnalyzer
     /// <returns><see langword="true"/> for the grouping and materialization operators.</returns>
     private static bool IsGroupingOperatorName(string name) =>
         name is "GroupBy" or "ToArray" or "ToDictionary" or "ToHashSet" or "ToList" or "ToLookup";
-
-    /// <summary>Returns whether the terminal method has an overload that accepts a predicate.</summary>
-    /// <param name="name">The method name.</param>
-    /// <returns><see langword="true"/> for terminal calls with predicate overloads.</returns>
-    private static bool IsPredicateTerminalName(string name) =>
-        name is "Any" or "Count" or "First" or "FirstOrDefault" or "Last" or "LastOrDefault"
-            or "Single" or "SingleOrDefault";
 
     /// <summary>Returns whether the hot-path LINQ rule is enabled for this compilation or tree.</summary>
     /// <param name="context">The syntax context.</param>

@@ -156,6 +156,88 @@ public class Psh1226IterateStringWithoutCopyAnalyzerCoverageTests
             }
             """);
 
+    /// <summary>Verifies names that only look like the local, such as members, named arguments and type names, do not stop the report.</summary>
+    /// <returns>A task that represents the asynchronous test operation.</returns>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    [Test]
+    public Task SameNameThatIsNotTheLocalIsIgnoredAsync() =>
+        VerifyAsync(
+            """
+            namespace Outer
+            {
+                public class chars
+                {
+                }
+            }
+
+            public class chars
+            {
+            }
+
+            public class Holder
+            {
+                public int chars;
+            }
+
+            public class C
+            {
+                public static void N(int chars)
+                {
+                }
+
+                public int M(string text, Holder holder)
+                {
+                    var chars = {|PSH1226:text.ToCharArray()|};
+                    var member = holder.chars;
+                    var binding = holder?.chars;
+                    N(chars: member);
+                    var anonymous = new { chars = binding };
+                    Outer.chars qualified = null;
+                    global::chars aliased = null;
+                    return chars.Length + chars[0] + anonymous.chars.GetValueOrDefault() + (qualified is null ? 0 : 1) + (aliased is null ? 0 : 1);
+                }
+            }
+            """);
+
+    /// <summary>Verifies a <c>ToCharArray</c> declared on a user type is not mistaken for the string one.</summary>
+    /// <returns>A task that represents the asynchronous test operation.</returns>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    [Test]
+    public Task UserToCharArrayIsSilentAsync() =>
+        VerifyAsync(
+            """
+            public class Text
+            {
+                public char[] ToCharArray() => new char[0];
+            }
+
+            public class C
+            {
+                public int M(Text text)
+                {
+                    var chars = text.ToCharArray();
+                    return chars.Length;
+                }
+            }
+            """);
+
+    /// <summary>Verifies a copy read through another member, such as <c>Rank</c>, is left alone.</summary>
+    /// <returns>A task that represents the asynchronous test operation.</returns>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    [Test]
+    public Task CopyReadThroughOtherMemberIsSilentAsync() =>
+        VerifyAsync(
+            """
+            public class C
+            {
+                public int M(string text)
+                {
+                    var chars = text.ToCharArray();
+                    return chars.Rank;
+                }
+            }
+            """);
+
     /// <summary>Runs an analyzer-only verification.</summary>
     /// <param name="source">The source with diagnostic markup.</param>
     /// <returns>A task that represents the asynchronous test operation.</returns>

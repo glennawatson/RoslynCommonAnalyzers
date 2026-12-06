@@ -225,4 +225,32 @@ public class EventNeverRaisedAnalyzerUnitTest
                 public void Start() => _started?.Invoke(this, EventArgs.Empty);
             }
             """);
+
+    /// <summary>Verifies a C# 13 partial event declaration (which declares two syntax references) is treated as accessor-backed and left alone.</summary>
+    /// <returns>A task that represents the asynchronous test operation.</returns>
+    [Test]
+    public async Task PartialEventDeclarationIsCleanAsync()
+    {
+        const string Source = """
+            #nullable enable
+
+            using System;
+
+            public sealed partial class Service
+            {
+                public partial event EventHandler? Started;
+
+                public partial event EventHandler? Started
+                {
+                    add { }
+                    remove { }
+                }
+            }
+            """;
+        var test = new VerifyEventNeverRaised.Test { TestCode = Source };
+        test.SolutionTransforms.Add(static (solution, projectId) =>
+            solution.WithProjectParseOptions(projectId, new Microsoft.CodeAnalysis.CSharp.CSharpParseOptions(Microsoft.CodeAnalysis.CSharp.LanguageVersion.Preview)));
+
+        await test.RunAsync(CancellationToken.None);
+    }
 }

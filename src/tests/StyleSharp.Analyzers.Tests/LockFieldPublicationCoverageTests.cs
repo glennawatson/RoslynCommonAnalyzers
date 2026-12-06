@@ -90,6 +90,7 @@ public class LockFieldPublicationCoverageTests
     [Arguments("C other = this; _ = other?._gate;")]
     [Arguments("_ = _gate?.ToString();")]
     [Arguments("_ = (_gate);")]
+    [Arguments("_ = _gate is null;")]
     public async Task NullConditionalReadIsNotAWriteAsync(string otherUse, CancellationToken cancellationToken)
     {
         var test = new VerifyLockTarget.Test
@@ -111,6 +112,38 @@ public class LockFieldPublicationCoverageTests
                 void Other() { {{otherUse}} }
             }
             """));
+
+        await test.RunAsync(cancellationToken);
+    }
+
+    /// <summary>Verifies non-write unary operators, non-Volatile ref helpers, and unresolved field writes are handled.</summary>
+    /// <param name="cancellationToken">The test cancellation token.</param>
+    /// <returns>A task representing the asynchronous test.</returns>
+    [Test]
+    public async Task NonVolatileRefCallAndUnresolvedReceiverAreHandledAsync(CancellationToken cancellationToken)
+    {
+        var test = new VerifyLockTarget.Test
+        {
+            CompilerDiagnostics = Microsoft.CodeAnalysis.Testing.CompilerDiagnostics.None,
+            TestCode = """
+                using System.Runtime.CompilerServices;
+                using System.Threading;
+
+                class C
+                {
+                    private object _gate;
+                    void Initialize()
+                    {
+                        LazyInitializer.EnsureInitialized(ref _gate);
+                        _ = !_gate;
+                        missing._gate = null;
+                        _ = Unsafe.IsNullRef(in _gate);
+                    }
+
+                    void Use() { lock ({|SST1904:_gate|}) { } }
+                }
+                """,
+        };
 
         await test.RunAsync(cancellationToken);
     }

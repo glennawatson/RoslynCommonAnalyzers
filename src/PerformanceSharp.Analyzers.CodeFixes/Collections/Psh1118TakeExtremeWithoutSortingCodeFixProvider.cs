@@ -55,6 +55,14 @@ public sealed class Psh1118TakeExtremeWithoutSortingCodeFixProvider : CodeFixPro
             .WithAdditionalAnnotations(Microsoft.CodeAnalysis.Formatting.Formatter.Annotation);
     }
 
+    /// <summary>Rewrites the current chain during batch FixAll composition.</summary>
+    /// <param name="current">The current chain node, possibly carrying nested edits.</param>
+    /// <returns>The rewritten chain, or the node unchanged when the shape no longer matches.</returns>
+    internal static SyntaxNode RewriteCurrent(SyntaxNode current) =>
+        current is InvocationExpressionSyntax invocation && Psh1118TakeExtremeWithoutSortingAnalyzer.IsExtremeChainShape(invocation)
+            ? Rewrite(invocation)
+            : current;
+
     /// <summary>Checks applicability without constructing replacement syntax.</summary>
     /// <param name="root">The syntax root.</param>
     /// <param name="diagnostic">The diagnostic to resolve.</param>
@@ -70,14 +78,6 @@ public sealed class Psh1118TakeExtremeWithoutSortingCodeFixProvider : CodeFixPro
         TryGetTerminalInvocation(root, diagnostic) is { } invocation
             ? new NodeReplacement(invocation, Rewrite(invocation), RewriteCurrent)
             : null;
-
-    /// <summary>Rewrites the current chain during batch FixAll composition.</summary>
-    /// <param name="current">The current chain node, possibly carrying nested edits.</param>
-    /// <returns>The rewritten chain, or the node unchanged when the shape no longer matches.</returns>
-    private static SyntaxNode RewriteCurrent(SyntaxNode current) =>
-        current is InvocationExpressionSyntax invocation && Psh1118TakeExtremeWithoutSortingAnalyzer.IsExtremeChainShape(invocation)
-            ? Rewrite(invocation)
-            : current;
 
     /// <summary>Returns the reported terminal invocation when the diagnostic location still covers one.</summary>
     /// <param name="root">The syntax root.</param>

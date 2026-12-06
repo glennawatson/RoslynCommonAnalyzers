@@ -45,12 +45,10 @@ public sealed class Sst2423DisposableReturnedFromUsingAnalyzer : DiagnosticAnaly
     /// <param name="types">The lazily resolved disposal types for this compilation.</param>
     private static void Analyze(in SyntaxNodeAnalysisContext context, LazyCompilationValue<DisposableTypes?> types)
     {
-        var expression = context.Node switch
-        {
-            ReturnStatementSyntax returnStatement => returnStatement.Expression,
-            YieldStatementSyntax yieldStatement => yieldStatement.Expression,
-            _ => null,
-        };
+        // The rule only registers return and yield return statements.
+        var expression = context.Node is ReturnStatementSyntax returnStatement
+            ? returnStatement.Expression
+            : ((YieldStatementSyntax)context.Node).Expression;
 
         switch (expression)
         {

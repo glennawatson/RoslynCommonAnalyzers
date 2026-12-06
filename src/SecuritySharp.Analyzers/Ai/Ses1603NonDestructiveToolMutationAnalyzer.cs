@@ -52,6 +52,21 @@ public sealed class Ses1603NonDestructiveToolMutationAnalyzer : DiagnosticAnalyz
             SyntaxKind.MethodDeclaration);
     }
 
+    /// <summary>Returns whether a method name is an Entity Framework bulk-mutation extension.</summary>
+    /// <param name="name">The method name, or <see langword="null"/> when there is none.</param>
+    /// <returns><see langword="true"/> for a raw-SQL, bulk-delete, or bulk-update extension.</returns>
+    internal static bool IsEntityFrameworkBulkMutation(string? name) => name switch
+    {
+        "ExecuteSqlRaw"
+            or "ExecuteSqlRawAsync"
+            or "ExecuteSqlInterpolated"
+            or "ExecuteSqlInterpolatedAsync"
+            or "ExecuteDelete"
+            or "ExecuteDeleteAsync"
+            or "ExecuteUpdate" or "ExecuteUpdateAsync" => true,
+        _ => false,
+    };
+
     /// <summary>Reports SES1603 for a read-only/non-destructive tool method whose body calls a destructive API.</summary>
     /// <param name="context">The syntax node analysis context.</param>
     /// <param name="symbols">The compilation's tool and sink types, resolved on first demand.</param>
@@ -122,8 +137,8 @@ public sealed class Ses1603NonDestructiveToolMutationAnalyzer : DiagnosticAnalyz
     /// <param name="toolAttribute">The resolved tool marker.</param>
     /// <returns>Whether the bound tool attribute promises safe behaviour.</returns>
     private static bool IsSafeToolAttribute(in SyntaxNodeAnalysisContext context, AttributeSyntax attribute, INamedTypeSymbol toolAttribute) =>
-        context.SemanticModel.GetSymbolInfo(attribute, context.CancellationToken).Symbol is IMethodSymbol { ContainingType: { } attributeType }
-        && TypeRelations.IsOrDerivesFrom(attributeType, toolAttribute)
+        context.SemanticModel.GetSymbolInfo(attribute, context.CancellationToken).Symbol is IMethodSymbol constructor
+        && TypeRelations.IsOrDerivesFrom(constructor.ContainingType, toolAttribute)
         && PromisesSafety(context, attribute);
 
     /// <summary>Finds a safety-hint argument without excluding aliased or derived tool attributes.</summary>
@@ -154,14 +169,10 @@ public sealed class Ses1603NonDestructiveToolMutationAnalyzer : DiagnosticAnalyz
     /// <param name="context">The syntax node analysis context.</param>
     /// <param name="attribute">The bound tool attribute.</param>
     /// <returns><see langword="true"/> when an explicit safety hint is present.</returns>
+    /// <remarks>Only called after <see cref="HasSafetyHint"/> found a hint, so the attribute has an argument list.</remarks>
     private static bool PromisesSafety(in SyntaxNodeAnalysisContext context, AttributeSyntax attribute)
     {
-        if (attribute.ArgumentList is not { } argumentList)
-        {
-            return false;
-        }
-
-        var arguments = argumentList.Arguments;
+        var arguments = attribute.ArgumentList!.Arguments;
         for (var i = 0; i < arguments.Count; i++)
         {
             var argument = arguments[i];
@@ -313,27 +324,12 @@ public sealed class Ses1603NonDestructiveToolMutationAnalyzer : DiagnosticAnalyz
         /// <returns><see langword="true"/> when the callee deletes, overwrites, executes, or persists state.</returns>
         public bool IsDestructive(IMethodSymbol method)
         {
+            // A bound method is always declared in a type.
             var containingType = method.ContainingType;
-            return containingType is not null
-                && (IsFileSystemSink(method.Name, containingType)
-                    || IsProcessSink(method.Name, containingType)
-                    || IsDatabaseSink(method.Name, containingType));
+            return IsFileSystemSink(method.Name, containingType)
+                || IsProcessSink(method.Name, containingType)
+                || IsDatabaseSink(method.Name, containingType);
         }
-
-        /// <summary>Returns whether a method name is an Entity Framework bulk-mutation extension.</summary>
-        /// <param name="name">The method name.</param>
-        /// <returns><see langword="true"/> for a raw-SQL, bulk-delete, or bulk-update extension.</returns>
-        private static bool IsEntityFrameworkBulkMutation(string name) => name switch
-        {
-            "ExecuteSqlRaw"
-                or "ExecuteSqlRawAsync"
-                or "ExecuteSqlInterpolated"
-                or "ExecuteSqlInterpolatedAsync"
-                or "ExecuteDelete"
-                or "ExecuteDeleteAsync"
-                or "ExecuteUpdate" or "ExecuteUpdateAsync" => true,
-            _ => false,
-        };
 
         /// <summary>Returns whether a type is declared in the Entity Framework namespace.</summary>
         /// <param name="type">The containing type of a bound extension method.</param>

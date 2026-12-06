@@ -92,8 +92,7 @@ public sealed class Sst1523MethodTooLongAnalyzer : DiagnosticAnalyzer
     {
         BaseMethodDeclarationSyntax method => method.Body is not null || method.ExpressionBody is not null,
         LocalFunctionStatementSyntax local => local.Body is not null || local.ExpressionBody is not null,
-        AccessorDeclarationSyntax accessor => accessor.Body is not null || accessor.ExpressionBody is not null,
-        _ => false,
+        _ => ((AccessorDeclarationSyntax)node).Body is not null || ((AccessorDeclarationSyntax)node).ExpressionBody is not null,
     };
 
     /// <summary>Gets the token the diagnostic is reported on.</summary>
@@ -106,8 +105,7 @@ public sealed class Sst1523MethodTooLongAnalyzer : DiagnosticAnalyzer
         OperatorDeclarationSyntax @operator => @operator.OperatorKeyword,
         ConversionOperatorDeclarationSyntax conversion => conversion.OperatorKeyword,
         LocalFunctionStatementSyntax local => local.Identifier,
-        AccessorDeclarationSyntax accessor => accessor.Keyword,
-        _ => default,
+        _ => ((AccessorDeclarationSyntax)node).Keyword,
     };
 
     /// <summary>Names the member in the diagnostic message.</summary>
@@ -121,8 +119,7 @@ public sealed class Sst1523MethodTooLongAnalyzer : DiagnosticAnalyzer
         OperatorDeclarationSyntax @operator => $"operator {@operator.OperatorToken.ValueText}",
         ConversionOperatorDeclarationSyntax conversion => $"operator {conversion.Type}",
         LocalFunctionStatementSyntax local => local.Identifier.ValueText,
-        AccessorDeclarationSyntax accessor => DescribeAccessor(accessor),
-        _ => string.Empty,
+        _ => DescribeAccessor((AccessorDeclarationSyntax)node),
     };
 
     /// <summary>Names an accessor by its keyword and the member that owns it.</summary>
@@ -131,14 +128,11 @@ public sealed class Sst1523MethodTooLongAnalyzer : DiagnosticAnalyzer
     private static string DescribeAccessor(AccessorDeclarationSyntax accessor)
     {
         var keyword = accessor.Keyword.ValueText;
-        return accessor.Parent?.Parent is not BasePropertyDeclarationSyntax owner
-            ? keyword
-            : owner switch
+        return (BasePropertyDeclarationSyntax)accessor.Parent!.Parent! switch
         {
             PropertyDeclarationSyntax property => $"{property.Identifier.ValueText}.{keyword}",
             EventDeclarationSyntax @event => $"{@event.Identifier.ValueText}.{keyword}",
-            IndexerDeclarationSyntax => $"this[].{keyword}",
-            _ => keyword,
+            _ => $"this[].{keyword}",
         };
     }
 }

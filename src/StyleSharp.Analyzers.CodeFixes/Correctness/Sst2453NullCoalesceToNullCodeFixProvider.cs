@@ -36,7 +36,7 @@ public sealed class Sst2453NullCoalesceToNullCodeFixProvider : CodeFixProvider
     /// <param name="diagnostic">The diagnostic to resolve.</param>
     /// <returns>Whether the reported shape can be rewritten.</returns>
     private static bool CanRewrite(SyntaxNode root, Diagnostic diagnostic) =>
-        !(root.FindNode(diagnostic.Location.SourceSpan)?.FirstAncestorOrSelf<BinaryExpressionSyntax>()is not { } coalesce
+        !(root.FindNode(diagnostic.Location.SourceSpan).FirstAncestorOrSelf<BinaryExpressionSyntax>()is not { } coalesce
             || !coalesce.IsKind(SyntaxKind.CoalesceExpression));
 
     /// <summary>Resolves the reported coalescing and replaces it with its left operand.</summary>
@@ -44,7 +44,7 @@ public sealed class Sst2453NullCoalesceToNullCodeFixProvider : CodeFixProvider
     /// <param name="diagnostic">The diagnostic to resolve.</param>
     /// <returns>The node to replace, or <see langword="null"/> when the shape no longer matches.</returns>
     private static NodeReplacement? TryRewrite(SyntaxNode root, Diagnostic diagnostic) =>
-        root.FindNode(diagnostic.Location.SourceSpan)?.FirstAncestorOrSelf<BinaryExpressionSyntax>() is not { } coalesce
+        root.FindNode(diagnostic.Location.SourceSpan).FirstAncestorOrSelf<BinaryExpressionSyntax>() is not { } coalesce
             || !coalesce.IsKind(SyntaxKind.CoalesceExpression)
             ? null
             : new NodeReplacement(coalesce, coalesce.Left.WithTriviaFrom(coalesce));

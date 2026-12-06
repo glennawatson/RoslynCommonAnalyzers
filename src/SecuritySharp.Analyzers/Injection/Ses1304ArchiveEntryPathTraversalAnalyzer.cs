@@ -335,8 +335,9 @@ public sealed class Ses1304ArchiveEntryPathTraversalAnalyzer : DiagnosticAnalyze
             return true;
         }
 
+        // The call was matched by its 'Combine' name, so a method it binds to has that name.
         return types.Path is { } path
-            && model.GetSymbolInfo(combineInvocation, cancellationToken).Symbol is IMethodSymbol { Name: CombineMethodName } method
+            && model.GetSymbolInfo(combineInvocation, cancellationToken).Symbol is IMethodSymbol method
             && SymbolEqualityComparer.Default.Equals(method.ContainingType, path);
     }
 
@@ -352,8 +353,8 @@ public sealed class Ses1304ArchiveEntryPathTraversalAnalyzer : DiagnosticAnalyze
             && (string.Equals(methodName, ExtractToFileMethodName, StringComparison.Ordinal)
 
                 // ExtractToFile only reaches here for a Tar entry (the zip surface is filtered by
-                // ShouldReport); it is an instance method on TarEntry, so its container is the resolved type.
-                ? types.TarEntry is { } tar && SymbolEqualityComparer.Default.Equals(method.ContainingType, tar)
+                // ShouldReport), so the Tar entry type resolved; it is an instance method on TarEntry.
+                ? SymbolEqualityComparer.Default.Equals(method.ContainingType, types.TarEntry!)
                 : types.File is { } file && SymbolEqualityComparer.Default.Equals(method.ContainingType, file));
 
     /// <summary>Returns the simple (unqualified) type name of a type syntax used in an object creation.</summary>

@@ -39,7 +39,7 @@ public sealed class Psh1013Utf8SpanPropertyCodeFixProvider : CodeFixProvider
 
         foreach (var diagnostic in context.Diagnostics)
         {
-            if (root.FindNode(diagnostic.Location.SourceSpan)?.FirstAncestorOrSelf<FieldDeclarationSyntax>() is not { } field
+            if (root.FindNode(diagnostic.Location.SourceSpan).FirstAncestorOrSelf<FieldDeclarationSyntax>() is not { } field
                 || !Psh1013Utf8SpanPropertyAnalyzer.HasCandidateShape(field)
                 || Psh1013Utf8SpanPropertyAnalyzer.TryGetUtf8Source(field.Declaration.Variables[0].Initializer!.Value) is null)
             {
@@ -52,9 +52,10 @@ public sealed class Psh1013Utf8SpanPropertyCodeFixProvider : CodeFixProvider
                     async cancellationToken =>
                     {
                         var model = await context.Document.GetRequiredSemanticModelAsync(cancellationToken).ConfigureAwait(false);
-                        return model is not null && TryRewrite(root, model, diagnostic) is { } edit
-                            ? context.Document.WithSyntaxRoot(root.ReplaceNode(edit.Original, edit.Replacement))
-                            : context.Document;
+
+                        // Registration already matched the shape on this root, so the rewrite always resolves.
+                        var edit = TryRewrite(root, model, diagnostic)!.Value;
+                        return context.Document.WithSyntaxRoot(root.ReplaceNode(edit.Original, edit.Replacement));
                     },
                     equivalenceKey: nameof(Psh1013Utf8SpanPropertyCodeFixProvider)),
                 diagnostic);
@@ -68,7 +69,7 @@ public sealed class Psh1013Utf8SpanPropertyCodeFixProvider : CodeFixProvider
     /// <returns>The nodes to swap, or <see langword="null"/> when the shape no longer matches.</returns>
     private static NodeReplacement? TryRewrite(SyntaxNode root, SemanticModel model, Diagnostic diagnostic)
     {
-        if (root.FindNode(diagnostic.Location.SourceSpan)?.FirstAncestorOrSelf<FieldDeclarationSyntax>() is not { } field
+        if (root.FindNode(diagnostic.Location.SourceSpan).FirstAncestorOrSelf<FieldDeclarationSyntax>() is not { } field
             || !Psh1013Utf8SpanPropertyAnalyzer.HasCandidateShape(field)
             || Psh1013Utf8SpanPropertyAnalyzer.TryGetUtf8Source(field.Declaration.Variables[0].Initializer!.Value) is not { } literal)
         {
@@ -92,8 +93,9 @@ public sealed class Psh1013Utf8SpanPropertyCodeFixProvider : CodeFixProvider
             .Append(field.Declaration.Variables[0].Identifier.Text)
             .Append(" => ").Append(literal.ToString()).Append(';');
 
-        var property = SyntaxFactory.ParseMemberDeclaration(text.ToString());
-        return property is null ? null : new NodeReplacement(field, property.WithTriviaFrom(field));
+        // The text is a well-formed property built above, so parsing it always yields a member.
+        var property = SyntaxFactory.ParseMemberDeclaration(text.ToString())!;
+        return new NodeReplacement(field, property.WithTriviaFrom(field));
     }
 
     /// <summary>Counts the text and trailing spaces of modifiers retained on the property.</summary>

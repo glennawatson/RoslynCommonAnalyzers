@@ -20,6 +20,7 @@ public class CancellationTokenScopeCoverageTests
     [Arguments("in CancellationToken token", false)]
     [Arguments("ref CancellationToken token", false)]
     [Arguments("out CancellationToken token", false)]
+    [Arguments("scoped CancellationToken token", true)]
     [Arguments("int token", false)]
     [Arguments("CancellationToken? token", false)]
     public async Task OnlyByValueTokenParametersAreFoundAsync(string parameter, bool expected)

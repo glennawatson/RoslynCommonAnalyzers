@@ -86,4 +86,31 @@ public class Sst2264UseNamedEnumMemberAnalyzerCoverageTests
                 }
             }
             """);
+
+    /// <summary>Verifies keyword-named enum members and generic-nested enum rebinding mismatches stay clean.</summary>
+    /// <returns>A task that represents the asynchronous test operation.</returns>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    [Test]
+    public Task KeywordEnumMemberAndGenericNestedEnumMismatchAreCleanAsync() => VerifyNamedEnum.VerifyAnalyzerAsync(
+            """
+            internal enum KeywordMode
+            {
+                @default = 0,
+            }
+
+            internal class Box<T>
+            {
+                public enum Nested
+                {
+                    Zero = 0,
+                }
+
+                public object M() => (Box<int>.Nested)0;
+            }
+
+            internal class C
+            {
+                public KeywordMode M() => (KeywordMode)0;
+            }
+            """);
 }

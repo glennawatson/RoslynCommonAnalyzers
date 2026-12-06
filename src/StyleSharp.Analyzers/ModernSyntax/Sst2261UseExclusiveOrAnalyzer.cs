@@ -23,8 +23,7 @@ public sealed class Sst2261UseExclusiveOrAnalyzer : DiagnosticAnalyzer
     {
         context.EnableConcurrentExecution();
         context.ConfigureGeneratedCodeAnalysis(GeneratedCodeAnalysisFlags.None);
-        context.RegisterSyntaxNodeAction(Analyze, SyntaxKind.LogicalOrExpression);
-        context.RegisterSyntaxNodeAction(Analyze, SyntaxKind.BitwiseOrExpression);
+        context.RegisterSyntaxNodeAction(Analyze, SyntaxKind.LogicalOrExpression, SyntaxKind.BitwiseOrExpression);
     }
 
     /// <summary>Matches the exclusive-or reimplementation and returns its two operands.</summary>

@@ -62,7 +62,7 @@ public sealed class Sst2410DisposableNeverDisposedCodeFixProvider : CodeFixProvi
         // A using declaration covers every variable it declares, and cannot carry another modifier,
         // so only a single-variable, unmodified declaration is rewritten.
         return root.FindNode(diagnostic.Location.SourceSpan) is VariableDeclaratorSyntax declarator
-            && declarator.Parent?.Parent is LocalDeclarationStatementSyntax statement
+            && declarator.Parent!.Parent is LocalDeclarationStatementSyntax statement
             && LanguageVersions.IsAtLeast(statement, LanguageVersion.CSharp8)
             && statement.UsingKeyword.IsKind(SyntaxKind.None)
             && statement.Modifiers.Count == 0

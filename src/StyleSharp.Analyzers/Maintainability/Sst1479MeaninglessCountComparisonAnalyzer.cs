@@ -322,17 +322,14 @@ public sealed class Sst1479MeaninglessCountComparisonAnalyzer : DiagnosticAnalyz
     /// <returns><see langword="true"/> for an array, string or span length, or a collection count.</returns>
     private static bool IsNonNegativeProperty(IPropertySymbol property, LazyCompilationValue<CountMemberTypes> countTypes)
     {
-        if (property.ContainingType is not { } containing)
-        {
-            return false;
-        }
+        var containing = property.ContainingType;
 
+        // TryGetCountedExpression already restricted the syntactic member name to Length, LongLength, or Count.
         return property.Name switch
         {
             LengthName or LongLengthName => containing.SpecialType is SpecialType.System_Array or SpecialType.System_String
                 || countTypes.Get().IsSpan(containing),
-            CountName => SatisfiesCollectionCount(property, containing),
-            _ => false,
+            _ => SatisfiesCollectionCount(property, containing),
         };
     }
 

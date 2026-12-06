@@ -112,4 +112,27 @@ public class Psh1318AsyncOptionsValidationAnalyzerCoverageTests
                 }
             }
             """);
+
+    /// <summary>Verifies the blocking wait names match exactly, including names of the same length that are not waits.</summary>
+    /// <param name="name">The method name.</param>
+    /// <param name="expected">Whether the name is a blocking wait.</param>
+    /// <returns>A task that represents the asynchronous test operation.</returns>
+    [Test]
+    [Arguments("GetResult", true)]
+    [Arguments("Wait", true)]
+    [Arguments("WaitAll", true)]
+    [Arguments("WaitAny", true)]
+    [Arguments("RunSynchronously", true)]
+    [Arguments("", false)]
+    [Arguments("Wail", false)]
+    [Arguments("Bait", false)]
+    [Arguments("WaitOne", false)]
+    [Arguments("WaitAlL", false)]
+    [Arguments("WaitAnY", false)]
+    [Arguments("GetResulT", false)]
+    [Arguments("SetResult", false)]
+    [Arguments("RunSynchronouslY", false)]
+    [Arguments("Run", false)]
+    public async Task BlockingWaitNamesMatchExactlyAsync(string name, bool expected) =>
+        await Assert.That(Psh1318AsyncOptionsValidationAnalyzer.IsBlockingWaitMethodName(name)).IsEqualTo(expected);
 }

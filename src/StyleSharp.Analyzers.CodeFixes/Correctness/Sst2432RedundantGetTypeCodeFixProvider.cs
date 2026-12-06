@@ -36,7 +36,7 @@ public sealed class Sst2432RedundantGetTypeCodeFixProvider : CodeFixProvider
     /// <param name="diagnostic">The diagnostic to resolve.</param>
     /// <returns>Whether the reported shape can be rewritten.</returns>
     private static bool CanRewrite(SyntaxNode root, Diagnostic diagnostic) =>
-        root.FindNode(diagnostic.Location.SourceSpan)?.FirstAncestorOrSelf<InvocationExpressionSyntax>()is { } invocation
+        root.FindNode(diagnostic.Location.SourceSpan).FirstAncestorOrSelf<InvocationExpressionSyntax>()is { } invocation
             && invocation.Expression is MemberAccessExpressionSyntax;
 
     /// <summary>Resolves the reported invocation and replaces it with its receiver.</summary>
@@ -45,7 +45,7 @@ public sealed class Sst2432RedundantGetTypeCodeFixProvider : CodeFixProvider
     /// <returns>The node to replace, or <see langword="null"/> when the shape no longer matches.</returns>
     private static NodeReplacement? TryRewrite(SyntaxNode root, Diagnostic diagnostic)
     {
-        if (root.FindNode(diagnostic.Location.SourceSpan)?.FirstAncestorOrSelf<InvocationExpressionSyntax>() is not { } invocation
+        if (root.FindNode(diagnostic.Location.SourceSpan).FirstAncestorOrSelf<InvocationExpressionSyntax>() is not { } invocation
             || invocation.Expression is not MemberAccessExpressionSyntax memberAccess)
         {
             return null;

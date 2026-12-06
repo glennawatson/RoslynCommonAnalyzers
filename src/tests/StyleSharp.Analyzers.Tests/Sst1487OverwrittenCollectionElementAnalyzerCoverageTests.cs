@@ -3,6 +3,7 @@
 // See the LICENSE file in the project root for full license information.
 
 using System.Runtime.CompilerServices;
+using Microsoft.CodeAnalysis.Testing;
 using Verify = StyleSharp.Analyzers.Tests.CSharpAnalyzerVerifier<StyleSharp.Analyzers.Sst1487OverwrittenCollectionElementAnalyzer>;
 
 namespace StyleSharp.Analyzers.Tests;
@@ -41,4 +42,24 @@ public class Sst1487OverwrittenCollectionElementAnalyzerCoverageTests
                 }
             }
             """);
+
+    /// <summary>Verifies an empty element-access argument list under syntax recovery is ignored.</summary>
+    /// <returns>A task representing the asynchronous operation.</returns>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    [Test]
+    public Task EmptyElementAccessArgumentsAreCleanAsync() =>
+        new Verify.Test
+        {
+            CompilerDiagnostics = CompilerDiagnostics.None,
+            TestCode = """
+                public class C
+                {
+                    public void M(int[] items)
+                    {
+                        items[] = 1;
+                        items[] = 2;
+                    }
+                }
+                """,
+        }.RunAsync(CancellationToken.None);
 }

@@ -2,6 +2,8 @@
 // Glenn Watson and Contributors licenses this file to you under the MIT license.
 // See the LICENSE file in the project root for full license information.
 
+using System.Runtime.CompilerServices;
+
 namespace StyleSharp.Analyzers;
 
 /// <summary>Reports private instance fields that are assigned only during construction (SST1424).</summary>
@@ -173,13 +175,13 @@ public sealed class Sst1424FieldShouldBeReadonlyAnalyzer : DiagnosticAnalyzer
     /// <param name="model">The semantic model.</param>
     /// <param name="cancellationToken">A token that cancels the operation.</param>
     /// <returns><see langword="true"/> when the access is not provably non-mutating.</returns>
+    /// <remarks>
+    /// Only called once <see cref="IsAccessReceiver"/> has matched, so the parent is the member or element access
+    /// the identifier is the receiver of.
+    /// </remarks>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
     private static bool MutatesReceiver(IdentifierNameSyntax identifier, SemanticModel model, CancellationToken cancellationToken) =>
-        identifier.Parent switch
-        {
-            MemberAccessExpressionSyntax member when member.Expression == identifier => AccessMutatesReceiver(member, model, cancellationToken),
-            ElementAccessExpressionSyntax element when element.Expression == identifier => AccessMutatesReceiver(element, model, cancellationToken),
-            _ => false
-        };
+        AccessMutatesReceiver((ExpressionSyntax)identifier.Parent!, model, cancellationToken);
 
     /// <summary>Returns whether an access on the struct receiver invokes a member that is not provably readonly.</summary>
     /// <param name="access">The member or element access whose receiver is the field.</param>

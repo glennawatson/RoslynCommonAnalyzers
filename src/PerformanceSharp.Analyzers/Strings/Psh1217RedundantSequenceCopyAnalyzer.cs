@@ -248,8 +248,9 @@ public sealed class Psh1217RedundantSequenceCopyAnalyzer : DiagnosticAnalyzer
             ConsumerKind.ForEach => source == SequenceSource.String ? ForEachDisplay : null,
             ConsumerKind.Length => LengthPropertyName,
             ConsumerKind.Indexer => GetIndexerDisplay(context, invocation, source, elementType),
-            ConsumerKind.Argument => GetArgumentConsumerName(context, invocation, source, elementType),
-            _ => null,
+
+            // The caller returned on None, so the remaining kind is Argument.
+            _ => GetArgumentConsumerName(context, invocation, source, elementType),
         };
 
     /// <summary>Returns the indexer display when the element access reads exactly one element.</summary>
@@ -271,12 +272,9 @@ public sealed class Psh1217RedundantSequenceCopyAnalyzer : DiagnosticAnalyzer
         ITypeSymbol? elementType)
     {
         var elementAccess = (ElementAccessExpressionSyntax)invocation.Parent!;
-        var accessType = context.SemanticModel.GetTypeInfo(elementAccess, context.CancellationToken).Type;
-        if (accessType is null)
-        {
-            return null;
-        }
 
+        // An element access always has a type, an error type when it reads nothing usable.
+        var accessType = context.SemanticModel.GetTypeInfo(elementAccess, context.CancellationToken).Type!;
         var reads = source == SequenceSource.String
             ? accessType.SpecialType == SpecialType.System_Char
             : SymbolEqualityComparer.Default.Equals(accessType, elementType);

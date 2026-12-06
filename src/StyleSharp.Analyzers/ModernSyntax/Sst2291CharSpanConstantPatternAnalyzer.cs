@@ -31,24 +31,33 @@ public sealed class Sst2291CharSpanConstantPatternAnalyzer : DiagnosticAnalyzer
             || invocation.ArgumentList.Arguments is not [var argument]
             || !argument.Expression.IsKind(SyntaxKind.StringLiteralExpression)
             || !LanguageVersions.IsAtLeast(invocation, LanguageVersion.CSharp11)
-            || context.SemanticModel.GetSymbolInfo(invocation, context.CancellationToken).Symbol is not IMethodSymbol
-            {
-                ReducedFrom.ContainingType:
-                {
-                    Name: "MemoryExtensions",
-                    ContainingNamespace: { Name: nameof(System), ContainingNamespace.IsGlobalNamespace: true },
-                },
-            }
-            || context.SemanticModel.GetTypeInfo(receiver, context.CancellationToken).Type is not INamedTypeSymbol
-            {
-                Name: "Span" or "ReadOnlySpan",
-                TypeArguments: [{ SpecialType: SpecialType.System_Char }],
-                ContainingNamespace: { Name: nameof(System), ContainingNamespace.IsGlobalNamespace: true },
-            })
+            || !IsMemoryExtensionsCall(context, invocation)
+            || !IsCharacterSpan(context, receiver))
         {
             return;
         }
 
         context.ReportDiagnostic(Diagnostic.Create(ModernSyntaxRules.UseCharSpanConstantPattern, invocation.GetLocation()));
     }
+
+    /// <summary>Checks that the invocation binds to an extension method from System.MemoryExtensions.</summary>
+    /// <param name="context">The invocation's analysis context.</param>
+    /// <param name="invocation">The invocation to bind.</param>
+    /// <returns>Whether the method binds to the expected framework type.</returns>
+    private static bool IsMemoryExtensionsCall(in SyntaxNodeAnalysisContext context, InvocationExpressionSyntax invocation) =>
+        context.SemanticModel.GetSymbolInfo(invocation, context.CancellationToken).Symbol is IMethodSymbol { ReducedFrom: { } reduced }
+        && reduced.ContainingType.Name == "MemoryExtensions"
+        && NamespaceChain.IsTopLevel(reduced.ContainingType.ContainingNamespace, nameof(System));
+
+    /// <summary>Checks for a writable or read-only span of characters.</summary>
+    /// <param name="context">The invocation's analysis context.</param>
+    /// <param name="receiver">The receiver whose type is checked.</param>
+    /// <returns>Whether the receiver is a framework character span.</returns>
+    private static bool IsCharacterSpan(in SyntaxNodeAnalysisContext context, ExpressionSyntax receiver) =>
+        context.SemanticModel.GetTypeInfo(receiver, context.CancellationToken).Type is INamedTypeSymbol
+            {
+                Name: "Span" or "ReadOnlySpan",
+                TypeArguments: [{ SpecialType: SpecialType.System_Char }],
+            } spanType
+        && NamespaceChain.IsTopLevel(spanType.ContainingNamespace, nameof(System));
 }

@@ -123,7 +123,7 @@ public sealed class TypeDesignAnalyzer : DiagnosticAnalyzer
         }
 
         return ModifierListHelper.Contains(type.Modifiers, SyntaxKind.PartialKeyword)
-            && model.GetDeclaredSymbol(type, cancellationToken) is { IsAbstract: true };
+            && model.GetDeclaredSymbol(type, cancellationToken)!.IsAbstract;
     }
 
     /// <summary>Reports SST1432 for a non-static class whose members are all static-compatible.</summary>
@@ -193,16 +193,8 @@ public sealed class TypeDesignAnalyzer : DiagnosticAnalyzer
         SemanticModel model,
         CancellationToken cancellationToken)
     {
-        if (model.GetDeclaredSymbol(declaration, cancellationToken) is not INamedTypeSymbol symbol)
-        {
-            return false;
-        }
-
+        var symbol = model.GetDeclaredSymbol(declaration, cancellationToken)!;
         var references = symbol.DeclaringSyntaxReferences;
-        if (references.IsEmpty)
-        {
-            return false;
-        }
 
         // Only the first part carries the report, so later parts stop after one lookup.
         if (references[0].GetSyntax(cancellationToken) is not ClassDeclarationSyntax first
@@ -311,11 +303,9 @@ public sealed class TypeDesignAnalyzer : DiagnosticAnalyzer
     /// </remarks>
     private static bool MemberMentionsNestedType(in SyntaxNodeAnalysisContext context, MemberDeclarationSyntax member)
     {
-        if (member.Parent is not TypeDeclarationSyntax owner
-            || context.SemanticModel.GetDeclaredSymbol(owner, context.CancellationToken) is not { } ownerSymbol)
-        {
-            return false;
-        }
+        // AnalyzeStaticMember already verified member.Parent is TypeDeclarationSyntax.
+        var owner = (TypeDeclarationSyntax)member.Parent!;
+        var ownerSymbol = context.SemanticModel.GetDeclaredSymbol(owner, context.CancellationToken)!;
 
         var state = new NestedTypeScan(context.SemanticModel, ownerSymbol.OriginalDefinition, context.CancellationToken);
         _ = DescendantTraversalHelper.VisitDescendants<IdentifierNameSyntax, NestedTypeScan>(member, ref state, MatchNestedType);

@@ -111,7 +111,9 @@ public sealed class Ses1507ConflictingAnonymousAuthorizationAnalyzer : Diagnosti
     {
         AttributeSyntax? authorizeAttribute = null;
         var sawAllowAnonymous = false;
-        var declaredAttributes = context.SemanticModel.GetDeclaredSymbol(context.Node, context.CancellationToken)?.GetAttributes() ?? ImmutableArray<AttributeData>.Empty;
+
+        // A method or type declaration always declares a symbol.
+        var declaredAttributes = context.SemanticModel.GetDeclaredSymbol(context.Node, context.CancellationToken)!.GetAttributes();
 
         for (var i = 0; i < attributeLists.Count; i++)
         {

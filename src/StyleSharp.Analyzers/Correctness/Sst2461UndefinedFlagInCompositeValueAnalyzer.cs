@@ -84,23 +84,15 @@ public sealed class Sst2461UndefinedFlagInCompositeValueAnalyzer : DiagnosticAna
     /// </remarks>
     private static ulong? TryGetValue(in SyntaxNodeAnalysisContext context, EnumMemberDeclarationSyntax member)
     {
-        if (context.SemanticModel.GetDeclaredSymbol(member, context.CancellationToken) is not { ConstantValue: { } constant })
-        {
-            return null;
-        }
+        var symbol = context.SemanticModel.GetDeclaredSymbol(member, context.CancellationToken)!;
 
-        try
+        // Every C# enum underlying type other than ulong fits into long without overflow.
+        return symbol.ConstantValue switch
         {
-            return constant switch
-            {
-                ulong value => value,
-                _ => unchecked((ulong)Convert.ToInt64(constant, System.Globalization.CultureInfo.InvariantCulture)),
-            };
-        }
-        catch (OverflowException)
-        {
-            return null;
-        }
+            null => null,
+            ulong value => value,
+            var value => unchecked((ulong)Convert.ToInt64(value, System.Globalization.CultureInfo.InvariantCulture)),
+        };
     }
 
     /// <summary>Gets the index of the lowest set bit.</summary>

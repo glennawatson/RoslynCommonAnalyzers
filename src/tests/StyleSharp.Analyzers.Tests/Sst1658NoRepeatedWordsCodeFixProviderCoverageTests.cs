@@ -22,6 +22,7 @@ public class Sst1658NoRepeatedWordsCodeFixProviderCoverageTests
     [Test]
     [Arguments("class C { int a; [||]}")]
     [Arguments("class C { [|int|] a; }")]
+    [Arguments("[|word|] rest")]
     public async Task UnremovableWordIsIgnoredAsync(string markedSource)
     {
         await StaleDiagnosticCodeFixProbe.AssertIgnoredAsync<Sst1658NoRepeatedWordsCodeFixProvider>(markedSource, DiagnosticId);
@@ -33,7 +34,7 @@ public class Sst1658NoRepeatedWordsCodeFixProviderCoverageTests
         await Assert.That(changes).IsEmpty();
     }
 
-    /// <summary>Checks a repeated word that opens a line is removed together with an optional trailing space.</summary>
+    /// <summary>Checks a repeated word that opens a line is removed with an optional trailing space, and one after a word loses its tab run.</summary>
     /// <param name="markedSource">The source with the repeated word marked.</param>
     /// <param name="expectedLength">The length of the removed span.</param>
     /// <returns>A task representing the asynchronous test.</returns>
@@ -44,6 +45,7 @@ public class Sst1658NoRepeatedWordsCodeFixProviderCoverageTests
     [Arguments("\n[|word|] rest", WordWithSpaceLength)]
     [Arguments("\n[|word|]", WordLength)]
     [Arguments("\n[|word|]x", WordLength)]
+    [Arguments("a\t[|word|]", WordWithSpaceLength)]
     public async Task RepeatedWordAtLineStartIsRemovedAsync(string markedSource, int expectedLength)
     {
         var changes = await StaleDiagnosticCodeFixProbe.CollectTextChangesAsync(

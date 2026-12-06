@@ -248,8 +248,10 @@ public sealed class Sst1486DuplicatedStringLiteralAnalyzer : DiagnosticAnalyzer
         /// </remarks>
         private static bool IsExemptPosition(LiteralExpressionSyntax literal)
         {
+            // A literal always sits inside an attribute, a statement or a member (a global statement counts as one),
+            // and each of those ends the walk, so it never climbs past the root.
             SyntaxNode previous = literal;
-            for (var current = literal.Parent; current is not null; current = current.Parent)
+            for (var current = literal.Parent!;; current = current.Parent!)
             {
                 switch (current)
                 {
@@ -275,8 +277,6 @@ public sealed class Sst1486DuplicatedStringLiteralAnalyzer : DiagnosticAnalyzer
 
                 previous = current;
             }
-
-            return false;
         }
 
         /// <summary>Returns whether an invocation is a <c>nameof</c> operator.</summary>

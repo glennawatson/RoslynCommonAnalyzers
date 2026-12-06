@@ -51,6 +51,14 @@ public sealed class Psh1309UnsafeRegisterAnalyzer : DiagnosticAnalyzer
             && invocation.Expression is MemberAccessExpressionSyntax access
             && access.Name.Identifier.ValueText == RegisterMethodName;
 
+    /// <summary>Resolves the cancellation token type when it supports UnsafeRegister, after a two-argument Register call is found.</summary>
+    /// <param name="compilation">The compilation whose cancellation token type is probed.</param>
+    /// <returns>The supported token type, or <see langword="null"/> when it is unavailable.</returns>
+    internal static INamedTypeSymbol? ResolveTokenType(Compilation compilation) =>
+        compilation.GetTypeByMetadataName("System.Threading.CancellationToken") is { } type && !type.GetMembers(UnsafeRegisterMethodName).IsEmpty
+            ? type
+            : null;
+
     /// <summary>Reports PSH1309 for a Register overload whose UnsafeRegister twin exists.</summary>
     /// <param name="context">The syntax node analysis context.</param>
     /// <param name="tokenType">The lazily resolved cancellation token type.</param>
@@ -73,12 +81,4 @@ public sealed class Psh1309UnsafeRegisterAnalyzer : DiagnosticAnalyzer
             invocation.SyntaxTree,
             invocation.Span));
     }
-
-    /// <summary>Resolves the cancellation token type when it supports UnsafeRegister, after a two-argument Register call is found.</summary>
-    /// <param name="compilation">The compilation whose cancellation token type is probed.</param>
-    /// <returns>The supported token type, or <see langword="null"/> when it is unavailable.</returns>
-    private static INamedTypeSymbol? ResolveTokenType(Compilation compilation) =>
-        compilation.GetTypeByMetadataName("System.Threading.CancellationToken") is { } type && !type.GetMembers(UnsafeRegisterMethodName).IsEmpty
-            ? type
-            : null;
 }

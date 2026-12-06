@@ -30,12 +30,7 @@ public sealed class Sst1302InterfaceNamesMustBeginWithIAnalyzer : DiagnosticAnal
     /// <param name="context">The syntax node analysis context.</param>
     private static void Analyze(SyntaxNodeAnalysisContext context)
     {
-        if (context.Node is not InterfaceDeclarationSyntax declaration)
-        {
-            return;
-        }
-
-        var identifier = declaration.Identifier;
+        var identifier = ((InterfaceDeclarationSyntax)context.Node).Identifier;
         var name = identifier.ValueText;
         if (NamingHelper.BeginsWithCapitalI(name))
         {

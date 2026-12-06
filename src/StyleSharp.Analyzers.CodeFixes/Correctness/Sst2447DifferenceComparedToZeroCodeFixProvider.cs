@@ -37,7 +37,7 @@ public sealed class Sst2447DifferenceComparedToZeroCodeFixProvider : CodeFixProv
     /// <returns>Whether the reported shape can be rewritten.</returns>
     private static bool CanRewrite(SyntaxNode root, Diagnostic diagnostic)
     {
-        if (root.FindNode(diagnostic.Location.SourceSpan)?.FirstAncestorOrSelf<BinaryExpressionSyntax>()is not { } comparison)
+        if (root.FindNode(diagnostic.Location.SourceSpan).FirstAncestorOrSelf<BinaryExpressionSyntax>()is not { } comparison)
         {
             return false;
         }
@@ -55,7 +55,7 @@ public sealed class Sst2447DifferenceComparedToZeroCodeFixProvider : CodeFixProv
     /// <returns>The node to replace, or <see langword="null"/> when the shape no longer matches.</returns>
     private static NodeReplacement? TryRewrite(SyntaxNode root, Diagnostic diagnostic)
     {
-        if (root.FindNode(diagnostic.Location.SourceSpan)?.FirstAncestorOrSelf<BinaryExpressionSyntax>() is not { } comparison)
+        if (root.FindNode(diagnostic.Location.SourceSpan).FirstAncestorOrSelf<BinaryExpressionSyntax>() is not { } comparison)
         {
             return null;
         }

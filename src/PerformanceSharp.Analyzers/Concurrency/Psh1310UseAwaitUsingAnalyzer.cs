@@ -87,14 +87,10 @@ public sealed class Psh1310UseAwaitUsingAnalyzer : DiagnosticAnalyzer
     /// <summary>Rejects declarations with missing initializers before resolving framework symbols.</summary>
     /// <param name="declaration">The candidate resource declaration.</param>
     /// <returns>True when every resource has an initializer.</returns>
+    /// <remarks>The parser always produces at least one declarator, a missing one while the code is being typed.</remarks>
     private static bool HasInitializers(VariableDeclarationSyntax declaration)
     {
         var variables = declaration.Variables;
-        if (variables.Count == 0)
-        {
-            return false;
-        }
-
         for (var i = 0; i < variables.Count; i++)
         {
             if (variables[i].Initializer is null)
@@ -116,25 +112,22 @@ public sealed class Psh1310UseAwaitUsingAnalyzer : DiagnosticAnalyzer
         in SyntaxNodeAnalysisContext context,
         INamedTypeSymbol asyncDisposableType) => usingStatement.Declaration is { } declaration
             ? AllDeclaratorsAreAsyncDisposable(declaration, context, asyncDisposableType)
-            : usingStatement.Expression is { } expression
-            && ExpressionIsAsyncDisposable(expression, context, asyncDisposableType);
+
+            // Without a declaration the parser always supplies an expression, a missing one for using ().
+            : ExpressionIsAsyncDisposable(usingStatement.Expression!, context, asyncDisposableType);
 
     /// <summary>Returns whether every declarator's initializer produces an asynchronously disposable value.</summary>
     /// <param name="declaration">The variable declaration to inspect.</param>
     /// <param name="context">The syntax node analysis context.</param>
     /// <param name="asyncDisposableType">The async disposable interface.</param>
     /// <returns><see langword="true"/> when every declarator qualifies; a declarator without an initializer disqualifies.</returns>
+    /// <remarks>The parser always produces at least one declarator, a missing one while the code is being typed.</remarks>
     private static bool AllDeclaratorsAreAsyncDisposable(
         VariableDeclarationSyntax declaration,
         in SyntaxNodeAnalysisContext context,
         INamedTypeSymbol asyncDisposableType)
     {
         var variables = declaration.Variables;
-        if (variables.Count == 0)
-        {
-            return false;
-        }
-
         for (var i = 0; i < variables.Count; i++)
         {
             if (variables[i].Initializer is not { } initializer

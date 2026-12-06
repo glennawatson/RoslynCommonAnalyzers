@@ -50,8 +50,8 @@ public sealed class MethodNamingAnalyzer : DiagnosticAnalyzer
     {
         var name = returnType switch
         {
-            QualifiedNameSyntax qualified => SimpleName(qualified.Right),
-            SimpleNameSyntax simple => SimpleName(simple),
+            QualifiedNameSyntax qualified => qualified.Right.Identifier.ValueText,
+            SimpleNameSyntax simple => simple.Identifier.ValueText,
             _ => null
         };
 
@@ -84,10 +84,7 @@ public sealed class MethodNamingAnalyzer : DiagnosticAnalyzer
             return;
         }
 
-        if (context.SemanticModel.GetDeclaredSymbol(method, context.CancellationToken) is not { } symbol)
-        {
-            return;
-        }
+        var symbol = context.SemanticModel.GetDeclaredSymbol(method, context.CancellationToken)!;
 
         if (wantsAsyncCheck)
         {
@@ -243,11 +240,6 @@ public sealed class MethodNamingAnalyzer : DiagnosticAnalyzer
         }
 
         var parameters = method.ParameterList.Parameters;
-        if (baseMethod.Parameters.Length != parameters.Count)
-        {
-            return;
-        }
-
         for (var i = 0; i < parameters.Count; i++)
         {
             var declared = parameters[i].Identifier.ValueText;
@@ -265,16 +257,6 @@ public sealed class MethodNamingAnalyzer : DiagnosticAnalyzer
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     private static IMethodSymbol? FindImplementedInterfaceMethod(IMethodSymbol method) =>
         InterfaceImplementationLookup.FindImplementedInterfaceMember(method) as IMethodSymbol;
-
-    /// <summary>Returns the identifier text of a simple name, or <see langword="null"/> for other forms.</summary>
-    /// <param name="name">The simple name syntax.</param>
-    /// <returns>The identifier text.</returns>
-    private static string? SimpleName(SimpleNameSyntax name) => name switch
-    {
-        GenericNameSyntax generic => generic.Identifier.ValueText,
-        IdentifierNameSyntax identifier => identifier.Identifier.ValueText,
-        _ => null
-    };
 
     /// <summary>Returns whether a type is <c>Task</c>/<c>ValueTask</c> from <c>System.Threading.Tasks</c>.</summary>
     /// <param name="type">The return type symbol.</param>

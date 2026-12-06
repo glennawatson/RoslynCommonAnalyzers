@@ -94,4 +94,23 @@ public class Sst2451UncreatableClassAnalyzerCoverageTests
                 }
             }
             """);
+
+    /// <summary>Checks an unresolved self-creation under error recovery does not count as creating the class.</summary>
+    /// <returns>The verification task.</returns>
+    [Test]
+    public async Task UnresolvedCreationStillReportsAsync()
+    {
+        const string Source = """
+            public class {|SST2451:C|}
+            {
+                private C()
+                {
+                }
+
+                public static object Bad() => new C(123);
+            }
+            """;
+        var test = new VerifyUncreatable.Test { CompilerDiagnostics = Microsoft.CodeAnalysis.Testing.CompilerDiagnostics.None, TestCode = Source };
+        await test.RunAsync(CancellationToken.None);
+    }
 }

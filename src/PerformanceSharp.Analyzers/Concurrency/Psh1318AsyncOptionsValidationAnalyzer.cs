@@ -41,6 +41,13 @@ public sealed class Psh1318AsyncOptionsValidationAnalyzer : DiagnosticAnalyzer
             SyntaxKind.MethodDeclaration);
     }
 
+    /// <summary>Returns whether a method name is one of the calls that can block on a task.</summary>
+    /// <param name="name">The invoked method name.</param>
+    /// <returns><see langword="true"/> for <c>GetResult</c>, <c>Wait</c>, <c>WaitAll</c>, <c>WaitAny</c> and <c>RunSynchronously</c>.</returns>
+    internal static bool IsBlockingWaitMethodName(string name) =>
+        name is BlockingWait.GetResultMethodName or BlockingWait.WaitMethodName
+            or BlockingWait.WaitAllMethodName or BlockingWait.WaitAnyMethodName or BlockingWait.RunSynchronouslyMethodName;
+
     /// <summary>Reports one synchronous validator that blocks.</summary>
     /// <param name="context">The syntax node analysis context.</param>
     /// <param name="validationTypes">The validation and task types resolved on demand for this compilation.</param>
@@ -92,16 +99,14 @@ public sealed class Psh1318AsyncOptionsValidationAnalyzer : DiagnosticAnalyzer
     /// <returns>False once a possible wait is found; otherwise true.</returns>
     private static bool VisitBlockingSyntax(SyntaxNode node, ref bool found)
     {
-        if (node is MemberAccessExpressionSyntax { Name.Identifier.ValueText: BlockingWait.ResultPropertyName }
-            || (node is InvocationExpressionSyntax { Expression: MemberAccessExpressionSyntax access }
-                && access.Name.Identifier.ValueText is BlockingWait.GetResultMethodName or BlockingWait.WaitMethodName
-                    or BlockingWait.WaitAllMethodName or BlockingWait.WaitAnyMethodName or BlockingWait.RunSynchronouslyMethodName))
+        found = node switch
         {
-            found = true;
-            return false;
-        }
+            MemberAccessExpressionSyntax access => access.Name.Identifier.ValueText == BlockingWait.ResultPropertyName,
+            InvocationExpressionSyntax { Expression: MemberAccessExpressionSyntax access } => IsBlockingWaitMethodName(access.Name.Identifier.ValueText),
+            _ => false,
+        };
 
-        return true;
+        return !found;
     }
 
     /// <summary>Gets the options type a validator validates, when it only implements the synchronous interface.</summary>

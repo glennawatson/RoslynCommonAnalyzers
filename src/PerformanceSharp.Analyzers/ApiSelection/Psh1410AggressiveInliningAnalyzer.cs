@@ -2,8 +2,6 @@
 // Glenn Watson and Contributors licenses this file to you under the MIT license.
 // See the LICENSE file in the project root for full license information.
 
-using System.Runtime.CompilerServices;
-
 namespace PerformanceSharp.Analyzers;
 
 /// <summary>
@@ -29,6 +27,44 @@ public sealed class Psh1410AggressiveInliningAnalyzer : DiagnosticAnalyzer
 
     /// <summary>The descriptors this analyzer reports, built once rather than on every access.</summary>
     private static readonly ImmutableArray<DiagnosticDescriptor> SupportedDiagnosticsValue = ImmutableArrays.Of(ApiSelectionRules.InlineTrivialForwarders);
+
+    /// <summary>NUnit's attribute namespace, innermost name first.</summary>
+    private static readonly string[] NUnitNamespace = ["Framework", "NUnit"];
+
+    /// <summary>The xUnit attribute namespace.</summary>
+    private static readonly string[] XunitNamespace = ["Xunit"];
+
+    /// <summary>MSTest's attribute namespace, innermost name first.</summary>
+    private static readonly string[] MSTestNamespace = ["UnitTesting", "TestTools", "VisualStudio", "Microsoft"];
+
+    /// <summary>NUnit's test and lifecycle attributes.</summary>
+    private static readonly HashSet<string> NUnitAttributeNames = new(StringComparer.Ordinal)
+    {
+        "TestAttribute",
+        "TestCaseAttribute",
+        "TestCaseSourceAttribute",
+        "TheoryAttribute",
+        "SetUpAttribute",
+        "TearDownAttribute",
+        "OneTimeSetUpAttribute",
+        "OneTimeTearDownAttribute",
+    };
+
+    /// <summary>The xUnit test attributes.</summary>
+    private static readonly HashSet<string> XunitAttributeNames = new(StringComparer.Ordinal) { "FactAttribute", "TheoryAttribute" };
+
+    /// <summary>MSTest's test and lifecycle attributes.</summary>
+    private static readonly HashSet<string> MSTestAttributeNames = new(StringComparer.Ordinal)
+    {
+        "TestMethodAttribute",
+        "DataTestMethodAttribute",
+        "TestInitializeAttribute",
+        "TestCleanupAttribute",
+        "ClassInitializeAttribute",
+        "ClassCleanupAttribute",
+        "AssemblyInitializeAttribute",
+        "AssemblyCleanupAttribute",
+    };
 
     /// <inheritdoc/>
     public override ImmutableArray<DiagnosticDescriptor> SupportedDiagnostics => SupportedDiagnosticsValue;
@@ -92,26 +128,30 @@ public sealed class Psh1410AggressiveInliningAnalyzer : DiagnosticAnalyzer
     /// <param name="token">The token visited in document order.</param>
     /// <param name="state">The member's start and the current conditional nesting depth.</param>
     /// <returns>True when the traversal should continue.</returns>
-    [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    private static bool VisitConditionalToken(in SyntaxToken token, ref ConditionalRegionScan state) =>
-        ScanConditionalTrivia(token.LeadingTrivia, ref state)
-            && token.SpanStart < state.Start
-            && ScanConditionalTrivia(token.TrailingTrivia, ref state);
+    /// <remarks>
+    /// The member's start is the start of its first token, after that token's leading trivia, so every
+    /// trivia scanned here, and every token inside a directive, comes before it. The walk stops at that token.
+    /// </remarks>
+    private static bool VisitConditionalToken(in SyntaxToken token, ref ConditionalRegionScan state)
+    {
+        ScanConditionalTrivia(token.LeadingTrivia, ref state);
+        if (token.SpanStart >= state.Start)
+        {
+            return false;
+        }
+
+        ScanConditionalTrivia(token.TrailingTrivia, ref state);
+        return true;
+    }
 
     /// <summary>Counts conditional directives before the member, including structured trivia.</summary>
     /// <param name="triviaList">The leading or trailing trivia to inspect.</param>
     /// <param name="state">The member's start and the current conditional nesting depth.</param>
-    /// <returns>True when the traversal has not reached the member.</returns>
-    private static bool ScanConditionalTrivia(in SyntaxTriviaList triviaList, ref ConditionalRegionScan state)
+    private static void ScanConditionalTrivia(in SyntaxTriviaList triviaList, ref ConditionalRegionScan state)
     {
         for (var i = 0; i < triviaList.Count; i++)
         {
             var trivia = triviaList[i];
-            if (trivia.SpanStart >= state.Start)
-            {
-                return false;
-            }
-
             if (trivia.IsKind(SyntaxKind.IfDirectiveTrivia))
             {
                 state.Depth++;
@@ -121,14 +161,11 @@ public sealed class Psh1410AggressiveInliningAnalyzer : DiagnosticAnalyzer
                 state.Depth--;
             }
 
-            if (trivia.GetStructure() is { } structure
-                && !DescendantTraversalHelper.VisitDescendantTokens(structure, ref state, VisitConditionalToken))
+            if (trivia.GetStructure() is { } structure)
             {
-                return false;
+                _ = DescendantTraversalHelper.VisitDescendantTokens(structure, ref state, VisitConditionalToken);
             }
         }
-
-        return true;
     }
 
     /// <summary>Returns whether an expression is a plain forward: a call, member read, index, or constant.</summary>
@@ -194,10 +231,8 @@ public sealed class Psh1410AggressiveInliningAnalyzer : DiagnosticAnalyzer
             return;
         }
 
-        if (declaration.AttributeLists.Count != 0
-            && (context.ContainingSymbol as IMethodSymbol
-                ?? context.SemanticModel.GetDeclaredSymbol(declaration, context.CancellationToken)) is { } member
-            && HasTestFrameworkAttribute(member))
+        // A node action on a method or operator declaration runs with that method as its containing symbol.
+        if (declaration.AttributeLists.Count != 0 && HasTestFrameworkAttribute(context.ContainingSymbol!))
         {
             return;
         }
@@ -262,66 +297,8 @@ public sealed class Psh1410AggressiveInliningAnalyzer : DiagnosticAnalyzer
         }
 
         var containingNamespace = type.ContainingNamespace;
-        return IsNUnitTestAttribute(containingNamespace, type.Name)
-            || IsXunitTestAttribute(containingNamespace, type.Name)
-            || IsMSTestAttribute(containingNamespace, type.Name);
+        return (NamespaceChain.Is(containingNamespace, NUnitNamespace) && NUnitAttributeNames.Contains(type.Name))
+            || (NamespaceChain.Is(containingNamespace, XunitNamespace) && XunitAttributeNames.Contains(type.Name))
+            || (NamespaceChain.Is(containingNamespace, MSTestNamespace) && MSTestAttributeNames.Contains(type.Name));
     }
-
-    /// <summary>Returns whether a type is one of NUnit's test or lifecycle attributes.</summary>
-    /// <param name="containingNamespace">The type's containing namespace.</param>
-    /// <param name="name">The type name.</param>
-    /// <returns><see langword="true"/> for an exact NUnit attribute.</returns>
-    private static bool IsNUnitTestAttribute(INamespaceSymbol containingNamespace, string name) =>
-        containingNamespace is
-        {
-            Name: "Framework",
-            ContainingNamespace: { Name: "NUnit", ContainingNamespace.IsGlobalNamespace: true },
-        }
-        && name is "TestAttribute"
-            or "TestCaseAttribute"
-            or "TestCaseSourceAttribute"
-            or "TheoryAttribute"
-            or "SetUpAttribute"
-            or "TearDownAttribute"
-            or "OneTimeSetUpAttribute"
-            or "OneTimeTearDownAttribute";
-
-    /// <summary>Returns whether a type is one of xUnit's test attributes.</summary>
-    /// <param name="containingNamespace">The type's containing namespace.</param>
-    /// <param name="name">The type name.</param>
-    /// <returns><see langword="true"/> for an exact xUnit attribute.</returns>
-    private static bool IsXunitTestAttribute(INamespaceSymbol containingNamespace, string name) =>
-        containingNamespace is { Name: "Xunit", ContainingNamespace.IsGlobalNamespace: true }
-        && name is "FactAttribute" or "TheoryAttribute";
-
-    /// <summary>Returns whether a type is one of MSTest's test or lifecycle attributes.</summary>
-    /// <param name="containingNamespace">The type's containing namespace.</param>
-    /// <param name="name">The type name.</param>
-    /// <returns><see langword="true"/> for an exact MSTest attribute.</returns>
-    private static bool IsMSTestAttribute(INamespaceSymbol containingNamespace, string name) =>
-        containingNamespace is
-        {
-            Name: "UnitTesting",
-            ContainingNamespace:
-            {
-                Name: "TestTools",
-                ContainingNamespace:
-                {
-                    Name: "VisualStudio",
-                    ContainingNamespace:
-                    {
-                        Name: "Microsoft",
-                        ContainingNamespace.IsGlobalNamespace: true,
-                    },
-                },
-            },
-        }
-        && name is "TestMethodAttribute"
-            or "DataTestMethodAttribute"
-            or "TestInitializeAttribute"
-            or "TestCleanupAttribute"
-            or "ClassInitializeAttribute"
-            or "ClassCleanupAttribute"
-            or "AssemblyInitializeAttribute"
-            or "AssemblyCleanupAttribute";
 }

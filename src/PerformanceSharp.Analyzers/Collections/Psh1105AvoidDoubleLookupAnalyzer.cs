@@ -224,9 +224,15 @@ public sealed class Psh1105AvoidDoubleLookupAnalyzer : DiagnosticAnalyzer
         if (shape.RequiresTryAdd)
         {
             var receiver = ((MemberAccessExpressionSyntax)shape.Mutation.Expression).Expression;
+
+            // A call that bound to a method has a typed receiver.
             return model.GetSymbolInfo(shape.Mutation, cancellationToken).Symbol is IMethodSymbol
-                && model.GetTypeInfo(receiver, cancellationToken).Type is { } receiverType
-                && LookupGuardHelper.TypeExposesAccessibleMethod(receiverType, TryAddMethodName, secondParameterIsOut: false, model, shape.Mutation.SpanStart);
+                && LookupGuardHelper.TypeExposesAccessibleMethod(
+                    model.GetTypeInfo(receiver, cancellationToken).Type!,
+                    TryAddMethodName,
+                    secondParameterIsOut: false,
+                    model,
+                    shape.Mutation.SpanStart);
         }
 
         return model.GetSymbolInfo(shape.Mutation, cancellationToken).Symbol is IMethodSymbol { ReturnType.SpecialType: SpecialType.System_Boolean };

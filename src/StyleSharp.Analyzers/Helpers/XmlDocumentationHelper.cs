@@ -624,8 +624,10 @@ internal static class XmlDocumentationHelper
                     break;
                 }
 
-                case XmlTextAttributeSyntax value:
+                // Roslyn parses all remaining XML attributes as XmlTextAttributeSyntax.
+                default:
                 {
+                    var value = (XmlTextAttributeSyntax)attribute;
                     state.PendingSpace = state.Builder.Length > 0;
                     foreach (var token in value.TextTokens)
                     {

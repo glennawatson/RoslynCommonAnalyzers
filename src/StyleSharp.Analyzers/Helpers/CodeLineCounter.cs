@@ -78,7 +78,9 @@ internal static class CodeLineCounter
         {
             _text = text;
             _lineNumber = 0;
-            _line = text.Lines.Count > 0 ? text.Lines[0] : default;
+
+            // A source text always has at least one line, even when it is empty.
+            _line = text.Lines[0];
             _highestCounted = -1;
             _count = 0;
         }

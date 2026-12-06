@@ -17,8 +17,9 @@ public class Sst2489TypeDecidedComparisonAnalyzerCoverageTests
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     [Test]
     [Arguments("0 <= value")]
+    [Arguments("255 >= value")]
     [Arguments("0 > value")]
-    [Arguments("0 < value")]
+    [Arguments("255 < value")]
     public Task LeftBoundComparisonsAreReportedAsync(string comparison) =>
         VerifyDecided.VerifyAnalyzerAsync($$"""
             class C

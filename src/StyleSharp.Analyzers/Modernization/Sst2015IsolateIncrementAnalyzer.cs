@@ -85,11 +85,6 @@ public sealed class Sst2015IsolateIncrementAnalyzer : DiagnosticAnalyzer
         }
 
         var operand = GetOperand(node);
-        if (operand is null)
-        {
-            return;
-        }
-
         var diagnostic = DiagnosticHelper.Create(
             ModernizationRules.IsolateIncrement,
             node.GetLocation(),
@@ -113,11 +108,10 @@ public sealed class Sst2015IsolateIncrementAnalyzer : DiagnosticAnalyzer
 
     /// <summary>Gets the variable an increment reads and writes.</summary>
     /// <param name="node">The increment or decrement expression.</param>
-    /// <returns>The operand, or <see langword="null"/> when the expression is not an increment.</returns>
-    private static ExpressionSyntax? GetOperand(ExpressionSyntax node) => node switch
+    /// <returns>The operand.</returns>
+    private static ExpressionSyntax GetOperand(ExpressionSyntax node) => node switch
     {
         PrefixUnaryExpressionSyntax prefix => prefix.Operand,
-        PostfixUnaryExpressionSyntax postfix => postfix.Operand,
-        _ => null,
+        _ => ((PostfixUnaryExpressionSyntax)node).Operand,
     };
 }

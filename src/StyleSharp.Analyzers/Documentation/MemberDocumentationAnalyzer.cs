@@ -2,6 +2,8 @@
 // Glenn Watson and Contributors licenses this file to you under the MIT license.
 // See the LICENSE file in the project root for full license information.
 
+using System.Runtime.CompilerServices;
+
 namespace StyleSharp.Analyzers;
 
 /// <summary>
@@ -105,20 +107,14 @@ public sealed class MemberDocumentationAnalyzer : DiagnosticAnalyzer
 
     /// <summary>Dispatches a member declaration to the documentation checks.</summary>
     /// <param name="context">The syntax node analysis context.</param>
-    private static void Analyze(SyntaxNodeAnalysisContext context)
-    {
-        if (Describe(context.Node) is not { } shape)
-        {
-            return;
-        }
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    private static void Analyze(SyntaxNodeAnalysisContext context) =>
+        Check(context, context.Node, Describe(context.Node));
 
-        Check(context, context.Node, shape);
-    }
-
-    /// <summary>Extracts the documentation-relevant shape of a member, or <see langword="null"/> for unsupported nodes.</summary>
+    /// <summary>Extracts the documentation-relevant shape of a registered member declaration.</summary>
     /// <param name="node">The declaration node.</param>
-    /// <returns>The member shape, or <see langword="null"/>.</returns>
-    private static MemberDoc? Describe(SyntaxNode node) => node switch
+    /// <returns>The member shape.</returns>
+    private static MemberDoc Describe(SyntaxNode node) => node switch
     {
         DelegateDeclarationSyntax @delegate => new MemberDoc(
             @delegate.Identifier,
@@ -167,16 +163,14 @@ public sealed class MemberDocumentationAnalyzer : DiagnosticAnalyzer
             DocumentationRules.ElementsMustBeDocumented,
             PropertySummaryRequirement(property)),
 
-        EnumMemberDeclarationSyntax enumMember => new MemberDoc(
-            enumMember.Identifier,
+        _ => new MemberDoc(
+            ((EnumMemberDeclarationSyntax)node).Identifier,
             default,
             default,
             ReturnType: null,
             SkipCoverage: false,
             DocumentationRules.EnumItemsMustBeDocumented,
             SummaryRequirement: null),
-
-        _ => null
     };
 
     /// <summary>Describes a type declaration, including any primary-constructor / positional-record parameters.</summary>

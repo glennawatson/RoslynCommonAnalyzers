@@ -34,8 +34,8 @@ public sealed class Sst2100EmptyCollectionExpressionAnalyzer : DiagnosticAnalyze
     /// <param name="targets">The accepted target definitions resolved on first demand.</param>
     private static void Analyze(in SyntaxNodeAnalysisContext context, LazyCompilationValue<INamedTypeSymbol[]> targets)
     {
-        if (context.Node is not ExpressionSyntax expression
-            || !CollectionExpressionHelper.IsLanguageSupported(expression)
+        var expression = (ExpressionSyntax)context.Node;
+        if (!CollectionExpressionHelper.IsLanguageSupported(expression)
             || !IsEmptyCandidate(expression)
             || !HasAcceptedTarget(context, expression, targets))
         {
@@ -83,10 +83,10 @@ public sealed class Sst2100EmptyCollectionExpressionAnalyzer : DiagnosticAnalyze
     /// <returns><see langword="true"/> for an empty candidate.</returns>
     private static bool IsEmptyCandidate(ExpressionSyntax expression) => expression switch
     {
+        // Only InvocationExpression, ObjectCreationExpression and ArrayCreationExpression are registered.
         InvocationExpressionSyntax invocation => IsEmptyInvocation(invocation),
-        ObjectCreationExpressionSyntax { ArgumentList.Arguments.Count: 0, Initializer: null } => true,
-        ArrayCreationExpressionSyntax array => IsEmptyArray(array),
-        _ => false
+        ObjectCreationExpressionSyntax creation => creation is { ArgumentList.Arguments.Count: 0, Initializer: null },
+        _ => IsEmptyArray((ArrayCreationExpressionSyntax)expression)
     };
 
     /// <summary>Returns whether an invocation is <c>Array.Empty</c> or <c>Enumerable.Empty</c>.</summary>

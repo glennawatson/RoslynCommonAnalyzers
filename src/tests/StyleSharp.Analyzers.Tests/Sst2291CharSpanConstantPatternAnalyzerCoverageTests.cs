@@ -69,6 +69,83 @@ public class Sst2291CharSpanConstantPatternAnalyzerCoverageTests
             """,
             LanguageVersion.CSharp10);
 
+    /// <summary>Verifies lookalike MemoryExtensions types in other namespaces are not reported.</summary>
+    /// <returns>A task that represents the asynchronous test operation.</returns>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    [Test]
+    public Task NonSystemMemoryExtensionsIsCleanAsync() => RunAsync(
+            """
+            namespace Other
+            {
+                public static class MemoryExtensions
+                {
+                    public static bool SequenceEqual(this System.ReadOnlySpan<char> span, string other) => other.Length == 0;
+                }
+            }
+
+            namespace Custom
+            {
+                using Other;
+
+                class C
+                {
+                    bool M(System.ReadOnlySpan<char> span) => span.SequenceEqual("end");
+                }
+            }
+            """,
+            LanguageVersion.Preview);
+
+    /// <summary>Verifies non-char-span SequenceEqual overloads on System.MemoryExtensions are not reported.</summary>
+    /// <returns>A task that represents the asynchronous test operation.</returns>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    [Test]
+    public Task NonCharSpanMemoryExtensionsOverloadsAreCleanAsync() => RunAsync(
+            """
+            namespace System
+            {
+                public readonly struct NotSpan<T> { }
+
+                public readonly struct Span<TFirst, TSecond> { }
+
+                public static partial class MemoryExtensions
+                {
+                    public static bool SequenceEqual(this string text, string other) => text == other;
+
+                    public static bool SequenceEqual(this NotSpan<char> text, string other) => other.Length == 0;
+
+                    public static bool SequenceEqual(this Span<int> values, string other) => values.Length == other.Length;
+
+                    public static bool SequenceEqual(this Span<char, int> values, string other) => other.Length == 0;
+
+                    public static bool SequenceEqual(this Custom.Span<char> values, string other) => other.Length == 0;
+                }
+            }
+
+            namespace Custom
+            {
+                public readonly struct Span<T> { }
+            }
+
+            namespace Consumer
+            {
+                using System;
+
+                class C
+                {
+                    bool A(string text) => text.SequenceEqual("end");
+
+                    bool B(NotSpan<char> text) => text.SequenceEqual("end");
+
+                    bool D(Span<int> values) => values.SequenceEqual("end");
+
+                    bool E(Span<char, int> values) => values.SequenceEqual("end");
+
+                    bool F(Custom.Span<char> values) => values.SequenceEqual("end");
+                }
+            }
+            """,
+            LanguageVersion.Preview);
+
     /// <summary>Runs the analyzer at the requested language version.</summary>
     /// <param name="source">The markup source.</param>
     /// <param name="languageVersion">The language version to parse with.</param>

@@ -41,20 +41,15 @@ public sealed class Sst2285FoldNullCheckIntoConditionalAccessCodeFixProvider : C
     /// <returns>Whether the reported shape can be rewritten.</returns>
     private static bool CanRewrite(SyntaxNode root, SemanticModel model, Diagnostic diagnostic)
     {
-        if (root.FindNode(diagnostic.Location.SourceSpan)?.FirstAncestorOrSelf<BinaryExpressionSyntax>()is not { } conjunction
+        if (root.FindNode(diagnostic.Location.SourceSpan).FirstAncestorOrSelf<BinaryExpressionSyntax>()is not { } conjunction
             || !conjunction.IsKind(SyntaxKind.LogicalAndExpression))
         {
             return false;
         }
 
-        var kind = NullCheckConditionalAccessFold.Classify(conjunction, model, CancellationToken.None, out var receiver, out var use);
-        return kind switch
-        {
-            NullCheckFoldKind.NullableBooleanValue => true,
-            NullCheckFoldKind.BooleanMember => NullCheckConditionalAccessFold.FindRootAccess(use, receiver)is not null,
-            NullCheckFoldKind.Comparison => NullCheckConditionalAccessFold.FindRootAccess(((BinaryExpressionSyntax)use).Left, receiver)is not null,
-            _ => false,
-        };
+        // Classify only returns BooleanMember or Comparison after confirming FindRootAccess is non-null.
+        var kind = NullCheckConditionalAccessFold.Classify(conjunction, model, CancellationToken.None, out _, out _);
+        return kind is not NullCheckFoldKind.None;
     }
 
     /// <summary>Resolves the reported conjunction and replaces it with the folded form.</summary>
@@ -64,7 +59,7 @@ public sealed class Sst2285FoldNullCheckIntoConditionalAccessCodeFixProvider : C
     /// <returns>The node to replace, or <see langword="null"/> when the shape no longer matches.</returns>
     private static NodeReplacement? TryRewrite(SyntaxNode root, SemanticModel model, Diagnostic diagnostic)
     {
-        if (root.FindNode(diagnostic.Location.SourceSpan)?.FirstAncestorOrSelf<BinaryExpressionSyntax>() is not { } conjunction
+        if (root.FindNode(diagnostic.Location.SourceSpan).FirstAncestorOrSelf<BinaryExpressionSyntax>() is not { } conjunction
             || !conjunction.IsKind(SyntaxKind.LogicalAndExpression))
         {
             return null;
@@ -96,34 +91,30 @@ public sealed class Sst2285FoldNullCheckIntoConditionalAccessCodeFixProvider : C
     /// <summary>Builds <c>receiver?.Member == true</c> for a guarded bool-valued member read.</summary>
     /// <param name="receiver">The guarded value.</param>
     /// <param name="use">The member read built on it.</param>
-    /// <returns>The folded expression, or <see langword="null"/> when the chain no longer matches.</returns>
-    private static BinaryExpressionSyntax? BuildBooleanMember(ExpressionSyntax receiver, ExpressionSyntax use) =>
-        ToConditionalAccess(receiver, use) is { } conditional ? ComparedToTrue(conditional) : null;
+    /// <returns>The folded expression.</returns>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    private static BinaryExpressionSyntax BuildBooleanMember(ExpressionSyntax receiver, ExpressionSyntax use) =>
+        ComparedToTrue(ToConditionalAccess(receiver, use));
 
     /// <summary>Builds <c>receiver?.Member op constant</c> for a guarded comparison.</summary>
     /// <param name="receiver">The guarded value.</param>
     /// <param name="comparison">The comparison built on it.</param>
-    /// <returns>The folded expression, or <see langword="null"/> when the chain no longer matches.</returns>
+    /// <returns>The folded expression.</returns>
     /// <remarks>
     /// The rebuilt left operand takes the original left operand's trivia, because the space that separates it
     /// from the operator is that operand's trailing trivia and would otherwise be dropped.
     /// </remarks>
-    private static BinaryExpressionSyntax? BuildComparison(ExpressionSyntax receiver, BinaryExpressionSyntax comparison) =>
-        ToConditionalAccess(receiver, comparison.Left) is { } conditional
-            ? comparison.WithLeft(conditional.WithTriviaFrom(comparison.Left))
-            : null;
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    private static BinaryExpressionSyntax BuildComparison(ExpressionSyntax receiver, BinaryExpressionSyntax comparison) =>
+        comparison.WithLeft(ToConditionalAccess(receiver, comparison.Left).WithTriviaFrom(comparison.Left));
 
     /// <summary>Rewrites a member chain rooted at a value into a conditional access on that value.</summary>
     /// <param name="receiver">The guarded value.</param>
-    /// <param name="use">The member chain.</param>
-    /// <returns>The conditional access, or <see langword="null"/> when the chain no longer matches.</returns>
-    private static ConditionalAccessExpressionSyntax? ToConditionalAccess(ExpressionSyntax receiver, ExpressionSyntax use)
+    /// <param name="use">The member chain, already verified by <see cref="NullCheckConditionalAccessFold.Classify"/>.</param>
+    /// <returns>The conditional access.</returns>
+    private static ConditionalAccessExpressionSyntax ToConditionalAccess(ExpressionSyntax receiver, ExpressionSyntax use)
     {
-        if (NullCheckConditionalAccessFold.FindRootAccess(use, receiver) is not { } rootAccess)
-        {
-            return null;
-        }
-
+        var rootAccess = NullCheckConditionalAccessFold.FindRootAccess(use, receiver)!;
         var binding = SyntaxFactory.MemberBindingExpression(rootAccess.Name.WithoutTrivia());
         var whenNotNull = use.ReplaceNode(rootAccess, binding).WithoutTrivia();
         return SyntaxFactory.ConditionalAccessExpression(receiver.WithoutTrivia(), whenNotNull);

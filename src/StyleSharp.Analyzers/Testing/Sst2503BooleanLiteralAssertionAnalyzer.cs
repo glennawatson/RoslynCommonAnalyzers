@@ -124,7 +124,7 @@ public sealed class Sst2503BooleanLiteralAssertionAnalyzer : DiagnosticAnalyzer
     /// <param name="assertType">The assertion class.</param>
     /// <returns>The framework's method names, or <see langword="null"/> when the namespace is unrecognised.</returns>
     private static BooleanAssertionNames? GetFrameworkMethods(INamedTypeSymbol assertType) =>
-        assertType.ContainingNamespace?.ToDisplayString() switch
+        assertType.ContainingNamespace.ToDisplayString() switch
         {
             XunitNamespace => new BooleanAssertionNames(XunitEqualityMethod, XunitTrueMethod, XunitFalseMethod),
             NUnitNamespace or MSTestNamespace => new BooleanAssertionNames(ClassicEqualityMethod, ClassicTrueMethod, ClassicFalseMethod),

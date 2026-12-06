@@ -22,12 +22,26 @@ public class Sst2240ConditionalDelegateInvocationAnalyzerCoverageTests
             TestCode = """
                 public class C
                 {
-                    public void M()
+                    public void M(object value)
                     {
                         if (handler != null)
                         {
                             handler();
                         }
+
+                        if (Target != null)
+                        {
+                            Target();
+                        }
+
+                        if (value != null)
+                        {
+                            value();
+                        }
+                    }
+
+                    private static void Target()
+                    {
                     }
                 }
                 """,

@@ -160,8 +160,9 @@ public sealed class UsingSortCodeFixProvider : CodeFixProvider
     {
         CompilationUnitSyntax unit => unit.WithUsings(usings),
         NamespaceDeclarationSyntax ns => ns.WithUsings(usings),
-        FileScopedNamespaceDeclarationSyntax file => file.WithUsings(usings),
-        _ => container
+
+        // Usings only live in a compilation unit or a namespace; a file-scoped namespace is the last kind.
+        _ => ((FileScopedNamespaceDeclarationSyntax)container).WithUsings(usings),
     };
 
     /// <summary>Provides a reusable comparer instance for array sorting.</summary>

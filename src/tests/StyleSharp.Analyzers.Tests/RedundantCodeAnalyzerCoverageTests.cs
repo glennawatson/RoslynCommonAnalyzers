@@ -3,6 +3,7 @@
 // See the LICENSE file in the project root for full license information.
 
 using System.Runtime.CompilerServices;
+using Microsoft.CodeAnalysis.CSharp;
 using VerifyRedundantCode = StyleSharp.Analyzers.Tests.CSharpAnalyzerVerifier<StyleSharp.Analyzers.RedundantCodeAnalyzer>;
 
 namespace StyleSharp.Analyzers.Tests;
@@ -51,4 +52,10 @@ public class RedundantCodeAnalyzerCoverageTests
                 public string Text = "";
             }
             """);
+
+    /// <summary>Verifies a UTF-8 string literal is not treated as a default value.</summary>
+    /// <returns>A task that represents the asynchronous test operation.</returns>
+    [Test]
+    public async Task Utf8StringLiteralIsNotDefaultValueAsync() =>
+        await Assert.That(RedundantCodeAnalyzer.IsDefaultValue(SyntaxFactory.ParseExpression("\"x\"u8"))).IsFalse();
 }

@@ -71,4 +71,14 @@ public class Psh1116AlternateLookupAnalyzerCoverageTests
 
         await test.RunAsync(CancellationToken.None);
     }
+
+    /// <summary>Verifies a compilation with no dictionary type at all is not analyzed.</summary>
+    /// <returns>A task that represents the asynchronous test operation.</returns>
+    [Test]
+    public async Task CompilationWithoutDictionaryIsCleanAsync()
+    {
+        const string Source = "class C { bool M(Map map, Span span) => map.ContainsKey(span.ToString()); }";
+        var diagnostics = await ReferencelessCompilationAnalysis.GetAnalyzerDiagnosticsAsync(new Psh1116AlternateLookupAnalyzer(), Source);
+        await Assert.That(diagnostics).IsEmpty();
+    }
 }

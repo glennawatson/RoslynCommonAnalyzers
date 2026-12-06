@@ -209,11 +209,16 @@ internal static class ExtensionBlockHelper
 #if ROSLYN_5_OR_GREATER
         return type is { IsExtension: true };
 #else
-        return type is { Name.Length: 0 }
-            && (type.MetadataName.StartsWith("<>E__", StringComparison.Ordinal)
-                || type.MetadataName.StartsWith("<M>$", StringComparison.Ordinal));
+        return type is { Name.Length: 0 } && IsExtensionContainerMetadataName(type.MetadataName);
 #endif
     }
+
+    /// <summary>Returns whether a synthesized metadata name marks a C# 14 extension-block container type.</summary>
+    /// <param name="metadataName">The candidate metadata name.</param>
+    /// <returns><see langword="true"/> for the shipped <c>&lt;&gt;E__</c> or preview <c>&lt;M&gt;$</c> prefix.</returns>
+    internal static bool IsExtensionContainerMetadataName(string metadataName) =>
+        metadataName.StartsWith("<>E__", StringComparison.Ordinal)
+            || metadataName.StartsWith("<M>$", StringComparison.Ordinal);
 
     /// <summary>Returns whether the member is a classic <c>this</c>-parameter extension method.</summary>
     /// <param name="member">The member declaration.</param>

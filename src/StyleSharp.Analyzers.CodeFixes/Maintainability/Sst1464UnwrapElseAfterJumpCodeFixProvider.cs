@@ -45,7 +45,9 @@ public sealed class Sst1464UnwrapElseAfterJumpCodeFixProvider : CodeFixProvider
         }
 
         var index = block.Statements.IndexOf(ifStatement);
-        editor.ReplaceNode(block, (current, _) => current is BlockSyntax currentBlock ? Unwrap(currentBlock, index) : current);
+
+        // Nested edits rewrite inside the block, so the node handed back is still a block.
+        editor.ReplaceNode(block, (current, _) => Unwrap((BlockSyntax)current, index));
     }
 
     /// <summary>Removes the reported else clause and hoists its statements after the if statement.</summary>

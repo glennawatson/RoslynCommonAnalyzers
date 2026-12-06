@@ -164,18 +164,9 @@ public sealed class Sst1905AsyncVoidAnalyzer : DiagnosticAnalyzer
     /// <summary>Gets the <c>async</c> modifier token from a modifier list.</summary>
     /// <param name="modifiers">The modifier list, already known to contain <c>async</c>.</param>
     /// <returns>The <c>async</c> token.</returns>
-    private static SyntaxToken GetAsyncKeyword(in SyntaxTokenList modifiers)
-    {
-        for (var i = 0; i < modifiers.Count; i++)
-        {
-            if (modifiers[i].IsKind(SyntaxKind.AsyncKeyword))
-            {
-                return modifiers[i];
-            }
-        }
-
-        return modifiers[0];
-    }
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    private static SyntaxToken GetAsyncKeyword(in SyntaxTokenList modifiers) =>
+        modifiers[modifiers.IndexOf(SyntaxKind.AsyncKeyword)];
 
     /// <summary>Reports SST1905 at the <c>async</c> keyword.</summary>
     /// <param name="context">The syntax node analysis context.</param>

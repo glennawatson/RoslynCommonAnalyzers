@@ -122,7 +122,7 @@ public sealed class Ses1704InteractiveComponentHttpContextAnalyzer : DiagnosticA
         for (var i = 0; i < members.Count; i++)
         {
             if (members[i] is PropertyDeclarationSyntax { AttributeLists.Count: > 0 }
-                or FieldDeclarationSyntax { AttributeLists.Count: > 0, Declaration.Variables.Count: > 0 }
+                or FieldDeclarationSyntax { AttributeLists.Count: > 0 }
                 or ConstructorDeclarationSyntax { ParameterList.Parameters.Count: > 0 })
             {
                 return true;
@@ -251,7 +251,8 @@ public sealed class Ses1704InteractiveComponentHttpContextAnalyzer : DiagnosticA
         var parameters = constructor.ParameterList.Parameters;
         for (var i = 0; i < parameters.Count; i++)
         {
-            var parameterType = context.SemanticModel.GetDeclaredSymbol(parameters[i], context.CancellationToken)?.Type;
+            // A constructor's parameter syntax always declares a parameter symbol.
+            var parameterType = context.SemanticModel.GetDeclaredSymbol(parameters[i], context.CancellationToken)!.Type;
             if (SymbolEqualityComparer.Default.Equals(parameterType, accessor))
             {
                 Report(context, parameters[i].Identifier, accessor.Name);

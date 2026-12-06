@@ -91,8 +91,7 @@ public sealed class Sst1711UnusedBlockReceiverAnalyzer : DiagnosticAnalyzer
     {
         MethodDeclarationSyntax method => method.Identifier,
         PropertyDeclarationSyntax property => property.Identifier,
-        IndexerDeclarationSyntax indexer => indexer.ThisKeyword,
-        _ => default,
+        _ => ((IndexerDeclarationSyntax)member).ThisKeyword,
     };
 
     /// <summary>Returns the name a member is reported under.</summary>

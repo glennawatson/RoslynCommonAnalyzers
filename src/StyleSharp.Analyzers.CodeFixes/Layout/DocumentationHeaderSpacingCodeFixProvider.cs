@@ -41,7 +41,7 @@ public sealed class DocumentationHeaderSpacingCodeFixProvider : CodeFixProvider
     /// <param name="changes">The text changes for the whole document.</param>
     internal static void RegisterTextChanges(SourceText text, SyntaxNode root, Diagnostic diagnostic, List<TextChange> changes)
     {
-        if (root.FindToken(diagnostic.Location.SourceSpan.Start).Parent?.FirstAncestorOrSelf<MemberDeclarationSyntax>() is not { } member
+        if (root.FindToken(diagnostic.Location.SourceSpan.Start).Parent!.FirstAncestorOrSelf<MemberDeclarationSyntax>() is not { } member
             || !LayoutHelpers.TryGetDocHeader(member, out _))
         {
             return;
@@ -78,7 +78,7 @@ public sealed class DocumentationHeaderSpacingCodeFixProvider : CodeFixProvider
     /// <param name="diagnostic">The diagnostic to resolve.</param>
     /// <returns>The code action title, or <see langword="null"/> when the member no longer carries a documentation header.</returns>
     private static string? TryCreateTitle(SyntaxNode root, Diagnostic diagnostic) =>
-        root.FindToken(diagnostic.Location.SourceSpan.Start).Parent?.FirstAncestorOrSelf<MemberDeclarationSyntax>() is { } member && LayoutHelpers.TryGetDocHeader(member, out _)
+        root.FindToken(diagnostic.Location.SourceSpan.Start).Parent!.FirstAncestorOrSelf<MemberDeclarationSyntax>() is { } member && LayoutHelpers.TryGetDocHeader(member, out _)
             ? TitleFor(diagnostic.Id)
             : null;
 

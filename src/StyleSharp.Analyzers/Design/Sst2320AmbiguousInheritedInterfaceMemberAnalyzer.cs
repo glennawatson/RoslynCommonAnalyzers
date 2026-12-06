@@ -108,7 +108,8 @@ public sealed class Sst2320AmbiguousInheritedInterfaceMemberAnalyzer : Diagnosti
             return;
         }
 
-        if (SymbolEqualityComparer.Default.Equals(first, member) || !reportedKeys.Add(key))
+        // AllInterfaces yields each base interface once, so a second match always comes from another interface.
+        if (!reportedKeys.Add(key))
         {
             return;
         }
@@ -173,8 +174,9 @@ public sealed class Sst2320AmbiguousInheritedInterfaceMemberAnalyzer : Diagnosti
                     break;
             }
 
-            case IEventSymbol @event:
+            default:
             {
+                    var @event = (IEventSymbol)member;
                     _ = builder.Append("E:").Append(@event.Name).Append(':').Append(@event.Type.ToDisplayString());
                     break;
             }

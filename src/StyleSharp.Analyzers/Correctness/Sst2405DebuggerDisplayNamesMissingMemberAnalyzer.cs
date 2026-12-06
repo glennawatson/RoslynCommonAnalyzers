@@ -258,7 +258,7 @@ public sealed class Sst2405DebuggerDisplayNamesMissingMemberAnalyzer : Diagnosti
     /// <param name="attribute">The attribute.</param>
     /// <returns>The type, or <see langword="null"/> when the attribute is not on a type declaration.</returns>
     private static INamedTypeSymbol? GetTargetType(in SyntaxNodeAnalysisContext context, AttributeSyntax attribute) =>
-        attribute.Parent?.Parent is not TypeDeclarationSyntax declaration ? null : context.SemanticModel.GetDeclaredSymbol(declaration, context.CancellationToken);
+        attribute.Parent!.Parent is not TypeDeclarationSyntax declaration ? null : context.SemanticModel.GetDeclaredSymbol(declaration, context.CancellationToken);
 
     /// <summary>Gets the display string an attribute is constructed with.</summary>
     /// <param name="attribute">The attribute.</param>

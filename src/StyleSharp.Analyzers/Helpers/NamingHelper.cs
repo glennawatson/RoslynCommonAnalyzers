@@ -151,7 +151,7 @@ internal static class NamingHelper
             i++;
         }
 
-        return length == 0 ? name : new string(buffer, 0, length);
+        return new(buffer, 0, length);
     }
 
     /// <summary>Suggests a PascalCase form of <paramref name="name"/> (leading underscores and a known field prefix stripped).</summary>

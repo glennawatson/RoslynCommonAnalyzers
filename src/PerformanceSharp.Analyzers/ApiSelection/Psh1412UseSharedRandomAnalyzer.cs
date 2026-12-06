@@ -73,6 +73,23 @@ public sealed class Psh1412UseSharedRandomAnalyzer : DiagnosticAnalyzer
     internal static bool IsParameterlessCreationShape(BaseObjectCreationExpressionSyntax creation) =>
         creation is { Initializer: null, ArgumentList.Arguments.Count: 0 };
 
+    /// <summary>Returns whether the compilation's <c>Random</c> exposes the shared instance.</summary>
+    /// <param name="randomType">The compilation's <c>Random</c> type.</param>
+    /// <returns><see langword="true"/> when the static <c>Shared</c> property exists (.NET 6 and later).</returns>
+    internal static bool HasSharedProperty(INamedTypeSymbol randomType)
+    {
+        var members = randomType.GetMembers(SharedPropertyName);
+        for (var i = 0; i < members.Length; i++)
+        {
+            if (members[i] is IPropertySymbol { IsStatic: true, GetMethod: not null })
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
     /// <summary>Reports PSH1412 for an allocation of a <c>Random</c> the shared instance could serve.</summary>
     /// <param name="context">The syntax node analysis context.</param>
     /// <param name="frameworkTypes">The compilation's deferred framework type cache.</param>
@@ -111,21 +128,4 @@ public sealed class Psh1412UseSharedRandomAnalyzer : DiagnosticAnalyzer
     private static bool IsNamedRandomOrImplicit(BaseObjectCreationExpressionSyntax creation) =>
         creation is not ObjectCreationExpressionSyntax explicitCreation
             || SyntaxNames.GetSimpleName(explicitCreation.Type) == RandomTypeName;
-
-    /// <summary>Returns whether the compilation's <c>Random</c> exposes the shared instance.</summary>
-    /// <param name="randomType">The compilation's <c>Random</c> type.</param>
-    /// <returns><see langword="true"/> when the static <c>Shared</c> property exists (.NET 6 and later).</returns>
-    private static bool HasSharedProperty(INamedTypeSymbol randomType)
-    {
-        var members = randomType.GetMembers(SharedPropertyName);
-        for (var i = 0; i < members.Length; i++)
-        {
-            if (members[i] is IPropertySymbol { IsStatic: true, GetMethod: not null })
-            {
-                return true;
-            }
-        }
-
-        return false;
-    }
 }

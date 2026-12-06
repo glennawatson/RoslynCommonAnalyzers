@@ -41,8 +41,7 @@ public sealed class Psh1220RedundantLengthArgumentCodeFixProvider : CodeFixProvi
     /// </remarks>
     private static NodeReplacement? TryRewrite(SyntaxNode root, SemanticModel model, Diagnostic diagnostic)
     {
-        if (root.FindNode(diagnostic.Location.SourceSpan, getInnermostNodeForTie: true)
-                ?.FirstAncestorOrSelf<InvocationExpressionSyntax>() is not { } invocation
+        if (root.FindNode(diagnostic.Location.SourceSpan, getInnermostNodeForTie: true).FirstAncestorOrSelf<InvocationExpressionSyntax>() is not { } invocation
             || !Psh1220RedundantLengthArgumentAnalyzer.IsSliceShape(invocation)
             || model.GetSymbolInfo(invocation).Symbol is not IMethodSymbol slice
             || !Psh1220RedundantLengthArgumentAnalyzer.ShortenedSliceBinds(model, invocation, slice))

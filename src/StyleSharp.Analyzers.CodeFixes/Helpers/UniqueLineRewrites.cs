@@ -38,15 +38,14 @@ internal static class UniqueLineRewrites
     /// rewrite receives is the one it would have been read from.
     /// </remarks>
     internal static IndexerDeclarationSyntax IndexerParameters(IndexerDeclarationSyntax node) =>
-        node.ConvertNodeIfAble(
-               static inner => inner.ParameterList?.Parameters,
-               static (inner, parameters) => inner.WithParameterList(
-                   SyntaxFactory.BracketedParameterList(
-                       inner.ParameterList.OpenBracketToken
-                           .WithTrailingTrivia(UniqueLineCodeFixerHelperExtensions.GetEndOfLine(inner, elastic: true)),
-                       parameters,
-                       SyntaxFactory.Token(SyntaxKind.CloseBracketToken))))
-           ?? node;
+        UniqueLineCodeFixerHelperExtensions.SplitEntriesOntoOwnLines(node, node.ParameterList.Parameters, elastic: true) is { } parameters
+            ? node.WithParameterList(
+                SyntaxFactory.BracketedParameterList(
+                    node.ParameterList.OpenBracketToken
+                        .WithTrailingTrivia(UniqueLineCodeFixerHelperExtensions.GetEndOfLine(node, elastic: true)),
+                    parameters,
+                    SyntaxFactory.Token(SyntaxKind.CloseBracketToken)))
+            : node;
 
     /// <summary>Builds the invocation expression with each argument moved to its own line.</summary>
     /// <param name="node">The invocation expression to rewrite.</param>
@@ -71,18 +70,15 @@ internal static class UniqueLineRewrites
     /// <summary>Builds the element access expression with each argument moved to its own line.</summary>
     /// <param name="node">The element access expression to rewrite.</param>
     /// <returns>The rewritten expression, or the original when its bracketed argument list needs no change.</returns>
-    internal static ElementAccessExpressionSyntax ElementAccessArguments(ElementAccessExpressionSyntax node)
-    {
-        var endOfLine = UniqueLineCodeFixerHelperExtensions.GetEndOfLine(node, elastic: true);
-        return node.ConvertNodeIfAble(
-                   static inner => inner.ArgumentList?.Arguments,
-                   (inner, arguments) => inner.WithArgumentList(
-                       SyntaxFactory.BracketedArgumentList(
-                           inner.ArgumentList.OpenBracketToken.WithTrailingTrivia(endOfLine),
-                           arguments,
-                           SyntaxFactory.Token(SyntaxKind.CloseBracketToken))))
-               ?? node;
-    }
+    internal static ElementAccessExpressionSyntax ElementAccessArguments(ElementAccessExpressionSyntax node) =>
+        UniqueLineCodeFixerHelperExtensions.SplitEntriesOntoOwnLines(node, node.ArgumentList.Arguments, elastic: true) is { } arguments
+            ? node.WithArgumentList(
+                SyntaxFactory.BracketedArgumentList(
+                    node.ArgumentList.OpenBracketToken
+                        .WithTrailingTrivia(UniqueLineCodeFixerHelperExtensions.GetEndOfLine(node, elastic: true)),
+                    arguments,
+                    SyntaxFactory.Token(SyntaxKind.CloseBracketToken)))
+            : node;
 
     /// <summary>Builds the attribute with each argument moved to its own line.</summary>
     /// <param name="node">The attribute to rewrite.</param>

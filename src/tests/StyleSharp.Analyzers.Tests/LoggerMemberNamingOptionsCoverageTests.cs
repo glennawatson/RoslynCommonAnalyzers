@@ -26,6 +26,7 @@ public class LoggerMemberNamingOptionsCoverageTests
     [Arguments("_log;_other", "_log")]
     [Arguments("_log _other", "_log")]
     [Arguments("_log\t_other", "_log")]
+    [Arguments("_log\n_other", "_log\n_other")]
     [Arguments(", ;\t", "_logger")]
     public async Task PreferredNameIsTheFirstTokenAsync(string? configured, string expected)
     {

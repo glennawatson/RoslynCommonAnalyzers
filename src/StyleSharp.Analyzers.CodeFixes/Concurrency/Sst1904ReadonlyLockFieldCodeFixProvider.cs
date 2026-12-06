@@ -51,7 +51,7 @@ public sealed class Sst1904ReadonlyLockFieldCodeFixProvider : CodeFixProvider
             || reference.GetSyntax(cancellationToken) is not VariableDeclaratorSyntax { Parent.Parent: FieldDeclarationSyntax declaration }
             || declaration.Declaration.Variables.Count != 1
             || declaration.Modifiers.Any(SyntaxKind.ReadOnlyKeyword)
-            || AssignedOutsideConstructor(declaration.Parent, field, model, cancellationToken))
+            || AssignedOutsideConstructor(declaration.Parent!, field, model, cancellationToken))
         {
             return null;
         }
@@ -73,21 +73,16 @@ public sealed class Sst1904ReadonlyLockFieldCodeFixProvider : CodeFixProvider
             && reference.GetSyntax(cancellationToken)is VariableDeclaratorSyntax { Parent.Parent: FieldDeclarationSyntax declaration }
             && declaration.Declaration.Variables.Count == 1
             && !declaration.Modifiers.Any(SyntaxKind.ReadOnlyKeyword)
-            && !AssignedOutsideConstructor(declaration.Parent, field, model, cancellationToken);
+            && !AssignedOutsideConstructor(declaration.Parent!, field, model, cancellationToken);
 
     /// <summary>Returns whether the field is assigned anywhere outside a constructor.</summary>
-    /// <param name="typeDeclaration">The declaring type node.</param>
+    /// <param name="typeDeclaration">The declaring type node; a field declaration always sits in one.</param>
     /// <param name="field">The field symbol.</param>
     /// <param name="model">The semantic model for the document.</param>
     /// <param name="cancellationToken">A token that cancels the assignment scan.</param>
     /// <returns><see langword="true"/> when a write outside a constructor makes the fix unsafe.</returns>
-    private static bool AssignedOutsideConstructor(SyntaxNode? typeDeclaration, IFieldSymbol field, SemanticModel model, CancellationToken cancellationToken)
+    private static bool AssignedOutsideConstructor(SyntaxNode typeDeclaration, IFieldSymbol field, SemanticModel model, CancellationToken cancellationToken)
     {
-        if (typeDeclaration is null)
-        {
-            return false;
-        }
-
         var state = new SymbolReferenceSearch(field, model, cancellationToken);
 
         // A readonly field cannot be passed by ref or out (CS0192), or returned or bound by ref, outside a constructor.

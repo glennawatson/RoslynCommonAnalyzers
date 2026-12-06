@@ -30,7 +30,7 @@ internal static class BackingFieldPropertyCodeFix
 
             // The backing field is deleted from the member list, so a directive among the members would
             // lose the half that sits on it.
-            if (root.FindToken(diagnostic.Location.SourceSpan.Start).Parent?.FirstAncestorOrSelf<PropertyDeclarationSyntax>() is not { } property
+            if (root.FindToken(diagnostic.Location.SourceSpan.Start).Parent!.FirstAncestorOrSelf<PropertyDeclarationSyntax>() is not { } property
                 || property.Parent is not TypeDeclarationSyntax containing
                 || DirectiveBoundaries.SeparateMembers(containing)
                 || resolveFieldName(model, property, context.CancellationToken) is not { } fieldName)

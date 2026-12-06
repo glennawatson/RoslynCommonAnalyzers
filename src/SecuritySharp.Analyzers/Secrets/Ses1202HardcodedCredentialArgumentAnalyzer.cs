@@ -141,16 +141,12 @@ public sealed class Ses1202HardcodedCredentialArgumentAnalyzer : DiagnosticAnaly
     }
 
     /// <summary>Returns the argument list of a call/creation node, or <see langword="null"/> when it has none.</summary>
-    /// <param name="node">The invocation or object-creation node.</param>
+    /// <param name="node">The invocation or object-creation node; the rule registers for no other kind.</param>
     /// <returns>The argument list, or <see langword="null"/>.</returns>
     private static ArgumentListSyntax? GetArgumentList(SyntaxNode node) =>
-        node switch
-        {
-            InvocationExpressionSyntax invocation => invocation.ArgumentList,
-            ObjectCreationExpressionSyntax objectCreation => objectCreation.ArgumentList,
-            ImplicitObjectCreationExpressionSyntax implicitCreation => implicitCreation.ArgumentList,
-            _ => null,
-        };
+        node is InvocationExpressionSyntax invocation
+            ? invocation.ArgumentList
+            : ((BaseObjectCreationExpressionSyntax)node).ArgumentList;
 
     /// <summary>Returns whether any argument is a non-empty, non-placeholder string literal.</summary>
     /// <param name="arguments">The syntactic argument list.</param>
@@ -182,7 +178,9 @@ public sealed class Ses1202HardcodedCredentialArgumentAnalyzer : DiagnosticAnaly
         model.GetOperation(node, cancellationToken) switch
         {
             IInvocationOperation invocation => new(invocation.Arguments, invocation.TargetMethod.ContainingType),
-            IObjectCreationOperation { Constructor: { } constructor } creation => new(creation.Arguments, constructor.ContainingType),
+
+            // Only a struct's argument-free 'new S()' creates without a constructor, and the caller requires arguments.
+            IObjectCreationOperation creation => new(creation.Arguments, creation.Constructor!.ContainingType),
             _ => new(default, null),
         };
 

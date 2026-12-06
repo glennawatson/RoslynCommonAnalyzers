@@ -132,9 +132,9 @@ public sealed class Ses1310AnonymousLdapBindAnalyzer : DiagnosticAnalyzer
     /// <param name="context">The syntax node analysis context.</param>
     /// <param name="types">The resolved directory types.</param>
     /// <returns>Whether the constructed type is the framework's directory entry.</returns>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
     private static bool CreatesDirectoryEntry(in SyntaxNodeAnalysisContext context, DirectoryBindTypes types) =>
-        context.SemanticModel.GetTypeInfo(context.Node, context.CancellationToken).Type is INamedTypeSymbol createdType
-        && SymbolEqualityComparer.Default.Equals(createdType, types.DirectoryEntry);
+        SymbolEqualityComparer.Default.Equals(context.SemanticModel.GetTypeInfo(context.Node, context.CancellationToken).Type, types.DirectoryEntry);
 
     /// <summary>Reports SES1310 on the object-creation node with the given message detail.</summary>
     /// <param name="context">The syntax node analysis context.</param>

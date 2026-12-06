@@ -111,10 +111,7 @@ public sealed class MefContractAnalyzer : DiagnosticAnalyzer
             return;
         }
 
-        if (context.SemanticModel.GetDeclaredSymbol(typeDeclaration, context.CancellationToken) is not { } exportingType)
-        {
-            return;
-        }
+        var exportingType = context.SemanticModel.GetDeclaredSymbol(typeDeclaration, context.CancellationToken)!;
 
         if (FindAttributeData(exportingType, attribute) is not { AttributeClass: { } attributeClass } data
             || !symbols.IsExport(attributeClass))
@@ -145,10 +142,7 @@ public sealed class MefContractAnalyzer : DiagnosticAnalyzer
             return;
         }
 
-        if (context.SemanticModel.GetDeclaredSymbol(typeDeclaration, context.CancellationToken) is not { } declaredType)
-        {
-            return;
-        }
+        var declaredType = context.SemanticModel.GetDeclaredSymbol(typeDeclaration, context.CancellationToken)!;
 
         if (FindAttributeData(declaredType, attribute) is not { AttributeClass: { } attributeClass }
             || !symbols.IsCreationPolicy(attributeClass))

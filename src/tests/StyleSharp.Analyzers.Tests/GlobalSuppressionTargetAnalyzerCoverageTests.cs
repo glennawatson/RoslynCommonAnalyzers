@@ -77,6 +77,9 @@ public class GlobalSuppressionTargetAnalyzerCoverageTests
     [Arguments("")]
     [Arguments("M")]
     [Arguments("Mxfoo")]
+    [Arguments("A:Foo")]
+    [Arguments("G:Foo")]
+    [Arguments("O:Foo")]
     [Arguments("X:Foo")]
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public Task TargetThatIsNotADeclarationIdIsCleanAsync(string target) =>

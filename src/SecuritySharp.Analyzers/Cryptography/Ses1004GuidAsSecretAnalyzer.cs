@@ -2,8 +2,6 @@
 // Glenn Watson and Contributors licenses this file to you under the MIT license.
 // See the LICENSE file in the project root for full license information.
 
-using Microsoft.CodeAnalysis.Operations;
-
 namespace SecuritySharp.Analyzers;
 
 /// <summary>
@@ -173,51 +171,54 @@ public sealed class Ses1004GuidAsSecretAnalyzer : DiagnosticAnalyzer
     /// <param name="model">The semantic model.</param>
     /// <param name="cancellationToken">A token that cancels the operation.</param>
     /// <returns>The bound parameter's name, or <see langword="null"/> when the argument does not bind to one.</returns>
+    /// <remarks>
+    /// A dynamic, unresolved, inaccessible or ambiguous call binds no member cleanly, and no parameter can be named
+    /// for it. Roslyn builds no argument operation for such a call either, so there is nothing further to ask. A
+    /// tuple element is an argument outside any argument list and also names no parameter.
+    /// </remarks>
     private static string? GetArgumentParameterName(ArgumentSyntax argument, SemanticModel model, CancellationToken cancellationToken)
     {
-        if (argument.Parent is BaseArgumentListSyntax { Parent: { } owner } arguments)
+        if (argument.Parent is not BaseArgumentListSyntax arguments)
         {
-            var symbolInfo = model.GetSymbolInfo(owner, cancellationToken);
-            var parameters = symbolInfo.CandidateReason == CandidateReason.None
-                ? symbolInfo.Symbol switch
-                {
-                    IMethodSymbol method => method.Parameters,
-                    IPropertySymbol property => property.Parameters,
-                    _ => default,
-                }
-                : default;
-
-            if (!parameters.IsDefaultOrEmpty && FindParameter(argument, arguments, parameters) is { } parameter)
-            {
-                return parameter.Name;
-            }
+            return null;
         }
 
-        // Dynamically bound or unresolved calls retain Roslyn's operation-based mapping.
-        return model.GetOperation(argument, cancellationToken) is IArgumentOperation { Parameter.Name: { } parameterName } ? parameterName : null;
+        // An argument list always belongs to a call, creation, element access or initializer. A dynamic call with a
+        // single candidate still reports that candidate as its symbol, but only as late bound, so it names nothing.
+        var symbolInfo = model.GetSymbolInfo(arguments.Parent!, cancellationToken);
+        var parameters = symbolInfo.CandidateReason != CandidateReason.None
+            ? default
+            : symbolInfo.Symbol switch
+            {
+                IMethodSymbol method => method.Parameters,
+                IPropertySymbol property => property.Parameters,
+                _ => default,
+            };
+
+        // A member that bound with an argument has at least one parameter for it.
+        return parameters.IsDefault ? null : FindParameter(argument, arguments, parameters).Name;
     }
 
     /// <summary>Maps a named or positional argument to an already bound parameter without constructing operations.</summary>
     /// <param name="argument">The argument to map.</param>
     /// <param name="arguments">Its enclosing argument list.</param>
     /// <param name="parameters">The bound member's parameters.</param>
-    /// <returns>The corresponding parameter, or null when no parameter matches.</returns>
-    private static IParameterSymbol? FindParameter(
+    /// <returns>The corresponding parameter.</returns>
+    private static IParameterSymbol FindParameter(
         ArgumentSyntax argument,
         BaseArgumentListSyntax arguments,
         ImmutableArray<IParameterSymbol> parameters)
     {
+        // A call that bound cleanly names only parameters it has, so the search always finds one.
         if (argument.NameColon is { Name.Identifier.ValueText: var name })
         {
-            for (var i = 0; i < parameters.Length; i++)
+            for (var i = 0;; i++)
             {
                 if (parameters[i].Name == name)
                 {
                     return parameters[i];
                 }
             }
-
-            return null;
         }
 
         // A call that bound cleanly takes more positional arguments than parameters only through a params parameter,

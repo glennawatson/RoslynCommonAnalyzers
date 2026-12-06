@@ -49,12 +49,7 @@ public sealed class Sst1522FileTooLongAnalyzer : DiagnosticAnalyzer
             return;
         }
 
-        var first = root.GetFirstToken();
-        if (first.IsKind(SyntaxKind.None))
-        {
-            return;
-        }
-
-        context.ReportDiagnostic(Diagnostic.Create(LayoutRules.FileTooLong, first.GetLocation(), codeLines, maximum));
+        // The maximum is always positive, so a file over it has code, and code means a first token.
+        context.ReportDiagnostic(Diagnostic.Create(LayoutRules.FileTooLong, root.GetFirstToken().GetLocation(), codeLines, maximum));
     }
 }

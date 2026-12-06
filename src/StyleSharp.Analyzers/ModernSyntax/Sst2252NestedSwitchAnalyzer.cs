@@ -46,7 +46,9 @@ public sealed class Sst2252NestedSwitchAnalyzer : DiagnosticAnalyzer
     private static void Analyze(SyntaxNodeAnalysisContext context)
     {
         var inner = (SwitchStatementSyntax)context.Node;
-        for (var ancestor = inner.Parent; ancestor is not null; ancestor = ancestor.Parent)
+
+        // Every statement sits inside a MemberDeclarationSyntax (including GlobalStatementSyntax).
+        for (var ancestor = inner.Parent!;; ancestor = ancestor.Parent!)
         {
             if (ancestor is SwitchStatementSyntax)
             {

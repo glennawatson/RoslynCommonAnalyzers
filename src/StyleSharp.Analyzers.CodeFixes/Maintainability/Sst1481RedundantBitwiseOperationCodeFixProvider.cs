@@ -88,20 +88,24 @@ public sealed class Sst1481RedundantBitwiseOperationCodeFixProvider : CodeFixPro
     /// <summary>Lifts the surviving operand out of the operation once nested edits have been composed.</summary>
     /// <param name="current">The operation, as it stands after any nested fix.</param>
     /// <param name="keepLeft">Whether the left operand is the one that survives.</param>
-    /// <returns>The surviving operand, or the node unchanged when it no longer matches.</returns>
-    private static SyntaxNode Lift(SyntaxNode current, bool keepLeft) =>
-        current is BinaryExpressionSyntax binary && IsFixableKind(binary)
-            ? Surviving(binary, keepLeft).WithTriviaFrom(binary)
-            : current;
+    /// <returns>The surviving operand.</returns>
+    /// <remarks>Nested fixes only rewrite inside the operands, so the operation itself keeps its shape.</remarks>
+    private static ExpressionSyntax Lift(SyntaxNode current, bool keepLeft)
+    {
+        var binary = (BinaryExpressionSyntax)current;
+        return Surviving(binary, keepLeft).WithTriviaFrom(binary);
+    }
 
     /// <summary>Lifts the surviving operand out of the operation and its now-pointless parentheses.</summary>
     /// <param name="current">The parenthesized operation, as it stands after any nested fix.</param>
     /// <param name="keepLeft">Whether the left operand is the one that survives.</param>
-    /// <returns>The surviving operand, or the node unchanged when it no longer matches.</returns>
-    private static SyntaxNode Collapse(SyntaxNode current, bool keepLeft) =>
-        current is ParenthesizedExpressionSyntax { Expression: BinaryExpressionSyntax binary } parentheses && IsFixableKind(binary)
-            ? Surviving(binary, keepLeft).WithTriviaFrom(parentheses)
-            : current;
+    /// <returns>The surviving operand.</returns>
+    /// <remarks>Nested fixes only rewrite inside the operands, so the parentheses still hold this operation.</remarks>
+    private static ExpressionSyntax Collapse(SyntaxNode current, bool keepLeft)
+    {
+        var parentheses = (ParenthesizedExpressionSyntax)current;
+        return Surviving((BinaryExpressionSyntax)parentheses.Expression, keepLeft).WithTriviaFrom(parentheses);
+    }
 
     /// <summary>Gets the operand the operation leaves untouched.</summary>
     /// <param name="binary">The reported operation.</param>

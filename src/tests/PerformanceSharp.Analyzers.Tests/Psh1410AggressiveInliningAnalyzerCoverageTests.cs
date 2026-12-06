@@ -156,4 +156,33 @@ public class Psh1410AggressiveInliningAnalyzerCoverageTests
                 }
             }
             """);
+
+    /// <summary>Verifies a framework whose <c>MethodImplOptions</c> has no <c>AggressiveInlining</c> member gets no diagnostic.</summary>
+    /// <returns>A task that represents the asynchronous test operation.</returns>
+    [Test]
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    public Task OptionsWithoutAggressiveInliningIsCleanAsync() =>
+        Verify.VerifyAnalyzerAsync(
+            """
+            namespace System.Runtime.CompilerServices { public enum MethodImplOptions { NoInlining = 8 } }
+            public class C
+            {
+                public int M() => Helper();
+
+                private static int Helper()
+                {
+                    return 1;
+                }
+            }
+            """);
+
+    /// <summary>Verifies a compilation with no references, and so no <c>MethodImplOptions</c>, gets no diagnostic.</summary>
+    /// <returns>A task that represents the asynchronous test operation.</returns>
+    [Test]
+    public async Task CompilationWithoutOptionsTypeIsCleanAsync()
+    {
+        const string Source = "class C { int M() => Helper(); static int Helper() { return 1; } }";
+        var diagnostics = await ReferencelessCompilationAnalysis.GetAnalyzerDiagnosticsAsync(new Psh1410AggressiveInliningAnalyzer(), Source);
+        await Assert.That(diagnostics).IsEmpty();
+    }
 }

@@ -21,4 +21,17 @@ public class ModernSyntaxValueAnalyzerCoverageTests
                 public string M(int value, string format) => $"{value.ToString(format)}";
             }
             """);
+
+    /// <summary>Verifies a cast over a null-forgiving expression whose operation is null does not throw.</summary>
+    /// <returns>A task representing the asynchronous operation.</returns>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    [Test]
+    public Task CastOverNullForgivingExpressionIsCleanAsync() =>
+        Verify.VerifyAnalyzerAsync("""
+            #nullable enable
+            public class C
+            {
+                public object M(int value) => (object)value!;
+            }
+            """);
 }

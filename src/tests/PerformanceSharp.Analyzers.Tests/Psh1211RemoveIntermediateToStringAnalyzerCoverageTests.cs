@@ -70,6 +70,22 @@ public class Psh1211RemoveIntermediateToStringAnalyzerCoverageTests
             }
             """);
 
+    /// <summary>Verifies a receiver with no type, such as a namespace typed mid-edit, is left alone where there is no interpolation handler.</summary>
+    /// <returns>A task that represents the asynchronous test operation.</returns>
+    [Test]
+    public async Task UntypedReceiverWithoutHandlerIsCleanAsync()
+    {
+        const string Source = """
+            public class C
+            {
+                public string M() => $"a{System.ToString()}";
+            }
+            """;
+        var test = new Verify.Test { ReferenceAssemblies = AnalyzerFrameworks.Net462, TestCode = Source, CompilerDiagnostics = Microsoft.CodeAnalysis.Testing.CompilerDiagnostics.None };
+
+        await test.RunAsync(CancellationToken.None);
+    }
+
     /// <summary>Runs an analyzer verification against the chosen reference assemblies.</summary>
     /// <param name="framework">The framework to compile against.</param>
     /// <param name="source">The source with diagnostic markup.</param>

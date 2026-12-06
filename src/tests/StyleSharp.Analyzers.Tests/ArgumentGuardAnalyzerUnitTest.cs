@@ -231,6 +231,36 @@ public class ArgumentGuardAnalyzerUnitTest
         await VerifyNet80Async(Source, FixedSource);
     }
 
+    /// <summary>Verifies a bounded range guard is replaced by ThrowIfLessThan with both arguments.</summary>
+    /// <returns>A task that represents the asynchronous test operation.</returns>
+    [Test]
+    public async Task BoundedRangeGuardReplacedAsync()
+    {
+        const string Source = """
+                              using System;
+
+                              public class C
+                              {
+                                  public void M(int value, int min)
+                                  {
+                                      {|SST2004:if (value < min) throw new ArgumentOutOfRangeException(nameof(value));|}
+                                  }
+                              }
+                              """;
+        const string FixedSource = """
+                                   using System;
+
+                                   public class C
+                                   {
+                                       public void M(int value, int min)
+                                       {
+                                           ArgumentOutOfRangeException.ThrowIfLessThan(value, min);
+                                       }
+                                   }
+                                   """;
+        await VerifyNet80Async(Source, FixedSource);
+    }
+
     /// <summary>Verifies an ambiguous range comparison is not reported.</summary>
     /// <returns>A task that represents the asynchronous test operation.</returns>
     [Test]

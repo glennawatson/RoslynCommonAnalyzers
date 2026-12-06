@@ -62,7 +62,7 @@ public sealed class Sst2306ReturnEmptyCollectionNotNullAnalyzer : DiagnosticAnal
     /// <param name="tree">The syntax tree being analyzed or fixed.</param>
     /// <returns><see langword="true"/> on C# 12 and later.</returns>
     internal static bool SupportsCollectionExpressions(SyntaxTree tree) =>
-        tree.Options is CSharpParseOptions { LanguageVersion: >= LanguageVersion.CSharp12 };
+        ((CSharpParseOptions)tree.Options).LanguageVersion >= LanguageVersion.CSharp12;
 
     /// <summary>Returns whether a tree's language version target-types a conditional's branches.</summary>
     /// <param name="tree">The syntax tree being analyzed.</param>
@@ -73,7 +73,7 @@ public sealed class Sst2306ReturnEmptyCollectionNotNullAnalyzer : DiagnosticAnal
     /// them. The null is still reported there; only the fix is withheld.
     /// </remarks>
     private static bool SupportsTargetTypedConditional(SyntaxTree tree) =>
-        tree.Options is CSharpParseOptions { LanguageVersion: >= LanguageVersion.CSharp9 };
+        ((CSharpParseOptions)tree.Options).LanguageVersion >= LanguageVersion.CSharp9;
 
     /// <summary>Prepares the per-compilation lookups, then watches every returned expression.</summary>
     /// <param name="context">The compilation start context.</param>
@@ -118,9 +118,13 @@ public sealed class Sst2306ReturnEmptyCollectionNotNullAnalyzer : DiagnosticAnal
     {
         var unwrapped = ExpressionShapes.WalkDownParentheses(returned);
         if (!ContainsNull(unwrapped)
-            || FindEnclosingMember(returned) is not { } member
-            || GetDeclaredReturnType(member) is not { } returnTypeSyntax
-            || returnTypeSyntax is NullableTypeSyntax)
+            || FindEnclosingMember(returned) is not { } member)
+        {
+            return;
+        }
+
+        var returnTypeSyntax = GetDeclaredReturnType(member);
+        if (returnTypeSyntax is NullableTypeSyntax)
         {
             return;
         }
@@ -148,10 +152,8 @@ public sealed class Sst2306ReturnEmptyCollectionNotNullAnalyzer : DiagnosticAnal
             return;
         }
 
-        if (unwrapped is not ConditionalExpressionSyntax conditional)
-        {
-            return;
-        }
+        // ContainsNull already accepted the expression, so anything but a null literal is a conditional.
+        var conditional = (ConditionalExpressionSyntax)unwrapped;
 
         // The empty collection can only take a branch's place where the language target-types the
         // branches from the return type; below that, the null is reported with no fix offered.
@@ -229,7 +231,9 @@ public sealed class Sst2306ReturnEmptyCollectionNotNullAnalyzer : DiagnosticAnal
     /// </remarks>
     private static SyntaxNode? FindEnclosingMember(SyntaxNode node)
     {
-        for (var current = node.Parent; current is not null; current = current.Parent)
+        // A returned expression always sits inside a member, a global statement or a function, and each of
+        // those ends the walk, so it never climbs past the root.
+        for (var current = node.Parent!;; current = current.Parent!)
         {
             switch (current)
             {
@@ -250,7 +254,7 @@ public sealed class Sst2306ReturnEmptyCollectionNotNullAnalyzer : DiagnosticAnal
 
                 case AccessorDeclarationSyntax accessor:
                 {
-                    return accessor.IsKind(SyntaxKind.GetAccessorDeclaration) ? accessor.Parent?.Parent : null;
+                    return accessor.IsKind(SyntaxKind.GetAccessorDeclaration) ? accessor.Parent!.Parent : null;
                 }
 
                 case PropertyDeclarationSyntax property:
@@ -269,32 +273,28 @@ public sealed class Sst2306ReturnEmptyCollectionNotNullAnalyzer : DiagnosticAnal
                 }
             }
         }
-
-        return null;
     }
 
     /// <summary>Gets a member's declared return type.</summary>
-    /// <param name="member">The enclosing member.</param>
-    /// <returns>The return type syntax, or <see langword="null"/> for a member with none.</returns>
-    private static TypeSyntax? GetDeclaredReturnType(SyntaxNode member) => member switch
+    /// <param name="member">The enclosing member: a method, local function, property or indexer.</param>
+    /// <returns>The return type syntax.</returns>
+    private static TypeSyntax GetDeclaredReturnType(SyntaxNode member) => member switch
     {
         MethodDeclarationSyntax method => method.ReturnType,
         LocalFunctionStatementSyntax localFunction => localFunction.ReturnType,
         PropertyDeclarationSyntax property => property.Type,
-        IndexerDeclarationSyntax indexer => indexer.Type,
-        _ => null,
+        _ => ((IndexerDeclarationSyntax)member).Type,
     };
 
     /// <summary>Gets the name a member is reported under.</summary>
-    /// <param name="member">The enclosing member.</param>
+    /// <param name="member">The enclosing member: a method, local function, property or indexer.</param>
     /// <returns>The member's name.</returns>
     private static string GetMemberName(SyntaxNode member) => member switch
     {
         MethodDeclarationSyntax method => method.Identifier.ValueText,
         LocalFunctionStatementSyntax localFunction => localFunction.Identifier.ValueText,
         PropertyDeclarationSyntax property => property.Identifier.ValueText,
-        IndexerDeclarationSyntax indexer => indexer.ThisKeyword.ValueText,
-        _ => string.Empty,
+        _ => ((IndexerDeclarationSyntax)member).ThisKeyword.ValueText,
     };
 
     /// <summary>Builds the empty-collection expression that replaces the null, when one can be written.</summary>
@@ -312,11 +312,8 @@ public sealed class Sst2306ReturnEmptyCollectionNotNullAnalyzer : DiagnosticAnal
                 : null;
         }
 
-        if (type is not INamedTypeSymbol named)
-        {
-            return null;
-        }
-
+        // Only arrays and named types are collections; pointers and dynamic implement nothing.
+        var named = (INamedTypeSymbol)type;
         return named.TypeKind == TypeKind.Interface
             ? BuildEmptyInterface(context, named, position, types)
             : BuildEmptyConcrete(context, named, position);

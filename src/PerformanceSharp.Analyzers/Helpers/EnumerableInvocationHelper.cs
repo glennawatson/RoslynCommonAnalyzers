@@ -17,6 +17,9 @@ internal static class EnumerableInvocationHelper
     /// <summary>The unreduced parameter count of an extension that takes only its source.</summary>
     private const int SourceOnlyParameterCount = 1;
 
+    /// <summary>The <c>System.Linq</c> namespace names, innermost first.</summary>
+    private static readonly string[] SystemLinqNamespace = ["Linq", "System"];
+
     /// <summary>Returns whether an invocation binds, in extension form, to a method declared on a resolved LINQ type.</summary>
     /// <param name="model">The semantic model.</param>
     /// <param name="invocation">The invocation to bind.</param>
@@ -65,11 +68,8 @@ internal static class EnumerableInvocationHelper
     /// <summary>Returns whether a named type is <c>System.Linq.Enumerable</c>.</summary>
     /// <param name="type">The type.</param>
     /// <returns><see langword="true"/> for <c>System.Linq.Enumerable</c>.</returns>
-    internal static bool IsSystemLinqEnumerable(INamedTypeSymbol? type) =>
-        type?.Name == "Enumerable"
-            && type.ContainingNamespace?.Name == "Linq"
-            && type.ContainingNamespace.ContainingNamespace?.Name == "System"
-            && type.ContainingNamespace.ContainingNamespace.ContainingNamespace.IsGlobalNamespace;
+    internal static bool IsSystemLinqEnumerable(INamedTypeSymbol type) =>
+        type.Name == "Enumerable" && NamespaceChain.Is(type.ContainingNamespace, SystemLinqNamespace);
 
     /// <summary>Binds an invocation and returns its method when it targets <c>System.Linq.Enumerable</c>.</summary>
     /// <param name="invocation">The invocation expression.</param>
@@ -89,7 +89,8 @@ internal static class EnumerableInvocationHelper
             return false;
         }
 
-        if (bound.ContainingType?.SpecialType == SpecialType.System_String)
+        // A bound method is always declared in a type.
+        if (bound.ContainingType.SpecialType == SpecialType.System_String)
         {
             return false;
         }

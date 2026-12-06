@@ -48,6 +48,34 @@ public class ExtensionBlockDocumentationAnalyzerCoverageTests
             }
             """);
 
+    /// <summary>Checks an incomplete parameterless extension block under error recovery does not crash parameter checks.</summary>
+    /// <returns>The verification task.</returns>
+    [Test]
+    public async Task IncompleteExtensionBlockWithoutParameterListIsHandledAsync()
+    {
+        var test = new VerifyExtensionDoc.Test
+        {
+            CompilerDiagnostics = Microsoft.CodeAnalysis.Testing.CompilerDiagnostics.None,
+            TestCode = """
+                public static class SampleExtensions
+                {
+                    /// <summary>Adds helpers.</summary>
+                    /// <param name="{|SST1657:missing|}">Not declared.</param>
+                    extension
+                    {
+                        public static void M() { }
+                    }
+                }
+                """,
+        };
+        test.SolutionTransforms.Add(static (solution, projectId) =>
+        {
+            var parseOptions = (CSharpParseOptions)solution.GetProject(projectId)!.ParseOptions!;
+            return solution.WithProjectParseOptions(projectId, parseOptions.WithLanguageVersion(LanguageVersion.Preview));
+        });
+        await test.RunAsync(CancellationToken.None);
+    }
+
     /// <summary>Runs the verifier with a language version that supports extension blocks.</summary>
     /// <param name="source">The source with diagnostic markup.</param>
     /// <returns>A task that represents the asynchronous test operation.</returns>

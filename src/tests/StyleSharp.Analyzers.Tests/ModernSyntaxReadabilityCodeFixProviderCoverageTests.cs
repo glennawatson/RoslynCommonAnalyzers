@@ -2,7 +2,12 @@
 // Glenn Watson and Contributors licenses this file to you under the MIT license.
 // See the LICENSE file in the project root for full license information.
 
+using System.Composition.Hosting;
 using System.Runtime.CompilerServices;
+using Microsoft.CodeAnalysis;
+using Microsoft.CodeAnalysis.CodeActions;
+using Microsoft.CodeAnalysis.CodeFixes;
+using Microsoft.CodeAnalysis.Editing;
 
 namespace StyleSharp.Analyzers.Tests;
 
@@ -36,4 +41,32 @@ public class ModernSyntaxReadabilityCodeFixProviderCoverageTests
     [Arguments("SST2215", "class C { void M(int a, int b) { var t = M2(); a = b; b = t; } int M2() => 1; }", "var t = M2();")]
     public Task IncompleteLocalPatternIsDeclinedAsync(string id, string source, string target) =>
         Batch05StaleDiagnosticHarness.VerifyNoFixAsync<ModernSyntaxReadabilityCodeFixProvider>(id, source, target);
+
+    /// <summary>Verifies tuple swap is declined when System.ValueTuple is missing or not a struct.</summary>
+    /// <param name="valueTupleDeclaration">The optional System.ValueTuple stub declaration.</param>
+    /// <returns>A task that represents the asynchronous test operation.</returns>
+    [Test]
+    [Arguments("")]
+    [Arguments("public class ValueTuple<T1, T2> { }")]
+    public async Task NonStructValueTupleDeclinesSwapFixAsync(string valueTupleDeclaration)
+    {
+        var source = $$"""
+            namespace System { public class Object { } public struct Int32 { } public struct Void { } {{valueTupleDeclaration}} }
+            class C { void M(int a, int b) { var t = a; a = b; b = t; } }
+            """;
+        using var workspace = new AdhocWorkspace();
+        var document = workspace.AddProject(nameof(NonStructValueTupleDeclinesSwapFixAsync), LanguageNames.CSharp)
+            .WithMetadataReferences([])
+            .AddDocument("Swap.cs", source);
+        var root = (await document.GetSyntaxRootAsync())!;
+        var diagnostic = LanguageStyleCodeFixProviderTests.CreateDiagnostic(root, "SST2215", "var t = a;");
+        using var container = new ContainerConfiguration().WithPart<ModernSyntaxReadabilityCodeFixProvider>().CreateContainer();
+        var provider = container.GetExport<CodeFixProvider>();
+        var actions = new List<CodeAction>();
+        await provider.RegisterCodeFixesAsync(new(document, diagnostic, (action, _) => actions.Add(action), CancellationToken.None));
+        await Assert.That(actions).IsEmpty();
+        var editor = await DocumentEditor.CreateAsync(document);
+        ModernSyntaxReadabilityCodeFixProvider.RegisterBatchEdits(editor, diagnostic);
+        await Assert.That(editor.GetChangedRoot().ToFullString()).IsEqualTo(source);
+    }
 }

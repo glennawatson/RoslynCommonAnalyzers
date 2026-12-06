@@ -47,18 +47,10 @@ public sealed class Sst1127ConstraintOnOwnLineCodeFixProvider : CodeFixProvider
 
     /// <summary>Returns the indentation for a constraint clause moved to its own line.</summary>
     /// <param name="text">The source text.</param>
-    /// <param name="clause">The constraint clause.</param>
+    /// <param name="clause">The constraint clause, parented to its owning declaration.</param>
     /// <returns>The indentation text.</returns>
-    private static string GetConstraintIndent(SourceText text, TypeParameterConstraintClauseSyntax clause)
-    {
-        if (clause.Parent is { } owner)
-        {
-            return LayoutFixHelpers.IndentOfLine(text, owner.GetFirstToken().SpanStart) + LayoutFixHelpers.IndentStep;
-        }
-
-        var previous = clause.WhereKeyword.GetPreviousToken();
-        return LayoutFixHelpers.IndentOfLine(text, previous.SpanStart) + LayoutFixHelpers.IndentStep;
-    }
+    private static string GetConstraintIndent(SourceText text, TypeParameterConstraintClauseSyntax clause) =>
+        LayoutFixHelpers.IndentOfLine(text, clause.Parent!.GetFirstToken().SpanStart) + LayoutFixHelpers.IndentStep;
 
     /// <summary>Builds the text change that moves a reported constraint clause to its own line.</summary>
     /// <param name="text">The source text.</param>

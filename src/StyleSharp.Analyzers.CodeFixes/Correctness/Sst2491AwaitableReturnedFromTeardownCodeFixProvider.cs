@@ -77,8 +77,8 @@ public sealed class Sst2491AwaitableReturnedFromTeardownCodeFixProvider : CodeFi
             }
         }
 
-        return model.GetDeclaredSymbol(function)is IMethodSymbol method
-            && method.ReturnType is INamedTypeSymbol;
+        // A method or local function always declares a method symbol.
+        return ((IMethodSymbol)model.GetDeclaredSymbol(function)!).ReturnType is INamedTypeSymbol;
     }
 
     /// <summary>Resolves the reported return to its function and builds the async replacement.</summary>
@@ -110,8 +110,8 @@ public sealed class Sst2491AwaitableReturnedFromTeardownCodeFixProvider : CodeFi
             }
         }
 
-        if (model.GetDeclaredSymbol(function) is not IMethodSymbol method
-            || method.ReturnType is not INamedTypeSymbol returnType)
+        // A method or local function always declares a method symbol.
+        if (((IMethodSymbol)model.GetDeclaredSymbol(function)!).ReturnType is not INamedTypeSymbol returnType)
         {
             return null;
         }
@@ -128,7 +128,7 @@ public sealed class Sst2491AwaitableReturnedFromTeardownCodeFixProvider : CodeFi
     /// <returns>The owning method or local function, or <see langword="null"/> when it is neither.</returns>
     private static SyntaxNode? FindFixableFunction(SyntaxNode root, Diagnostic diagnostic)
     {
-        if (root.FindNode(diagnostic.Location.SourceSpan)?.FirstAncestorOrSelf<ReturnStatementSyntax>() is not { } returnStatement)
+        if (root.FindNode(diagnostic.Location.SourceSpan).FirstAncestorOrSelf<ReturnStatementSyntax>() is not { } returnStatement)
         {
             return null;
         }
@@ -148,14 +148,18 @@ public sealed class Sst2491AwaitableReturnedFromTeardownCodeFixProvider : CodeFi
     }
 
     /// <summary>Reads the modifiers and block body of a method or local function.</summary>
-    /// <param name="function">The function node.</param>
+    /// <param name="function">The method or local function, as <see cref="FindFixableFunction"/> returns.</param>
     /// <returns>The modifiers and block body; the body is <see langword="null"/> when the function is expression-bodied.</returns>
-    private static FunctionParts Decompose(SyntaxNode function) => function switch
+    private static FunctionParts Decompose(SyntaxNode function)
     {
-        MethodDeclarationSyntax method => new(method.Modifiers, method.Body),
-        LocalFunctionStatementSyntax localFunction => new(localFunction.Modifiers, localFunction.Body),
-        _ => new(default, null),
-    };
+        if (function is MethodDeclarationSyntax method)
+        {
+            return new(method.Modifiers, method.Body);
+        }
+
+        var localFunction = (LocalFunctionStatementSyntax)function;
+        return new(localFunction.Modifiers, localFunction.Body);
+    }
 
     /// <summary>Collects the returns owned by a function's body, not descending into nested functions.</summary>
     /// <param name="node">The node to scan.</param>

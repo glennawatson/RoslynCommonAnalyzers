@@ -33,16 +33,11 @@ public sealed class FileTypeNamespaceAnalyzer : DiagnosticAnalyzer
     /// <param name="context">The syntax tree analysis context.</param>
     private static void Analyze(SyntaxTreeAnalysisContext context)
     {
-        var root = context.Tree.GetRoot(context.CancellationToken);
+        // The root of a C# syntax tree is always a compilation unit.
+        var compilationUnit = (CompilationUnitSyntax)context.Tree.GetRoot(context.CancellationToken);
         var typeKeys = new HashSet<string>(StringComparer.Ordinal);
         var firstTypeSeen = false;
         var firstNamespaceSeen = false;
-
-        if (root is not CompilationUnitSyntax compilationUnit)
-        {
-            return;
-        }
-
         ScanMembers(compilationUnit.Members, context, typeKeys, ref firstTypeSeen, ref firstNamespaceSeen);
     }
 

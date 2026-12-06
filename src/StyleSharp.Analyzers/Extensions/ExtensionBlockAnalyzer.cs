@@ -264,11 +264,7 @@ public sealed class ExtensionBlockAnalyzer : DiagnosticAnalyzer
         }
         else
         {
-            receiver = ExtensionBlockHelper.ReceiverTypeText(receiverType);
-            if (receiver is null)
-            {
-                return;
-            }
+            receiver = ExtensionBlockHelper.ReceiverTypeText(receiverType)!;
         }
 
         // Two blocks are only mergeable when they share a receiver type AND identical generic
@@ -327,12 +323,13 @@ public sealed class ExtensionBlockAnalyzer : DiagnosticAnalyzer
     /// </remarks>
     private static string WithReceiverModifiers(TypeDeclarationSyntax block, string receiver)
     {
-        if (block.ParameterList?.Parameters is not { Count: 1 } parameters || parameters[0].Modifiers.Count == 0)
+        // Only reached after a non-null receiver type was extracted from the single receiver parameter.
+        var modifiers = block.ParameterList!.Parameters[0].Modifiers;
+        if (modifiers.Count == 0)
         {
             return receiver;
         }
 
-        var modifiers = parameters[0].Modifiers;
         var capacity = receiver.Length;
         for (var i = 0; i < modifiers.Count; i++)
         {

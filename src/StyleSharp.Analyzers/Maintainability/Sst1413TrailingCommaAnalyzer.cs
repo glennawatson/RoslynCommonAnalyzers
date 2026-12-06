@@ -41,11 +41,7 @@ public sealed class Sst1413TrailingCommaAnalyzer : DiagnosticAnalyzer
     /// <param name="context">The syntax node analysis context.</param>
     private static void Analyze(SyntaxNodeAnalysisContext context)
     {
-        if (!TryGetList(context.Node, out var open, out var close, out var elementCount, out var separatorCount, out var lastElement))
-        {
-            return;
-        }
-
+        GetList(context.Node, out var open, out var close, out var elementCount, out var separatorCount, out var lastElement);
         if (elementCount == 0 || separatorCount >= elementCount)
         {
             return;
@@ -67,8 +63,8 @@ public sealed class Sst1413TrailingCommaAnalyzer : DiagnosticAnalyzer
     /// <param name="elementCount">The number of elements.</param>
     /// <param name="separatorCount">The number of separators (a trailing comma makes this equal the element count).</param>
     /// <param name="lastElement">The last element node.</param>
-    /// <returns><see langword="true"/> when the node is a supported list.</returns>
-    private static bool TryGetList(SyntaxNode node, out SyntaxToken open, out SyntaxToken close, out int elementCount, out int separatorCount, out SyntaxNode lastElement)
+    /// <remarks>The rule only registers initializers, anonymous object creations and enum declarations.</remarks>
+    private static void GetList(SyntaxNode node, out SyntaxToken open, out SyntaxToken close, out int elementCount, out int separatorCount, out SyntaxNode lastElement)
     {
         switch (node)
         {
@@ -79,7 +75,7 @@ public sealed class Sst1413TrailingCommaAnalyzer : DiagnosticAnalyzer
                 elementCount = initializer.Expressions.Count;
                 separatorCount = initializer.Expressions.SeparatorCount;
                 lastElement = elementCount > 0 ? initializer.Expressions[elementCount - 1] : node;
-                return true;
+                break;
             }
 
             case AnonymousObjectCreationExpressionSyntax anonymous:
@@ -89,27 +85,18 @@ public sealed class Sst1413TrailingCommaAnalyzer : DiagnosticAnalyzer
                 elementCount = anonymous.Initializers.Count;
                 separatorCount = anonymous.Initializers.SeparatorCount;
                 lastElement = elementCount > 0 ? anonymous.Initializers[elementCount - 1] : node;
-                return true;
+                break;
             }
 
-            case EnumDeclarationSyntax @enum:
+            default:
             {
+                var @enum = (EnumDeclarationSyntax)node;
                 open = @enum.OpenBraceToken;
                 close = @enum.CloseBraceToken;
                 elementCount = @enum.Members.Count;
                 separatorCount = @enum.Members.SeparatorCount;
                 lastElement = elementCount > 0 ? @enum.Members[elementCount - 1] : node;
-                return true;
-            }
-
-            default:
-            {
-                open = default;
-                close = default;
-                elementCount = 0;
-                separatorCount = 0;
-                lastElement = node;
-                return false;
+                break;
             }
         }
     }

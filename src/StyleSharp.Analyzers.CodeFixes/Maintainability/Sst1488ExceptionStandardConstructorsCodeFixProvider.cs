@@ -66,11 +66,13 @@ public sealed class Sst1488ExceptionStandardConstructorsCodeFixProvider : CodeFi
     /// <summary>Resolves the reported exception type and builds it with the missing standard constructors.</summary>
     /// <param name="root">The syntax root.</param>
     /// <param name="diagnostic">The diagnostic to resolve.</param>
-    /// <returns>The nodes to swap, or <see langword="null"/> when the type no longer matches.</returns>
-    private static NodeReplacement? TryRewrite(SyntaxNode root, Diagnostic diagnostic) =>
-        TryGetTarget(root, diagnostic, out var declaration, out var missing)
-            ? new NodeReplacement(declaration!, AddConstructors(declaration!, missing))
-            : null;
+    /// <returns>The nodes to swap.</returns>
+    /// <remarks>Only runs for a diagnostic the title check accepted against this same root.</remarks>
+    private static NodeReplacement? TryRewrite(SyntaxNode root, Diagnostic diagnostic)
+    {
+        _ = TryGetTarget(root, diagnostic, out var declaration, out var missing);
+        return new NodeReplacement(declaration!, AddConstructors(declaration!, missing));
+    }
 
     /// <summary>Adds the missing constructors to the declaration, ahead of its other members.</summary>
     /// <param name="declaration">The exception type declaration.</param>
@@ -198,8 +200,9 @@ public sealed class Sst1488ExceptionStandardConstructorsCodeFixProvider : CodeFi
 
         if (withInner)
         {
+            // Only the (string, Exception) constructor sets withInner, so withMessage is always true here.
             capacity += InnerDocumentation.Length + ", System.Exception innerException".Length
-                + newLine.Length + (withMessage ? ", innerException".Length : 0);
+                + newLine.Length + ", innerException".Length;
         }
 
         var builder = new System.Text.StringBuilder(capacity);

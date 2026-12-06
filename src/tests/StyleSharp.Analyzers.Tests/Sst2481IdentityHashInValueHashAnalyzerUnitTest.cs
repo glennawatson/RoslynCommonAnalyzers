@@ -208,6 +208,21 @@ public class Sst2481IdentityHashInValueHashAnalyzerUnitTest
             }
             """);
 
+    /// <summary>Verifies a base hash call in an assembly attribute argument, outside every type, is not reported.</summary>
+    /// <returns>A task that represents the asynchronous test operation.</returns>
+    [Test]
+    public async Task BaseHashOutsideEveryTypeIsNotReportedAsync()
+    {
+        var test = new Verify.Test
+        {
+            ReferenceAssemblies = ReferenceAssemblies.Net.Net90,
+            TestCode = "[assembly: System.Obsolete(base.GetHashCode() + 1)]",
+            CompilerDiagnostics = CompilerDiagnostics.None,
+        };
+
+        await test.RunAsync(CancellationToken.None);
+    }
+
     /// <summary>Runs an analyzer verification against the .NET 9 reference assemblies for framework-dependent shapes.</summary>
     /// <param name="source">The source with diagnostic markup.</param>
     /// <returns>A task that represents the asynchronous test operation.</returns>

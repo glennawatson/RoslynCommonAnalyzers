@@ -65,8 +65,9 @@ public sealed class Sst2470FusedSqlKeywordCodeFixProvider : CodeFixProvider
     /// <summary>Returns whether a string-literal token is verbatim (<c>@"..."</c>).</summary>
     /// <param name="token">The string-literal token.</param>
     /// <returns><see langword="true"/> when the token text is verbatim.</returns>
+    /// <remarks>The reported literal holds SQL text, so its token is never the empty one parsing supplies for a missing literal.</remarks>
     private static bool IsVerbatim(SyntaxToken token) =>
-        token.Text.Length > 0 && token.Text[0] == '@';
+        token.Text[0] == '@';
 
     /// <summary>Rebuilds a regular string literal with one leading space added to its value.</summary>
     /// <param name="literal">The literal to space.</param>

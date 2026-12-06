@@ -152,12 +152,8 @@ public sealed class Psh1414MarkMembersStaticAnalyzer : DiagnosticAnalyzer
     /// <param name="member">The member declaration.</param>
     /// <returns>The member's name token.</returns>
     private static SyntaxToken GetIdentifier(MemberDeclarationSyntax member) =>
-        member switch
-        {
-            MethodDeclarationSyntax method => method.Identifier,
-            PropertyDeclarationSyntax property => property.Identifier,
-            _ => default,
-        };
+        // The rule registers for methods and properties only.
+        member is MethodDeclarationSyntax method ? method.Identifier : ((PropertyDeclarationSyntax)member).Identifier;
 
     /// <summary>Returns whether a property body reads the backing field the compiler synthesizes for it.</summary>
     /// <param name="member">The member declaration.</param>

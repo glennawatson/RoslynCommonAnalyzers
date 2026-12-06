@@ -35,6 +35,15 @@ public sealed class Sst1445UnnecessaryUsingDirectiveAnalyzer : DiagnosticAnalyze
         context.RegisterSemanticModelAction(AnalyzeSemanticModel);
     }
 
+    /// <summary>Creates a directive tracker for direct cancellation testing.</summary>
+    /// <param name="root">The compilation unit.</param>
+    /// <param name="model">The semantic model.</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <returns>The created tracker, or <see langword="null"/>.</returns>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    internal static IDisposable? CreateTracker(CompilationUnitSyntax root, SemanticModel model, CancellationToken cancellationToken) =>
+        UsageTracker.Create(root, model, cancellationToken);
+
     /// <summary>Runs the staged usage scan over one file and reports the leftover directives.</summary>
     /// <param name="context">The semantic model analysis context.</param>
     private static void AnalyzeSemanticModel(SemanticModelAnalysisContext context)
@@ -309,7 +318,7 @@ public sealed class Sst1445UnnecessaryUsingDirectiveAnalyzer : DiagnosticAnalyze
                 return;
             }
 
-            MarkNamespace(method.ContainingType?.ContainingNamespace);
+            MarkNamespace(method.ContainingType.ContainingNamespace);
             MarkStaticType(method.ContainingType);
         }
 
@@ -330,7 +339,7 @@ public sealed class Sst1445UnnecessaryUsingDirectiveAnalyzer : DiagnosticAnalyze
                 }
 
                 var directive = _entries[i].Directive;
-                var display = _entries[i].AliasName ?? directive.NamespaceOrType?.ToString() ?? directive.ToString();
+                var display = _entries[i].AliasName ?? directive.NamespaceOrType!.ToString();
                 context.ReportDiagnostic(DiagnosticHelper.Create(
                     MaintainabilityRules.UnnecessaryUsingDirective,
                     directive.SyntaxTree,
@@ -426,10 +435,9 @@ public sealed class Sst1445UnnecessaryUsingDirectiveAnalyzer : DiagnosticAnalyze
                 return true;
             }
 
-            if (directive.NamespaceOrType is not { } target)
-            {
-                return false;
-            }
+            // Roslyn's parser always populates NamespaceOrType on a UsingDirectiveSyntax.
+            cancellationToken.ThrowIfCancellationRequested();
+            var target = directive.NamespaceOrType!;
 
             var symbol = model.GetSymbolInfo(target, cancellationToken).Symbol;
             if (!directive.StaticKeyword.IsKind(SyntaxKind.None))
@@ -544,8 +552,8 @@ public sealed class Sst1445UnnecessaryUsingDirectiveAnalyzer : DiagnosticAnalyze
             if (method.MethodKind == MethodKind.Constructor)
             {
                 // An attribute name binds to its constructor; the usage is really the type.
-                MarkNamespace(method.ContainingType?.ContainingNamespace);
-                MarkStaticType(method.ContainingType?.ContainingType);
+                MarkNamespace(method.ContainingType.ContainingNamespace);
+                MarkStaticType(method.ContainingType.ContainingType);
                 return;
             }
 
@@ -555,7 +563,7 @@ public sealed class Sst1445UnnecessaryUsingDirectiveAnalyzer : DiagnosticAnalyze
                 return;
             }
 
-            MarkNamespace(method.ContainingType?.ContainingNamespace);
+            MarkNamespace(method.ContainingType.ContainingNamespace);
         }
 
         /// <summary>Marks one entry used and updates the counters.</summary>
@@ -867,7 +875,7 @@ public sealed class Sst1445UnnecessaryUsingDirectiveAnalyzer : DiagnosticAnalyze
         {
             if (!node.AwaitKeyword.IsKind(SyntaxKind.None))
             {
-                MarkAwaitUsingResource((SyntaxNode?)node.Expression ?? node.Declaration?.Type);
+                MarkAwaitUsingResource((SyntaxNode?)node.Expression ?? node.Declaration!.Type);
             }
 
             base.VisitUsingStatement(node);
@@ -976,13 +984,8 @@ public sealed class Sst1445UnnecessaryUsingDirectiveAnalyzer : DiagnosticAnalyze
         /// remaining directive is treated as used.
         /// </summary>
         /// <param name="resource">The resource expression or declared type.</param>
-        private void MarkAwaitUsingResource(SyntaxNode? resource)
+        private void MarkAwaitUsingResource(SyntaxNode resource)
         {
-            if (resource is null)
-            {
-                return;
-            }
-
             var type = _tracker.Model.GetTypeInfo(resource, _tracker.CancellationToken).Type;
             if (type is null || HasDisposeAsyncMember(type))
             {

@@ -257,8 +257,7 @@ public sealed class Sst2451UncreatableClassAnalyzer : DiagnosticAnalyzer
 
         return state.Context.SemanticModel.GetSymbolInfo(creation, state.Context.CancellationToken).Symbol
                 is IMethodSymbol method
-            && state.ResolveDeclaredType() is { } declared
-            && SymbolEqualityComparer.Default.Equals(method.ContainingType.OriginalDefinition, declared);
+            && SymbolEqualityComparer.Default.Equals(method.ContainingType.OriginalDefinition, state.ResolveDeclaredType());
     }
 
     /// <summary>Returns whether a base-list entry derives a nested type from the class under analysis.</summary>
@@ -269,8 +268,7 @@ public sealed class Sst2451UncreatableClassAnalyzer : DiagnosticAnalyzer
         CouldNameTheClass(type, state.TypeName)
             && state.Context.SemanticModel.GetSymbolInfo(type, state.Context.CancellationToken).Symbol
                 is INamedTypeSymbol named
-            && state.ResolveDeclaredType() is { } declared
-            && SymbolEqualityComparer.Default.Equals(named.OriginalDefinition, declared);
+            && SymbolEqualityComparer.Default.Equals(named.OriginalDefinition, state.ResolveDeclaredType());
 
     /// <summary>Returns whether a type syntax is worth binding as a possible mention of the class.</summary>
     /// <param name="type">The written type.</param>
@@ -300,24 +298,12 @@ public sealed class Sst2451UncreatableClassAnalyzer : DiagnosticAnalyzer
         /// <summary>Gets or sets a value indicating whether creation of the class was found.</summary>
         public bool Found { get; set; }
 
-        /// <summary>Gets or sets a value indicating whether the class symbol has been resolved yet.</summary>
-        private bool Resolved { get; set; }
-
         /// <summary>Gets or sets the resolved class symbol.</summary>
         private INamedTypeSymbol? DeclaredType { get; set; }
 
         /// <summary>Resolves the class's symbol, binding it at most once per class.</summary>
-        /// <returns>The class symbol, or <see langword="null"/> when it does not bind.</returns>
-        public INamedTypeSymbol? ResolveDeclaredType()
-        {
-            if (Resolved)
-            {
-                return DeclaredType;
-            }
-
-            Resolved = true;
-            DeclaredType = Context.SemanticModel.GetDeclaredSymbol(Declaration, Context.CancellationToken);
-            return DeclaredType;
-        }
+        /// <returns>The class symbol.</returns>
+        public INamedTypeSymbol ResolveDeclaredType() =>
+            DeclaredType ??= Context.SemanticModel.GetDeclaredSymbol(Declaration, Context.CancellationToken)!;
     }
 }

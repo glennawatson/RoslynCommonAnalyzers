@@ -22,7 +22,11 @@ public class Sst2239MethodGroupAnalyzerCoverageTests
             {
                 public Func<int, object> Create() => value => Echo(value);
 
+                public Func<int, (int, int)> NamedTupleIdentity() => {|SST2239:value => Pair(value)|};
+
                 private static int Echo(int value) => value;
+
+                private static (int First, int Second) Pair(int value) => (value, value);
             }
             """);
 }

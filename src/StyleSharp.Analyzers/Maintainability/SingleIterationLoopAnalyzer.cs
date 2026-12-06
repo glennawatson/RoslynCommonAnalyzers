@@ -36,11 +36,6 @@ public sealed class SingleIterationLoopAnalyzer : DiagnosticAnalyzer
     {
         var loop = (StatementSyntax)context.Node;
         var body = GetLoopBody(loop);
-        if (body is null)
-        {
-            return;
-        }
-
         var walker = new LoopJumpWalker(loop);
         walker.Visit(body);
         var violation = walker.UnconditionalContinue ?? (walker.HasConditionalContinue ? null : walker.UnconditionalTerminate);
@@ -54,15 +49,15 @@ public sealed class SingleIterationLoopAnalyzer : DiagnosticAnalyzer
 
     /// <summary>Returns a loop body.</summary>
     /// <param name="loop">The loop statement.</param>
-    /// <returns>The loop body, or <see langword="null"/>.</returns>
-    private static StatementSyntax? GetLoopBody(StatementSyntax loop) =>
+    /// <returns>The loop body.</returns>
+    /// <remarks>The rule only registers for, foreach, while and do loops.</remarks>
+    private static StatementSyntax GetLoopBody(StatementSyntax loop) =>
         loop switch
         {
             ForStatementSyntax statement => statement.Statement,
             ForEachStatementSyntax statement => statement.Statement,
             WhileStatementSyntax statement => statement.Statement,
-            DoStatementSyntax statement => statement.Statement,
-            _ => null
+            _ => ((DoStatementSyntax)loop).Statement,
         };
 
     /// <summary>Finds jump statements that make a loop single-iteration.</summary>

@@ -60,22 +60,16 @@ public sealed class Sst1497UnusedLocalAnalyzer : DiagnosticAnalyzer
     /// scope that is too wide can only find more reads, which can only silence a report; a scope that is too
     /// narrow would invent one.
     /// </remarks>
-    internal static SyntaxNode? GetScope(SyntaxNode node)
+    internal static SyntaxNode GetScope(SyntaxNode node)
     {
-        for (var current = node.Parent; current is not null; current = current.Parent)
+        // The compilation unit ends the walk at the latest, so it never climbs past the root.
+        var current = node.Parent!;
+        while (current is GlobalStatementSyntax || current is not (BlockSyntax or ArrowExpressionClauseSyntax or MemberDeclarationSyntax or CompilationUnitSyntax))
         {
-            if (current is GlobalStatementSyntax)
-            {
-                continue;
-            }
-
-            if (current is BlockSyntax or ArrowExpressionClauseSyntax or MemberDeclarationSyntax or CompilationUnitSyntax)
-            {
-                return current;
-            }
+            current = current.Parent!;
         }
 
-        return null;
+        return current;
     }
 
     /// <summary>Returns whether an identifier reads the local it names.</summary>
@@ -121,11 +115,7 @@ public sealed class Sst1497UnusedLocalAnalyzer : DiagnosticAnalyzer
             return;
         }
 
-        if (GetScope(declaration) is not { } scope)
-        {
-            return;
-        }
-
+        var scope = GetScope(declaration);
         var variables = declaration.Declaration.Variables;
         for (var i = 0; i < variables.Count; i++)
         {

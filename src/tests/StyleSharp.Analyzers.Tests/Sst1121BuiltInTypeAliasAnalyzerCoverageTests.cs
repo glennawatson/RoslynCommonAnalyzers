@@ -3,6 +3,7 @@
 // See the LICENSE file in the project root for full license information.
 
 using System.Runtime.CompilerServices;
+using Microsoft.CodeAnalysis.Testing;
 using VerifyTypeAlias = StyleSharp.Analyzers.Tests.CSharpAnalyzerVerifier<StyleSharp.Analyzers.Sst1121BuiltInTypeAliasAnalyzer>;
 
 namespace StyleSharp.Analyzers.Tests;
@@ -26,4 +27,22 @@ public class Sst1121BuiltInTypeAliasAnalyzerCoverageTests
                 public int Read(Holder holder) => holder.Int32;
             }
             """);
+
+    /// <summary>Verifies a framework type name appearing as the left qualifier of a qualified name is evaluated on its own.</summary>
+    /// <returns>A task that represents the asynchronous test operation.</returns>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    [Test]
+    public Task FrameworkTypeAsLeftSideOfQualifiedNameIsEvaluatedAsync() =>
+        new VerifyTypeAlias.Test
+        {
+            CompilerDiagnostics = CompilerDiagnostics.None,
+            TestCode = """
+                using System;
+
+                public class C
+                {
+                    public {|SST1121:Int32|}.Missing Field;
+                }
+                """,
+        }.RunAsync(CancellationToken.None);
 }

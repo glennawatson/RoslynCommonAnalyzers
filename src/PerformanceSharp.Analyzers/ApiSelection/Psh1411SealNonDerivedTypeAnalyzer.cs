@@ -241,10 +241,10 @@ public sealed class Psh1411SealNonDerivedTypeAnalyzer : DiagnosticAnalyzer
         /// <param name="symbol">The declared type.</param>
         /// <param name="context">The symbol analysis context.</param>
         /// <returns>The resolved settings.</returns>
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public SealNonDerivedTypeOptions GetOptions(INamedTypeSymbol symbol, in SymbolAnalysisContext context) =>
-            symbol.Locations[0].SourceTree is { } tree
-                ? TreeOptionsCache.GetOrRead(Volatile.Read(ref _optionsByTree) ?? CreateOptionsCache(), tree, context.Options, SealNonDerivedTypeOptions.Read)
-                : default;
+            // Symbol actions only run for types declared in source, whose first location is in a syntax tree.
+            TreeOptionsCache.GetOrRead(Volatile.Read(ref _optionsByTree) ?? CreateOptionsCache(), symbol.Locations[0].SourceTree!, context.Options, SealNonDerivedTypeOptions.Read);
 
         /// <summary>Returns whether the assembly lets another assembly see its internal types.</summary>
         /// <param name="assembly">The compilation's assembly.</param>

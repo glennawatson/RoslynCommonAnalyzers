@@ -86,9 +86,9 @@ public sealed class Sst1305HungarianNotationAnalyzer : DiagnosticAnalyzer
                 break;
             }
 
-            case ParameterSyntax parameter:
+            default:
             {
-                Report(context, parameter.Identifier);
+                Report(context, ((ParameterSyntax)context.Node).Identifier);
                 break;
             }
         }

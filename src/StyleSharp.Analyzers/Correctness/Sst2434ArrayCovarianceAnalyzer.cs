@@ -98,12 +98,8 @@ public sealed class Sst2434ArrayCovarianceAnalyzer : DiagnosticAnalyzer
             return;
         }
 
+        // A C# reference conversion between two array types only exists when their element types are distinct reference types.
         var sourceElement = source.ElementType;
-        if (SymbolEqualityComparer.Default.Equals(sourceElement, target.ElementType) || !sourceElement.IsReferenceType)
-        {
-            return;
-        }
-
         var sourceDisplay = source.ToDisplayString();
         var elementDisplay = sourceElement.ToDisplayString();
         var advice = $"use IReadOnlyList<{elementDisplay}> for read-only access, or keep the array typed '{sourceDisplay}'";

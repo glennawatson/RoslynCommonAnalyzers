@@ -44,7 +44,7 @@ public sealed class Psh1209StringCreateAnalyzer : DiagnosticAnalyzer
             || invocation.Expression is not MemberAccessExpressionSyntax access
             || access.Name.Identifier.ValueText != ToCharArrayMethodName
             || invocation.Parent is not EqualsValueClauseSyntax { Parent: VariableDeclaratorSyntax declarator }
-            || declarator.Parent?.Parent is not LocalDeclarationStatementSyntax { Parent: BlockSyntax block }
+            || declarator.Parent!.Parent is not LocalDeclarationStatementSyntax { Parent: BlockSyntax block }
         ? null
         : new BufferDeclaration(declarator, block);
 

@@ -85,6 +85,10 @@ public class Sst1483VirtualCallInConstructorAnalyzerCoverageTests
                 protected C()
                 {
                     FieldLike += Handler;
+                    FieldLike = Handler;
+                    _ = FieldLike;
+                    EventHandler local = Handler;
+                    local += FieldLike;
                     {|SST1483:Accessors|} += Handler;
                     {|SST1483:Accessors|} -= Handler;
                     {|SST1483:Abstract|} += Handler;
@@ -123,4 +127,30 @@ public class Sst1483VirtualCallInConstructorAnalyzerCoverageTests
                 }
             }
             """);
+
+    /// <summary>Verifies a malformed with-initializer element without an assignment still walks the expression.</summary>
+    /// <returns>A task representing the asynchronous operation.</returns>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    [Test]
+    public Task MalformedWithInitializerElementIsWalkedAsync() =>
+        new Verify.Test
+        {
+            CompilerDiagnostics = CompilerDiagnostics.None,
+            TestCode = """
+                public sealed class Box
+                {
+                    public int X { get; set; }
+                }
+
+                public class Holder
+                {
+                    public virtual int Value => 1;
+
+                    public Holder()
+                    {
+                        var box = new Box { X = 1, (Value) };
+                    }
+                }
+                """,
+        }.RunAsync(CancellationToken.None);
 }

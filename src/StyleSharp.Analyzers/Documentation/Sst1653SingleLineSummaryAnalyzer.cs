@@ -34,10 +34,7 @@ public sealed class Sst1653SingleLineSummaryAnalyzer : DiagnosticAnalyzer
     /// <param name="context">The syntax node analysis context.</param>
     private static void Analyze(SyntaxNodeAnalysisContext context)
     {
-        if (context.Node is not DocumentationCommentTriviaSyntax documentation)
-        {
-            return;
-        }
+        var documentation = (DocumentationCommentTriviaSyntax)context.Node;
 
         var summary = FindSummary(documentation);
         if (summary is null)

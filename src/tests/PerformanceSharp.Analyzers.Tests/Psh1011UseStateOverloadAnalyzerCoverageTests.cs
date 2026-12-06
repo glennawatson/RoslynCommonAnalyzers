@@ -71,6 +71,39 @@ public class Psh1011UseStateOverloadAnalyzerCoverageTests
         await RunAsync(Source);
     }
 
+    /// <summary>Verifies which sibling callback shapes count as a state overload of the original callback.</summary>
+    /// <param name="siblingCallback">The callback type the sibling overload takes.</param>
+    /// <param name="reported">Whether the sibling is a state overload, so the call is reported.</param>
+    /// <returns>A task that represents the asynchronous test operation.</returns>
+    [Test]
+    [Arguments("Action<int, object?, object?>", false)]
+    [Arguments("Action<string, object?>", false)]
+    [Arguments("Action<object?, int>", true)]
+    [Arguments("Action<int>", true)]
+    [Arguments("Action<string>", false)]
+    public async Task SiblingCallbackShapeDecidesStateOverloadAsync(string siblingCallback, bool reported)
+    {
+        var call = reported ? "{|PSH1011:value => Console.WriteLine(label)|}" : "value => Console.WriteLine(label)";
+        var source = $$"""
+            #nullable enable
+            using System;
+
+            public static class Registry
+            {
+                public static void Run(Action<int> callback) { }
+
+                public static void Run({{siblingCallback}} callback, object? state) { }
+            }
+
+            public static class C
+            {
+                public static void M(string label)
+                    => Registry.Run({{call}});
+            }
+            """;
+        await RunAsync(source);
+    }
+
     /// <summary>Runs the analyzer over a source against the .NET 9 reference assemblies.</summary>
     /// <param name="source">The source with diagnostic markup.</param>
     /// <returns>A task that represents the asynchronous operation.</returns>

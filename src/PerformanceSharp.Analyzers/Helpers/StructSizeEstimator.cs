@@ -88,12 +88,11 @@ internal static class StructSizeEstimator
             return Unknown;
         }
 
-        if (named.TypeKind == TypeKind.Enum)
-        {
-            return named.EnumUnderlyingType is { } underlying ? Measure(underlying, depth + 1, out alignment) : Unknown;
-        }
-
-        return named.TypeKind == TypeKind.Struct ? MeasureStruct(named, depth, out alignment) : Unknown;
+        // Every named type that is not a reference type is a struct or an enum, and an unresolved type counts as a
+        // reference. An enum always has an underlying integral type, int when none is written.
+        return named.TypeKind == TypeKind.Enum
+            ? Measure(named.EnumUnderlyingType!, depth + 1, out alignment)
+            : MeasureStruct(named, depth, out alignment);
     }
 
     /// <summary>Measures a struct by laying its instance fields out sequentially.</summary>

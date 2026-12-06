@@ -46,7 +46,7 @@ public sealed class Sst1145ConditionalOperatorPlacementAnalyzer : DiagnosticAnal
     private static void Analyze(SyntaxNodeAnalysisContext context)
     {
         var conditional = (ConditionalExpressionSyntax)context.Node;
-        if (conditional.QuestionToken.IsMissing || conditional.ColonToken.IsMissing)
+        if (conditional.ColonToken.IsMissing)
         {
             return;
         }

@@ -375,7 +375,7 @@ internal static class ModernSyntaxReadabilityAnalysis
             return false;
         }
 
-        if (!SymbolEqualityComparer.Default.Equals(field.CorrespondingTupleField ?? field, tupleElement.CorrespondingTupleField ?? tupleElement))
+        if (!SymbolEqualityComparer.Default.Equals(field.CorrespondingTupleField ?? field, tupleElement.CorrespondingTupleField!))
         {
             return false;
         }

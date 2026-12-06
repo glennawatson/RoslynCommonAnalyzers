@@ -123,14 +123,14 @@ public sealed class Ses1010HandRolledKeyWrapAnalyzer : DiagnosticAnalyzer
     /// <summary>Gets whether a constant is the 64-bit integrity check value.</summary>
     /// <param name="constant">The bound constant.</param>
     /// <returns><see langword="true"/> when it matches.</returns>
+    /// <remarks>A value with no constant, or the <see langword="null"/> constant, reads as <see langword="null"/> and matches neither arm.</remarks>
     private static bool IsIntegrityCheckValue(Optional<object?> constant) =>
-        constant is { HasValue: true, Value: { } value }
-            && value switch
-            {
-                ulong unsigned => unsigned == KeyWrapIntegrityCheckValue,
-                long signed => unchecked((ulong)signed) == KeyWrapIntegrityCheckValue,
-                _ => false,
-            };
+        constant.Value switch
+        {
+            ulong unsigned => unsigned == KeyWrapIntegrityCheckValue,
+            long signed => unchecked((ulong)signed) == KeyWrapIntegrityCheckValue,
+            _ => false,
+        };
 
     /// <summary>Gets whether a constant is the repeated integrity check byte.</summary>
     /// <param name="constant">The bound constant.</param>

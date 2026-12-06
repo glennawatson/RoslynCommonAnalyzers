@@ -90,15 +90,15 @@ public sealed class Sst1477IntegerDivisionAsFloatingPointAnalyzer : DiagnosticAn
         var widened = Unwrap(division);
         var info = model.GetTypeInfo(widened, cancellationToken);
         var target = widened.Parent is CastExpressionSyntax cast
-            ? GetFloatingName(model.GetTypeInfo(cast.Type, cancellationToken).Type)
-            : GetFloatingName(info.ConvertedType);
+            ? GetFloatingName(model.GetTypeInfo(cast.Type, cancellationToken).Type!)
+            : GetFloatingName(info.ConvertedType!);
         if (target is null)
         {
             return;
         }
 
         // The division only truncates when it is itself integral; `(double)a / b` is already exact.
-        var divisionType = ReferenceEquals(widened, division) ? info.Type : model.GetTypeInfo(division, cancellationToken).Type;
+        var divisionType = ReferenceEquals(widened, division) ? info.Type! : model.GetTypeInfo(division, cancellationToken).Type!;
         if (!IsIntegral(divisionType))
         {
             return;
@@ -175,7 +175,7 @@ public sealed class Sst1477IntegerDivisionAsFloatingPointAnalyzer : DiagnosticAn
     /// <param name="text">The literal's source text.</param>
     /// <returns><see langword="true"/> for a <c>0x</c> or <c>0b</c> prefix.</returns>
     private static bool IsBitPatternText(string text) =>
-        text.Length > 1 && text[0] == '0' && text[1] is 'x' or 'X' or 'b' or 'B';
+        text.Length > 1 && text[0] == '0' && (text[1] | 0x20) is 'x' or 'b';
 
     /// <summary>Returns whether a character can only appear in a literal that spells a real number.</summary>
     /// <param name="character">One character of the literal's source text.</param>
@@ -191,7 +191,7 @@ public sealed class Sst1477IntegerDivisionAsFloatingPointAnalyzer : DiagnosticAn
     /// <c>long</c>, <c>ulong</c> or a native integer. A user-defined <c>/</c> — on <c>BigInteger</c>, say —
     /// has no special type and is left alone, because this rule cannot know whether it truncates.
     /// </remarks>
-    private static bool IsIntegral(ITypeSymbol? type) => type?.SpecialType
+    private static bool IsIntegral(ITypeSymbol type) => type.SpecialType
         is SpecialType.System_Int32
         or SpecialType.System_UInt32
         or SpecialType.System_Int64
@@ -202,7 +202,7 @@ public sealed class Sst1477IntegerDivisionAsFloatingPointAnalyzer : DiagnosticAn
     /// <summary>Gets the C# keyword for a floating-point type.</summary>
     /// <param name="type">The type the quotient is converted to.</param>
     /// <returns>The keyword, or <see langword="null"/> when the type is not floating point.</returns>
-    private static string? GetFloatingName(ITypeSymbol? type) => type?.SpecialType switch
+    private static string? GetFloatingName(ITypeSymbol type) => type.SpecialType switch
     {
         SpecialType.System_Single => FloatName,
         SpecialType.System_Double => DoubleName,

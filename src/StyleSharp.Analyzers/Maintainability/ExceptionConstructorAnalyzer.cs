@@ -63,6 +63,33 @@ public sealed class ExceptionConstructorAnalyzer : DiagnosticAnalyzer
             SymbolKind.NamedType);
     }
 
+    /// <summary>Asks the framework whether it has obsoleted the serialization members.</summary>
+    /// <param name="exception">The resolved <c>System.Exception</c>, or null.</param>
+    /// <returns><see langword="true"/> when <c>Exception.GetObjectData</c> carries an <c>[Obsolete]</c> attribute.</returns>
+    /// <remarks>
+    /// This is what keeps the rule off .NET Framework and netstandard2.0, where these members are
+    /// still live and removing them would be wrong. Asking the framework rather than testing a
+    /// version number means the rule stays correct on targets that do not exist yet.
+    /// </remarks>
+    internal static bool ProbeObsoletion(INamedTypeSymbol? exception)
+    {
+        if (exception is null)
+        {
+            return false;
+        }
+
+        var members = exception.GetMembers(GetObjectDataName);
+        for (var i = 0; i < members.Length; i++)
+        {
+            if (SymbolFacts.HasAttributeNamed(members[i].GetAttributes(), nameof(ObsoleteAttribute)))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
     /// <summary>Analyzes one type, reporting both rules when it is an exception.</summary>
     /// <param name="context">The symbol analysis context.</param>
     /// <param name="state">The lazily-resolved per-compilation facts.</param>
@@ -76,10 +103,8 @@ public sealed class ExceptionConstructorAnalyzer : DiagnosticAnalyzer
             return;
         }
 
-        if (type.Locations.IsEmpty || type.Locations[0].SourceTree is not { } tree)
-        {
-            return;
-        }
+        // HasBaseList already matched a source TypeDeclarationSyntax on this symbol.
+        var tree = type.Locations[0].SourceTree!;
 
         ReportMissingConstructors(context, type, tree);
         ReportSerializationMembers(context, type, state);
@@ -164,10 +189,8 @@ public sealed class ExceptionConstructorAnalyzer : DiagnosticAnalyzer
     /// </remarks>
     private static bool BaseOffersAConstructorToChainTo(INamedTypeSymbol type)
     {
-        if (type.BaseType is not { } baseType)
-        {
-            return false;
-        }
+        // IsException already walked a non-null BaseType chain to System.Exception.
+        var baseType = type.BaseType!;
 
         var constructors = baseType.InstanceConstructors;
         for (var i = 0; i < constructors.Length; i++)
@@ -426,33 +449,6 @@ public sealed class ExceptionConstructorAnalyzer : DiagnosticAnalyzer
 
         return method.MethodKind == MethodKind.Constructor
             || (method.Name == GetObjectDataName && method.IsOverride);
-    }
-
-    /// <summary>Asks the framework whether it has obsoleted the serialization members.</summary>
-    /// <param name="exception">The resolved <c>System.Exception</c>, or null.</param>
-    /// <returns><see langword="true"/> when <c>Exception.GetObjectData</c> carries an <c>[Obsolete]</c> attribute.</returns>
-    /// <remarks>
-    /// This is what keeps the rule off .NET Framework and netstandard2.0, where these members are
-    /// still live and removing them would be wrong. Asking the framework rather than testing a
-    /// version number means the rule stays correct on targets that do not exist yet.
-    /// </remarks>
-    private static bool ProbeObsoletion(INamedTypeSymbol? exception)
-    {
-        if (exception is null)
-        {
-            return false;
-        }
-
-        var members = exception.GetMembers(GetObjectDataName);
-        for (var i = 0; i < members.Length; i++)
-        {
-            if (SymbolFacts.HasAttributeNamed(members[i].GetAttributes(), nameof(ObsoleteAttribute)))
-            {
-                return true;
-            }
-        }
-
-        return false;
     }
 
     /// <summary>Returns whether the member takes exactly the serialization parameter pair.</summary>

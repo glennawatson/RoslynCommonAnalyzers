@@ -43,6 +43,30 @@ public class Ses1709SerializeAllClaimsAnalyzerCoverageTests
             }
             """);
 
+    /// <summary>Verifies assignments of true to other names, bare or through a member, are not mistaken for the flag.</summary>
+    /// <returns>A task that represents the asynchronous test operation.</returns>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    [Test]
+    public Task OtherNamedTargetsAreSilentAsync() =>
+        VerifyAsync(
+            """
+            public class Options
+            {
+                public bool Enabled { get; set; }
+            }
+
+            public class C
+            {
+                public bool Flag { get; set; }
+
+                public void M(Options options)
+                {
+                    Flag = true;
+                    options.Enabled = true;
+                }
+            }
+            """);
+
     /// <summary>Runs an analyzer-only verification.</summary>
     /// <param name="source">The source with diagnostic markup.</param>
     /// <returns>A task that represents the asynchronous test operation.</returns>

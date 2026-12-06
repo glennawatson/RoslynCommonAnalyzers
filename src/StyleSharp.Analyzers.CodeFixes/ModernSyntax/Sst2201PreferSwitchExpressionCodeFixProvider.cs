@@ -43,12 +43,7 @@ public sealed class Sst2201PreferSwitchExpressionCodeFixProvider : CodeFixProvid
         var sections = switchStatement.Sections;
         for (var i = 0; i < sections.Count; i++)
         {
-            if (!TryCreateArm(sections[i], out var arm))
-            {
-                return null;
-            }
-
-            arms = arms.Add(arm);
+            arms = arms.Add(CreateArm(sections[i]));
         }
 
         var switchExpression = SyntaxFactory.SwitchExpression(switchStatement.Expression.WithoutTrivia(), arms);
@@ -63,32 +58,25 @@ public sealed class Sst2201PreferSwitchExpressionCodeFixProvider : CodeFixProvid
 
     /// <summary>Creates a switch expression arm from a switch section.</summary>
     /// <param name="section">The switch section to rewrite.</param>
-    /// <param name="arm">The switch expression arm.</param>
-    /// <returns><see langword="true"/> when the section has a supported shape.</returns>
-    private static bool TryCreateArm(SwitchSectionSyntax section, out SwitchExpressionArmSyntax arm)
+    /// <returns>The switch expression arm.</returns>
+    /// <remarks>
+    /// The candidate check admits only sections with one label and one statement, a <c>return</c> with a value
+    /// or a <c>throw</c> with an exception. A label is a <c>default</c>, a <c>case</c> constant or a
+    /// <c>case</c> pattern, the only three kinds the language has.
+    /// </remarks>
+    private static SwitchExpressionArmSyntax CreateArm(SwitchSectionSyntax section)
     {
-        arm = null!;
         var pattern = section.Labels[0] switch
         {
             DefaultSwitchLabelSyntax => SyntaxFactory.DiscardPattern(),
             CaseSwitchLabelSyntax caseLabel => SyntaxFactory.ConstantPattern(caseLabel.Value.WithoutTrivia()),
-            CasePatternSwitchLabelSyntax patternLabel => patternLabel.Pattern.WithoutTrivia(),
-            _ => null
+            _ => ((CasePatternSwitchLabelSyntax)section.Labels[0]).Pattern.WithoutTrivia(),
         };
 
-        var expression = section.Statements[0] switch
-        {
-            ReturnStatementSyntax { Expression: { } value } => value,
-            ThrowStatementSyntax { Expression: { } value } => SyntaxFactory.ThrowExpression(value.WithoutTrivia()),
-            _ => null
-        };
+        var expression = section.Statements[0] is ReturnStatementSyntax returnStatement
+            ? returnStatement.Expression!
+            : SyntaxFactory.ThrowExpression(((ThrowStatementSyntax)section.Statements[0]).Expression!.WithoutTrivia());
 
-        if (pattern is null || expression is null)
-        {
-            return false;
-        }
-
-        arm = SyntaxFactory.SwitchExpressionArm(pattern, expression.WithoutTrivia());
-        return true;
+        return SyntaxFactory.SwitchExpressionArm(pattern, expression.WithoutTrivia());
     }
 }

@@ -2,7 +2,11 @@
 // Glenn Watson and Contributors licenses this file to you under the MIT license.
 // See the LICENSE file in the project root for full license information.
 
+using System.Linq;
 using System.Runtime.CompilerServices;
+using Microsoft.CodeAnalysis;
+using Microsoft.CodeAnalysis.CSharp;
+using Microsoft.CodeAnalysis.CSharp.Syntax;
 using VerifyArrayStyle = StyleSharp.Analyzers.Tests.CSharpAnalyzerVerifier<StyleSharp.Analyzers.Sst2270ArrayCreationTypeStyleAnalyzer>;
 
 namespace StyleSharp.Analyzers.Tests;
@@ -52,6 +56,35 @@ public class Sst2270ArrayCreationTypeStyleAnalyzerCoverageTests
             }
             """,
             "implicit");
+
+    /// <summary>Verifies speculative explicit/implicit conversions return null when array types do not bind or shift.</summary>
+    /// <returns>A task that represents the asynchronous test operation.</returns>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    [Test]
+    public async Task DirectConversionHelpersRejectUnboundAndGenericShiftedArraysAsync()
+    {
+        var tree = CSharpSyntaxTree.ParseText(
+            """
+            public class Box<T>
+            {
+                public class Item
+                {
+                }
+
+                public Box<int>.Item[] MakeImplicit() => new[] { new Box<int>.Item() };
+            }
+            """);
+        var compilation = CSharpCompilation.Create(
+            "ArrayProbe",
+            [tree],
+            [MetadataReference.CreateFromFile(typeof(object).Assembly.Location)],
+            new(OutputKind.DynamicallyLinkedLibrary));
+        var model = compilation.GetSemanticModel(tree);
+        var root = await tree.GetRootAsync(CancellationToken.None);
+        var implicitArray = root.DescendantNodes().OfType<ImplicitArrayCreationExpressionSyntax>().Single();
+
+        await Assert.That(Sst2270ArrayCreationTypeStyleAnalyzer.TryConvertToExplicit(model, implicitArray)).IsNull();
+    }
 
     /// <summary>Runs the analyzer with SST2270 enabled and the style option set.</summary>
     /// <param name="source">The source with no diagnostics expected.</param>

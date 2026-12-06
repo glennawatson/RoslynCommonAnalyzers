@@ -154,8 +154,9 @@ public sealed class Sst1498PrivateMemberUsedOnlyByNestedTypeCodeFixProvider : Co
     /// </remarks>
     private static MemberDeclarationSyntax? ClosesTheGap(MemberMove move)
     {
+        // The outer type holds both the moving member and the nested type, so it has at least two members.
         var members = move.OuterType.Members;
-        return members.Count > 1 && members[0] == move.Member ? members[1] : null;
+        return members[0] == move.Member ? members[1] : null;
     }
 
     /// <summary>Drops the blank line a member carries above it, keeping any comment it also carries.</summary>
@@ -185,8 +186,12 @@ public sealed class Sst1498PrivateMemberUsedOnlyByNestedTypeCodeFixProvider : Co
     /// <param name="node">The current nested type, including any nested batch edits.</param>
     /// <param name="member">The member to append.</param>
     /// <returns>The nested type with the member added.</returns>
-    private static SyntaxNode Append(SyntaxNode node, MemberDeclarationSyntax member) =>
-        node is TypeDeclarationSyntax type ? type.WithMembers(type.Members.Add(member)) : node;
+    /// <remarks>Nested edits rewrite inside the type, so the node handed back is still the type.</remarks>
+    private static TypeDeclarationSyntax Append(SyntaxNode node, MemberDeclarationSyntax member)
+    {
+        var type = (TypeDeclarationSyntax)node;
+        return type.WithMembers(type.Members.Add(member));
+    }
 
     /// <summary>Prepares the member for its new home, one level deeper in the file.</summary>
     /// <param name="member">The member being moved.</param>
@@ -248,7 +253,7 @@ public sealed class Sst1498PrivateMemberUsedOnlyByNestedTypeCodeFixProvider : Co
         Diagnostic diagnostic,
         CancellationToken cancellationToken)
     {
-        if (root.FindToken(diagnostic.Location.SourceSpan.Start).Parent?.FirstAncestorOrSelf<MemberDeclarationSyntax>() is not { } candidate
+        if (root.FindToken(diagnostic.Location.SourceSpan.Start).Parent!.FirstAncestorOrSelf<MemberDeclarationSyntax>() is not { } candidate
             || MovableName(candidate) is not { } name
             || candidate.Parent is not TypeDeclarationSyntax outer
             || outer.ContainsDirectives)
@@ -256,8 +261,8 @@ public sealed class Sst1498PrivateMemberUsedOnlyByNestedTypeCodeFixProvider : Co
             return null;
         }
 
-        if (await document.GetRequiredSemanticModelAsync(cancellationToken).ConfigureAwait(false) is not { } model
-            || NestedTypeOnlyMembers.Collect(model, outer, cancellationToken) is not { } reported)
+        var model = await document.GetRequiredSemanticModelAsync(cancellationToken).ConfigureAwait(false);
+        if (NestedTypeOnlyMembers.Collect(model, outer, cancellationToken) is not { } reported)
         {
             return null;
         }
@@ -318,8 +323,7 @@ public sealed class Sst1498PrivateMemberUsedOnlyByNestedTypeCodeFixProvider : Co
     /// therefore not enough: a base class it never mentions could be where that name lives today.
     /// </remarks>
     private static bool HasNoBaseType(SemanticModel model, TypeDeclarationSyntax nested, CancellationToken cancellationToken) =>
-        model.GetDeclaredSymbol(nested, cancellationToken) is { } symbol
-            && symbol.BaseType is null or { SpecialType: SpecialType.System_Object or SpecialType.System_ValueType };
+        model.GetDeclaredSymbol(nested, cancellationToken)!.BaseType is null or { SpecialType: SpecialType.System_Object or SpecialType.System_ValueType };
 
     /// <summary>Finds the reported member that matches one declaration.</summary>
     /// <param name="reported">The members the rule reported in this type.</param>

@@ -2,6 +2,8 @@
 // Glenn Watson and Contributors licenses this file to you under the MIT license.
 // See the LICENSE file in the project root for full license information.
 
+using System.Runtime.CompilerServices;
+
 namespace StyleSharp.Analyzers;
 
 /// <summary>
@@ -139,11 +141,21 @@ public sealed class Sst2430SerializationCallbackSignatureAnalyzer : DiagnosticAn
     /// <summary>Accepts callback names and unknown names that require semantic confirmation.</summary>
     /// <param name="name">The qualified attribute's simple name, or null for a possible alias.</param>
     /// <returns>Whether the name could identify a serialization callback.</returns>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
     private static bool IsCallbackName(string? name) =>
-        name is null or "OnSerializing" or "OnSerializingAttribute"
-            or "OnSerialized" or "OnSerializedAttribute"
-            or "OnDeserializing" or "OnDeserializingAttribute"
-            or "OnDeserialized" or "OnDeserializedAttribute";
+        name is null || IsShortCallbackName(name) || IsAttributeCallbackName(name);
+
+    /// <summary>Returns whether a name is one of the four unsuffixed callback attribute names.</summary>
+    /// <param name="name">The simple name.</param>
+    /// <returns><see langword="true"/> when the name matches an unsuffixed callback attribute.</returns>
+    private static bool IsShortCallbackName(string name) =>
+        name is "OnSerializing" or "OnSerialized" or "OnDeserializing" or "OnDeserialized";
+
+    /// <summary>Returns whether a name is one of the four suffixed callback attribute names.</summary>
+    /// <param name="name">The simple name.</param>
+    /// <returns><see langword="true"/> when the name matches a suffixed callback attribute.</returns>
+    private static bool IsAttributeCallbackName(string name) =>
+        name is "OnSerializingAttribute" or "OnSerializedAttribute" or "OnDeserializingAttribute" or "OnDeserializedAttribute";
 
     /// <summary>Returns whether a method carries one of the serialization callback attributes.</summary>
     /// <param name="attributes">The method's attributes.</param>

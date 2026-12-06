@@ -48,7 +48,7 @@ public sealed class Sst1492SelfAssignmentGuardCodeFixProvider : CodeFixProvider
     /// <param name="diagnostic">The diagnostic to resolve.</param>
     /// <returns>The reported guard, or <see langword="null"/> when the shape no longer matches.</returns>
     private static IfStatementSyntax? TryGetGuard(SyntaxNode root, Diagnostic diagnostic) =>
-        root.FindNode(diagnostic.Location.SourceSpan)?.Parent as IfStatementSyntax;
+        root.FindNode(diagnostic.Location.SourceSpan).Parent as IfStatementSyntax;
 
     /// <summary>Resolves the diagnostic's span to the guard and the assignment statement that replaces it.</summary>
     /// <param name="root">The syntax root.</param>

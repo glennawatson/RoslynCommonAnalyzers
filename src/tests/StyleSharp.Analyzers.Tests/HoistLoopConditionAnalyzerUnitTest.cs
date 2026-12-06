@@ -55,6 +55,44 @@ public class HoistLoopConditionAnalyzerUnitTest
         await VerifyHoist.VerifyCodeFixAsync(Source, FixedSource);
     }
 
+    /// <summary>Verifies an unbraced break statement in an initial guard hoists its negated condition.</summary>
+    /// <returns>A task that represents the asynchronous test operation.</returns>
+    [Test]
+    public async Task UnbracedIfBreakIsFlaggedAndFixedAsync()
+    {
+        const string Source = """
+                              using System.Collections.Generic;
+
+                              internal class C
+                              {
+                                  public void M(Queue<int> queue)
+                                  {
+                                      {|SST2263:while|} (true)
+                                      {
+                                          if (queue.Count == 0)
+                                              break;
+                                          queue.Dequeue();
+                                      }
+                                  }
+                              }
+                              """;
+        const string FixedSource = """
+                                   using System.Collections.Generic;
+
+                                   internal class C
+                                   {
+                                       public void M(Queue<int> queue)
+                                       {
+                                           while (!(queue.Count == 0))
+                                           {
+                                               queue.Dequeue();
+                                           }
+                                       }
+                                   }
+                                   """;
+        await VerifyHoist.VerifyCodeFixAsync(Source, FixedSource);
+    }
+
     /// <summary>Verifies the same shape on a <c>for (;;)</c> loop hoists into a while header.</summary>
     /// <returns>A task that represents the asynchronous test operation.</returns>
     [Test]

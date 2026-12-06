@@ -59,4 +59,32 @@ public class CancellationTokenOverloadCoverageTests
         await Assert.That(warm.HasValue).IsTrue();
         await Assert.That(cache.Count).IsEqualTo(1);
     }
+
+    /// <summary>Verifies arguments that no overload accepts do not count as binding to the target.</summary>
+    /// <returns>A task that represents the asynchronous test operation.</returns>
+    [Test]
+    public async Task ArgumentsThatBindNothingDoNotReachTargetAsync()
+    {
+        var tree = CSharpSyntaxTree.ParseText(Source);
+        var compilation = CSharpCompilation.Create("TokenOverloadMisses", [tree], [RuntimeMetadataReferences.CoreLibrary]);
+        InvocationExpressionSyntax? invocation = null;
+        foreach (var node in (await tree.GetRootAsync()).DescendantNodes())
+        {
+            if (node is not InvocationExpressionSyntax found)
+            {
+                continue;
+            }
+
+            invocation = found;
+            break;
+        }
+
+        await Assert.That(invocation).IsNotNull();
+
+        var model = compilation.GetSemanticModel(tree);
+        var target = (IMethodSymbol)model.GetSymbolInfo(invocation!, CancellationToken.None).Symbol!;
+        var arguments = SyntaxFactory.ParseArgumentList("(\"a\", \"b\", \"c\")");
+
+        await Assert.That(CancellationTokenOverload.BindsToTarget(model, invocation!, arguments, target)).IsFalse();
+    }
 }

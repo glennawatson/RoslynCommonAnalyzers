@@ -35,6 +35,8 @@ public class Psh1413UseUnixEpochFieldAnalyzerCoverageTests
 
                            public DateTime WrongMonth() => new DateTime(1970, 2, 1);
 
+                           public DateTime VariableYear(int year) => new DateTime(year, 1, 1);
+
                            public DateTime LocalKind() => new DateTime(1970, 1, 1, 0, 0, 0, DateTimeKind.Local);
 
                            public DateTime KindFromLocal()
@@ -76,5 +78,46 @@ public class Psh1413UseUnixEpochFieldAnalyzerCoverageTests
         };
 
         await test.RunAsync(CancellationToken.None);
+    }
+
+    /// <summary>Verifies a zero offset from a lookalike <c>TimeSpan</c> outside the <c>System</c> namespace is not the epoch's offset.</summary>
+    /// <param name="namespaceName">The namespace declaring the lookalike type.</param>
+    /// <returns>A task that represents the asynchronous test operation.</returns>
+    [Test]
+    [Arguments("Other")]
+    [Arguments("Other.System")]
+    [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
+    public Task LookalikeZeroOffsetIsCleanAsync(string namespaceName) =>
+        Verify.VerifyAnalyzerAsync($$"""
+            namespace {{namespaceName}}
+            {
+                public struct TimeSpan
+                {
+                    public static readonly TimeSpan Zero = default;
+                    public static implicit operator global::System.TimeSpan(TimeSpan value) => default;
+                }
+
+                public class C
+                {
+                    public global::System.DateTimeOffset M() => new global::System.DateTimeOffset(1970, 1, 1, 0, 0, 0, TimeSpan.Zero);
+                }
+            }
+            """);
+
+    /// <summary>Verifies the epoch probe returns the type only when it declares a static <c>UnixEpoch</c> field.</summary>
+    /// <param name="source">The source declaring <c>System.DateTime</c>, compiled with no references.</param>
+    /// <param name="expected">Whether the type is returned.</param>
+    /// <returns>A task that represents the asynchronous test operation.</returns>
+    [Test]
+    [Arguments("", false)]
+    [Arguments("namespace System { public struct DateTime { } }", false)]
+    [Arguments("namespace System { public struct DateTime { public DateTime UnixEpoch; } }", false)]
+    [Arguments("namespace System { public struct DateTime { public static DateTime UnixEpoch => default; } }", false)]
+    [Arguments("namespace System { public struct DateTime { public static readonly DateTime UnixEpoch; } }", true)]
+    public async Task EpochProbeRequiresStaticFieldAsync(string source, bool expected)
+    {
+        var compilation = Microsoft.CodeAnalysis.CSharp.CSharpCompilation.Create("EpochProbe", [Microsoft.CodeAnalysis.CSharp.CSharpSyntaxTree.ParseText(source)]);
+        var type = Psh1413UseUnixEpochFieldAnalyzer.GetTypeWithUnixEpoch(compilation, "System.DateTime");
+        await Assert.That(type is not null).IsEqualTo(expected);
     }
 }

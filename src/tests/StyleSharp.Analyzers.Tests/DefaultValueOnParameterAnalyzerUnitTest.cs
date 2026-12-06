@@ -3,6 +3,8 @@
 // See the LICENSE file in the project root for full license information.
 
 using System.Runtime.CompilerServices;
+using Microsoft.CodeAnalysis.CSharp;
+using Microsoft.CodeAnalysis.Diagnostics;
 using Microsoft.CodeAnalysis.Testing;
 
 using VerifyDefaultValue = StyleSharp.Analyzers.Tests.CSharpAnalyzerVerifier<StyleSharp.Analyzers.Sst2460DefaultValueOnParameterAnalyzer>;
@@ -378,6 +380,25 @@ public class DefaultValueOnParameterAnalyzerUnitTest
                               }
                               """;
         await VerifyFixAsync(Source, Source);
+    }
+
+    /// <summary>Verifies missing framework metadata and unbound <c>[DefaultValue]</c> attributes are ignored cleanly.</summary>
+    /// <returns>A task that represents the asynchronous test operation.</returns>
+    [Test]
+    public async Task MissingOrUnboundDefaultValueAttributeIsCleanAsync()
+    {
+        var tree = CSharpSyntaxTree.ParseText("class C { void M([DefaultValue(5)] int x) { } }");
+        var emptyCompilation = CSharpCompilation.Create(nameof(MissingOrUnboundDefaultValueAttributeIsCleanAsync), [tree]);
+        var diagnostics = await emptyCompilation.WithAnalyzers([new Sst2460DefaultValueOnParameterAnalyzer()]).GetAnalyzerDiagnosticsAsync(CancellationToken.None);
+        await Assert.That(diagnostics).IsEmpty();
+
+        var unboundTest = new VerifyDefaultValue.Test
+        {
+            ReferenceAssemblies = ReferenceAssemblies.Net.Net80,
+            CompilerDiagnostics = CompilerDiagnostics.None,
+            TestCode = "class C { void M([DefaultValue(5)] int x) { } }",
+        };
+        await unboundTest.RunAsync(CancellationToken.None);
     }
 
     /// <summary>Runs a diagnostic-markup verification against the .NET 8 reference assemblies.</summary>

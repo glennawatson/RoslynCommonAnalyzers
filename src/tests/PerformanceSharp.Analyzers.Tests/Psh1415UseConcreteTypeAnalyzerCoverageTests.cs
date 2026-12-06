@@ -280,4 +280,37 @@ public class Psh1415UseConcreteTypeAnalyzerCoverageTests
             {
             }
             """);
+
+    /// <summary>Verifies an interface local left unassigned, or created as a delegate or a type parameter, is not reported.</summary>
+    /// <returns>A task that represents the asynchronous test operation.</returns>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    [Test]
+    public Task NonClassOrStructCreationIsCleanAsync() =>
+        Verify.VerifyAnalyzerAsync(
+            """
+            using System;
+
+            public class C
+            {
+                public void Unassigned()
+                {
+                    ICloneable value;
+                    value = null;
+                    _ = value.Clone();
+                }
+
+                public void Delegate()
+                {
+                    ICloneable value = new Action(Delegate);
+                    _ = value.Clone();
+                }
+
+                public void Generic<T>()
+                    where T : IDisposable, new()
+                {
+                    IDisposable value = new T();
+                    value.Dispose();
+                }
+            }
+            """);
 }

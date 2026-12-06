@@ -56,6 +56,7 @@ public class Sst1497UnusedLocalCodeFixProviderTests
     [Arguments("int unused = value--;", "value--;")]
     [Arguments("int unused = -F();", "_ = -F();")]
     [Arguments("object unused = F()!;", "_ = F()!;")]
+    [Arguments("object unused = null;", "")]
     [Arguments("int unused, other = 1; Use(other);", "int other = 1; Use(other);")]
     [Arguments("int unused; unused = F();", "F();")]
     [Arguments("int unused = 0; other.unused = 1;", "other.unused = 1;")]

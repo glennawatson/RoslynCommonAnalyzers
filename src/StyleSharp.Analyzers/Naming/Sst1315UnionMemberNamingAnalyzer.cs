@@ -61,12 +61,8 @@ public sealed class Sst1315UnionMemberNamingAnalyzer : DiagnosticAnalyzer
             return;
         }
 
-        if (type.Locations.IsEmpty || type.Locations[0].SourceTree is not { } tree)
-        {
-            return;
-        }
-
         var location = type.Locations[0];
+        var tree = location.SourceTree!;
         var convention = NamingConventions.Read(
             context.Options.AnalyzerConfigOptionsProvider.GetOptions(tree),
             NamingConventions.UnionMemberSpecificKey,

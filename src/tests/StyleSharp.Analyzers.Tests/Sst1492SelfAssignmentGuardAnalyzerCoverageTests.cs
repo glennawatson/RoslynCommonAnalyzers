@@ -69,6 +69,15 @@ public class Sst1492SelfAssignmentGuardAnalyzerCoverageTests
                     {
                         _field = value;
                     }
+
+                    if (_field == value)
+                        Touch();
+                    else
+                        _field = value;
+                }
+
+                private static void Touch()
+                {
                 }
             }
             """);

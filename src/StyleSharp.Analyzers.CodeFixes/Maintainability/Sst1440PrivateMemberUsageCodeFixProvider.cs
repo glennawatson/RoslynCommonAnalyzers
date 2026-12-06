@@ -74,24 +74,24 @@ public sealed class Sst1440PrivateMemberUsageCodeFixProvider : CodeFixProvider
     {
         replacement = null;
         oldNode = FindTarget(root, diagnostic);
-        switch (oldNode)
+        if (oldNode is not VariableDeclaratorSyntax variable)
         {
-            case VariableDeclaratorSyntax { Parent: VariableDeclarationSyntax { Parent: FieldDeclarationSyntax field } declaration } variable:
-                {
-                    oldNode = field;
-                    replacement = RemoveVariable(field, declaration, variable);
-                    return true;
-                }
-
-            case VariableDeclaratorSyntax { Parent: VariableDeclarationSyntax { Parent: EventFieldDeclarationSyntax eventField } declaration } variable:
-                {
-                    oldNode = eventField;
-                    replacement = RemoveVariable(eventField, declaration, variable);
-                    return true;
-                }
+            return oldNode is not null;
         }
 
-        return oldNode is not null;
+        // FindTarget only returns the declarator of a field or an event field.
+        var declaration = (VariableDeclarationSyntax)variable.Parent!;
+        if (declaration.Parent is FieldDeclarationSyntax field)
+        {
+            oldNode = field;
+            replacement = RemoveVariable(field, declaration, variable);
+            return true;
+        }
+
+        var eventField = (EventFieldDeclarationSyntax)declaration.Parent!;
+        oldNode = eventField;
+        replacement = RemoveVariable(eventField, declaration, variable);
+        return true;
     }
 
     /// <summary>Resolves the reported field or event variable, or the reported member, without building the edit.</summary>
@@ -100,10 +100,10 @@ public sealed class Sst1440PrivateMemberUsageCodeFixProvider : CodeFixProvider
     /// <returns>The variable declarator of a field or event, the member declaration, or <see langword="null"/> when neither applies.</returns>
     private static SyntaxNode? FindTarget(SyntaxNode root, Diagnostic diagnostic)
     {
-        var parent = root.FindToken(diagnostic.Location.SourceSpan.Start).Parent;
-        if (parent?.FirstAncestorOrSelf<VariableDeclaratorSyntax>() is not { } variable)
+        var parent = root.FindToken(diagnostic.Location.SourceSpan.Start).Parent!;
+        if (parent.FirstAncestorOrSelf<VariableDeclaratorSyntax>() is not { } variable)
         {
-            return parent?.FirstAncestorOrSelf<MemberDeclarationSyntax>();
+            return parent.FirstAncestorOrSelf<MemberDeclarationSyntax>();
         }
 
         return variable.Parent is VariableDeclarationSyntax { Parent: FieldDeclarationSyntax or EventFieldDeclarationSyntax } ? variable : null;

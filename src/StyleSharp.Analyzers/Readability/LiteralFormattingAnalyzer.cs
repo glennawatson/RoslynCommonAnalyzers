@@ -141,7 +141,7 @@ public sealed class LiteralFormattingAnalyzer : DiagnosticAnalyzer
 
         var start = 0;
         var wide = false;
-        if (text.Length > NarrowGroupWidth && text[0] == '0' && (text[1] is 'x' or 'X' or 'b' or 'B'))
+        if (text.Length > NarrowGroupWidth && text[0] == '0' && ((text[1] | 0x20) is 'x' or 'b'))
         {
             start = NarrowGroupWidth;
             wide = true;
@@ -211,7 +211,8 @@ public sealed class LiteralFormattingAnalyzer : DiagnosticAnalyzer
             return true;
         }
 
-        return expected >= 0 && !IsConventionWidth(expected, wide);
+        // HasIrregularGrouping already confirmed at least one '_' before 'end', so expected is set.
+        return !IsConventionWidth(expected, wide);
     }
 
     /// <summary>Records a non-leading group's width and returns whether it breaks uniformity.</summary>
@@ -241,7 +242,7 @@ public sealed class LiteralFormattingAnalyzer : DiagnosticAnalyzer
     /// <param name="wide">Whether the literal is hexadecimal or binary.</param>
     /// <returns><see langword="true"/> for a base digit.</returns>
     private static bool IsBaseDigit(char c, bool wide) =>
-        c is >= '0' and <= '9' || (wide && (c is >= 'a' and <= 'f' || c is >= 'A' and <= 'F'));
+        (uint)(c - '0') <= ('9' - '0') || (wide && (uint)((c | 0x20) - 'a') <= ('f' - 'a'));
 
     /// <summary>Reports SST1192 for a string literal that embeds a raw control character.</summary>
     /// <param name="context">The syntax node analysis context.</param>

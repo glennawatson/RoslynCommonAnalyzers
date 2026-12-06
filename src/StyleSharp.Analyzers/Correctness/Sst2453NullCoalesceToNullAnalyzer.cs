@@ -102,6 +102,6 @@ public sealed class Sst2453NullCoalesceToNullAnalyzer : DiagnosticAnalyzer
 
         var wholeType = model.GetTypeInfo(coalesce, context.CancellationToken).Type;
         var leftType = model.GetTypeInfo(coalesce.Left, context.CancellationToken).Type;
-        return wholeType is not null && leftType is not null && SymbolEqualityComparer.Default.Equals(wholeType, leftType);
+        return SymbolEqualityComparer.Default.Equals(wholeType, leftType);
     }
 }

@@ -2,6 +2,8 @@
 // Glenn Watson and Contributors licenses this file to you under the MIT license.
 // See the LICENSE file in the project root for full license information.
 
+using System.Runtime.CompilerServices;
+
 namespace PerformanceSharp.Analyzers;
 
 /// <summary>
@@ -116,6 +118,8 @@ internal static class BlockingWaitExemption
     /// <summary>Returns whether a member implements an interface member, explicitly or implicitly.</summary>
     /// <param name="symbol">The member the blocking wait sits in.</param>
     /// <returns><see langword="true"/> when its signature belongs to an interface.</returns>
+    /// <remarks>A blocking wait sits in a member declared inside a type, so the member always has a containing type.</remarks>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
     private static bool ImplementsInterfaceMember(ISymbol symbol) =>
-        symbol.ContainingType is { } containingType && TypeRelations.ImplementsAnyInterfaceMember(containingType, symbol);
+        TypeRelations.ImplementsAnyInterfaceMember(symbol.ContainingType, symbol);
 }

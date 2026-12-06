@@ -16,15 +16,6 @@ namespace StyleSharp.Analyzers.Tests;
 /// <summary>Unit tests for SST1497 (a local is declared and never read) and its fix.</summary>
 public class UnusedLocalAnalyzerUnitTest
 {
-    /// <summary>Verifies a detached declaration has no enclosing scope.</summary>
-    /// <returns>A task representing the asynchronous test.</returns>
-    [Test]
-    public async Task DetachedDeclarationHasNoScopeAsync()
-    {
-        var declaration = SyntaxFactory.ParseStatement("int value = 1;");
-        await Assert.That(Sst1497UnusedLocalAnalyzer.GetScope(declaration)).IsNull();
-    }
-
     /// <summary>Verifies names belonging to members, aliases, namespaces, or arguments are not local reads.</summary>
     /// <param name="source">The source containing the selected identifier.</param>
     /// <param name="read">Whether the identifier represents a read.</param>
@@ -529,6 +520,16 @@ public class UnusedLocalAnalyzerUnitTest
 
         test.TestState.OutputKind = Microsoft.CodeAnalysis.OutputKind.ConsoleApplication;
         test.FixedState.OutputKind = Microsoft.CodeAnalysis.OutputKind.ConsoleApplication;
+        await test.RunAsync(CancellationToken.None);
+    }
+
+    /// <summary>Verifies an unused local initialized to an unresolved identifier is not removed by the code fix.</summary>
+    /// <returns>A task that represents the asynchronous test operation.</returns>
+    [Test]
+    public async Task UnresolvedInitializerLeavesUnusedLocalUnchangedAsync()
+    {
+        const string Source = "class C { void M() { var {|SST1497:unused|} = Missing; } }";
+        var test = new VerifyUnusedLocal.Test { TestCode = Source, FixedCode = Source, CompilerDiagnostics = Microsoft.CodeAnalysis.Testing.CompilerDiagnostics.None };
         await test.RunAsync(CancellationToken.None);
     }
 }

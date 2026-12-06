@@ -64,11 +64,8 @@ public sealed class Sst1446InheritanceDepthAnalyzer : DiagnosticAnalyzer
             return;
         }
 
-        if (type.Locations.IsEmpty || type.Locations[0].SourceTree is not { } tree)
-        {
-            return;
-        }
-
+        // Symbol actions only see types declared in source, so the first location has a tree.
+        var tree = type.Locations[0].SourceTree!;
         var options = context.Options.AnalyzerConfigOptionsProvider.GetOptions(tree);
         var depth = AnalyzerOptionReader.ReadBool(options, "stylesharp.SST1446.count_external_types", "stylesharp.count_external_types") ? totalDepth : ownedDepth;
         var maximum = AnalyzerOptionReader.ReadPositiveInt(options, "stylesharp.SST1446.max_inheritance_depth", "stylesharp.max_inheritance_depth", DefaultMaximumDepth);

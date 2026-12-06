@@ -2,6 +2,8 @@
 // Glenn Watson and Contributors licenses this file to you under the MIT license.
 // See the LICENSE file in the project root for full license information.
 
+using System.Runtime.CompilerServices;
+
 namespace StyleSharp.Analyzers;
 
 /// <summary>
@@ -86,11 +88,7 @@ public sealed class Sst2241PrimaryConstructorStorageAnalyzer : DiagnosticAnalyze
         SemanticModel model,
         CancellationToken cancellationToken)
     {
-        if (model.GetDeclaredSymbol(constructor, cancellationToken) is not { } symbol)
-        {
-            return false;
-        }
-
+        var symbol = model.GetDeclaredSymbol(constructor, cancellationToken)!;
         var expected = symbol.ContainingType.IsAbstract ? Accessibility.Protected : Accessibility.Public;
         return symbol.DeclaredAccessibility == expected;
     }
@@ -138,10 +136,7 @@ public sealed class Sst2241PrimaryConstructorStorageAnalyzer : DiagnosticAnalyze
         SemanticModel model,
         CancellationToken cancellationToken)
     {
-        if (model.GetDeclaredSymbol(constructor, cancellationToken) is not IMethodSymbol { ContainingType: { } type })
-        {
-            return false;
-        }
+        var type = model.GetDeclaredSymbol(constructor, cancellationToken)!.ContainingType;
 
         var explicitConstructorCount = 0;
         var constructors = type.InstanceConstructors;
@@ -207,12 +202,12 @@ public sealed class Sst2241PrimaryConstructorStorageAnalyzer : DiagnosticAnalyze
         if (statement is not ExpressionStatementSyntax { Expression: AssignmentExpressionSyntax { RawKind: (int)SyntaxKind.SimpleAssignmentExpression } assignment }
             || assignment.Right is not IdentifierNameSyntax parameterName
             || model.GetSymbolInfo(parameterName, cancellationToken).Symbol is not IParameterSymbol parameter
-            || !IsConstructorParameter(constructor, parameter, model, cancellationToken)
-            || !TryGetParameterIndex(constructor.ParameterList.Parameters, parameter.Name, out parameterIndex))
+            || !IsConstructorParameter(constructor, parameter, model, cancellationToken))
         {
             return false;
         }
 
+        parameterIndex = parameter.Ordinal;
         return IsInstanceStorageTarget(assignment.Left, model, cancellationToken);
     }
 
@@ -222,34 +217,13 @@ public sealed class Sst2241PrimaryConstructorStorageAnalyzer : DiagnosticAnalyze
     /// <param name="model">The semantic model.</param>
     /// <param name="cancellationToken">A token that cancels analysis.</param>
     /// <returns><see langword="true"/> when the parameter belongs to this constructor.</returns>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
     private static bool IsConstructorParameter(
         ConstructorDeclarationSyntax constructor,
         IParameterSymbol parameter,
         SemanticModel model,
-        CancellationToken cancellationToken) => parameter.ContainingSymbol is IMethodSymbol { MethodKind: MethodKind.Constructor } method
-            && SymbolEqualityComparer.Default.Equals(method, model.GetDeclaredSymbol(constructor, cancellationToken));
-
-    /// <summary>Maps a parameter name to its index in the constructor parameter list.</summary>
-    /// <param name="parameters">The parameter list.</param>
-    /// <param name="name">The parameter name.</param>
-    /// <param name="index">The matched index.</param>
-    /// <returns><see langword="true"/> when a matching parameter exists.</returns>
-    private static bool TryGetParameterIndex(SeparatedSyntaxList<ParameterSyntax> parameters, string name, out int index)
-    {
-        for (var i = 0; i < parameters.Count; i++)
-        {
-            if (parameters[i].Identifier.ValueText != name)
-            {
-                continue;
-            }
-
-            index = i;
-            return true;
-        }
-
-        index = -1;
-        return false;
-    }
+        CancellationToken cancellationToken) =>
+        SymbolEqualityComparer.Default.Equals(parameter.ContainingSymbol, model.GetDeclaredSymbol(constructor, cancellationToken));
 
     /// <summary>Returns whether an assignment target is an instance field or property.</summary>
     /// <param name="left">The assignment target.</param>

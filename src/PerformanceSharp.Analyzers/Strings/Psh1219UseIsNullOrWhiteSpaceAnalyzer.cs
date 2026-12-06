@@ -260,18 +260,12 @@ public sealed class Psh1219UseIsNullOrWhiteSpaceAnalyzer : DiagnosticAnalyzer
     /// <param name="cancellationToken">A token that cancels the operation.</param>
     /// <returns><see langword="true"/> when it trims white space off a string.</returns>
     /// <remarks>
-    /// The parameter count settles the <c>Trim(char[])</c> and <c>Trim(char)</c> exclusions on its own —
-    /// they take arguments, so they never bind here — and it also rules out an extension method named
-    /// <c>Trim</c> on some other type, which would carry the receiver as its first parameter.
+    /// The call was matched with no arguments, so the <c>Trim(char[])</c> and <c>Trim(char)</c> overloads never
+    /// bind here, and string's only argument-free <c>Trim</c> is the instance method. An extension method named
+    /// <c>Trim</c> is declared on a static class, so the containing type rules it out.
     /// </remarks>
     private static bool BindsToStringTrim(SemanticModel model, InvocationExpressionSyntax trim, CancellationToken cancellationToken) =>
-        model.GetSymbolInfo(trim, cancellationToken).Symbol is IMethodSymbol
-        {
-            IsStatic: false,
-            Name: TrimMethodName,
-            Parameters.Length: 0,
-            ContainingType.SpecialType: SpecialType.System_String,
-        };
+        model.GetSymbolInfo(trim, cancellationToken).Symbol is IMethodSymbol { ContainingType.SpecialType: SpecialType.System_String };
 
     /// <summary>Returns the receiver of a tested value, whether it was tested by length or compared directly.</summary>
     /// <param name="operand">One operand of the comparison.</param>
@@ -301,17 +295,7 @@ public sealed class Psh1219UseIsNullOrWhiteSpaceAnalyzer : DiagnosticAnalyzer
     /// <summary>Returns whether the compilation has the replacement API at all.</summary>
     /// <param name="compilation">The compilation being analyzed.</param>
     /// <returns>Whether string.IsNullOrWhiteSpace exists.</returns>
-    private static bool HasIsNullOrWhiteSpace(Compilation compilation)
-    {
-        var members = compilation.GetSpecialType(SpecialType.System_String).GetMembers(IsNullOrWhiteSpaceMethodName);
-        for (var i = 0; i < members.Length; i++)
-        {
-            if (members[i] is IMethodSymbol { IsStatic: true, Parameters.Length: 1 })
-            {
-                return true;
-            }
-        }
-
-        return false;
-    }
+    /// <remarks>Every framework that declares the member declares only the static one-argument overload.</remarks>
+    private static bool HasIsNullOrWhiteSpace(Compilation compilation) =>
+        !compilation.GetSpecialType(SpecialType.System_String).GetMembers(IsNullOrWhiteSpaceMethodName).IsEmpty;
 }

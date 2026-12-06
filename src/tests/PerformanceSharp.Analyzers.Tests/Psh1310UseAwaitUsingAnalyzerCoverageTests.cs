@@ -109,6 +109,34 @@ public class Psh1310UseAwaitUsingAnalyzerCoverageTests
         await RunAsync(Source);
     }
 
+    /// <summary>Verifies a using statement with no resource, or a resource with no type, is left alone while the code is being written.</summary>
+    /// <param name="resource">The text between the using statement's parentheses.</param>
+    /// <returns>A task that represents the asynchronous test operation.</returns>
+    [Test]
+    [Arguments("")]
+    [Arguments("System")]
+    public async Task UsingStatementWithoutTypedResourceIsCleanAsync(string resource)
+    {
+        var source = $$"""
+                       using System.Threading.Tasks;
+
+                       public class C
+                       {
+                           public async Task M()
+                           {
+                               using ({{resource}})
+                               {
+                               }
+
+                               await Task.Yield();
+                           }
+                       }
+                       """;
+        var test = new Verify.Test { ReferenceAssemblies = AnalyzerFrameworks.Net90, TestCode = source, CompilerDiagnostics = Microsoft.CodeAnalysis.Testing.CompilerDiagnostics.None };
+
+        await test.RunAsync(CancellationToken.None);
+    }
+
     /// <summary>Runs the analyzer against the .NET 9 reference assemblies with the resource types added.</summary>
     /// <param name="source">The source with diagnostic markup.</param>
     /// <returns>A task that represents the asynchronous test operation.</returns>

@@ -65,11 +65,11 @@ public sealed class Sst2238NestedPropertyPatternCodeFixProvider : CodeFixProvide
             return null;
         }
 
-        var path = SyntaxFactory.ParseExpression($"{outerName.Name.WithoutTrivia()}.{innerName.Name.WithoutTrivia()}");
-        if (path.ContainsDiagnostics)
-        {
-            return null;
-        }
+        // NameColon.Name is a single identifier, so joining two valid identifiers forms a valid member access.
+        var path = SyntaxFactory.MemberAccessExpression(
+            SyntaxKind.SimpleMemberAccessExpression,
+            outerName.Name.WithoutTrivia(),
+            innerName.Name.WithoutTrivia());
 
         var flattened = SyntaxFactory.Subpattern(
             SyntaxFactory.ExpressionColon(

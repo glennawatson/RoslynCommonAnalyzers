@@ -144,8 +144,7 @@ public sealed class Sst1472TooManyParametersAnalyzer : DiagnosticAnalyzer
         DelegateDeclarationSyntax @delegate => @delegate.ParameterList,
         LocalFunctionStatementSyntax local => local.ParameterList,
         IndexerDeclarationSyntax indexer => indexer.ParameterList,
-        TypeDeclarationSyntax type => type.ParameterList,
-        _ => null,
+        _ => ((TypeDeclarationSyntax)node).ParameterList,
     };
 
     /// <summary>Gets the token a diagnostic is reported on, which also names the signature.</summary>
@@ -158,8 +157,7 @@ public sealed class Sst1472TooManyParametersAnalyzer : DiagnosticAnalyzer
         DelegateDeclarationSyntax @delegate => @delegate.Identifier,
         LocalFunctionStatementSyntax local => local.Identifier,
         IndexerDeclarationSyntax indexer => indexer.ThisKeyword,
-        TypeDeclarationSyntax type => type.Identifier,
-        _ => default,
+        _ => ((TypeDeclarationSyntax)node).Identifier,
     };
 
     /// <summary>Returns whether the signature's shape is dictated by a declaration other than this one.</summary>
@@ -198,8 +196,7 @@ public sealed class Sst1472TooManyParametersAnalyzer : DiagnosticAnalyzer
     private static SyntaxTokenList GetModifiers(SyntaxNode node) => node switch
     {
         MemberDeclarationSyntax member => member.Modifiers,
-        LocalFunctionStatementSyntax local => local.Modifiers,
-        _ => default,
+        _ => ((LocalFunctionStatementSyntax)node).Modifiers,
     };
 
     /// <summary>Gets a declaration's attribute lists.</summary>
@@ -208,8 +205,7 @@ public sealed class Sst1472TooManyParametersAnalyzer : DiagnosticAnalyzer
     private static SyntaxList<AttributeListSyntax> GetAttributeLists(SyntaxNode node) => node switch
     {
         MemberDeclarationSyntax member => member.AttributeLists,
-        LocalFunctionStatementSyntax local => local.AttributeLists,
-        _ => default,
+        _ => ((LocalFunctionStatementSyntax)node).AttributeLists,
     };
 
     /// <summary>Returns whether the declaration is a deconstructor.</summary>
@@ -265,8 +261,8 @@ public sealed class Sst1472TooManyParametersAnalyzer : DiagnosticAnalyzer
             return false;
         }
 
-        return context.SemanticModel.GetDeclaredSymbol(node, context.CancellationToken) is { ContainingType: { } containingType } symbol
-            && InterfaceImplementationLookup.FindImplementedInterfaceMember(containingType, symbol) is not null;
+        var symbol = context.SemanticModel.GetDeclaredSymbol(node, context.CancellationToken)!;
+        return InterfaceImplementationLookup.FindImplementedInterfaceMember(symbol.ContainingType, symbol) is not null;
     }
 
     /// <summary>Counts the parameters a caller actually writes at the call site.</summary>

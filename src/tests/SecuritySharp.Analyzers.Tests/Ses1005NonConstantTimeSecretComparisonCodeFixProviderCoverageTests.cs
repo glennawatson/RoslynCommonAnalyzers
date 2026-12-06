@@ -88,6 +88,32 @@ public class Ses1005NonConstantTimeSecretComparisonCodeFixProviderCoverageTests
             }
             """);
 
+    /// <summary>Verifies no fix is offered when a user type of the same name hides the imported framework type.</summary>
+    /// <param name="members">The members the user's look-alike type declares.</param>
+    /// <returns>A task that represents the asynchronous test operation.</returns>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    [Test]
+    [Arguments("")]
+    [Arguments("public static bool FixedTimeEquals(byte[] left, byte[] right) => true;")]
+    public Task LookalikeTypeHidingTheImportGetsNoFixAsync(string members)
+    {
+        var source = $$"""
+            using System.Linq;
+            using System.Security.Cryptography;
+
+            public static class CryptographicOperations
+            {
+                {{members}}
+            }
+
+            public class C
+            {
+                public bool Verify(byte[] mac, byte[] expectedMac) => {|SES1005:mac.SequenceEqual(expectedMac)|};
+            }
+            """;
+        return VerifyFixAsync(source, source);
+    }
+
     /// <summary>Runs a code-fix verification against the .NET 9 reference assemblies.</summary>
     /// <param name="source">The source with diagnostic markup.</param>
     /// <param name="fixedSource">The expected fixed source.</param>

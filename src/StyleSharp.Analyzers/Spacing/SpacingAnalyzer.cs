@@ -248,7 +248,7 @@ public sealed class SpacingAnalyzer : DiagnosticAnalyzer
     /// not a collection expression and the padding option does not reach it.
     /// </remarks>
     private static bool IsIndexedInitializerBracket(SyntaxToken open) =>
-        open.Parent?.Parent is ImplicitElementAccessSyntax;
+        open.Parent!.Parent is ImplicitElementAccessSyntax;
 
     /// <summary>Applies the configured collection-expression inner-spacing style to the space after '['.</summary>
     /// <param name="context">The syntax tree analysis context.</param>
@@ -419,7 +419,7 @@ public sealed class SpacingAnalyzer : DiagnosticAnalyzer
                     break;
                 }
 
-            case StyleSharp.Analyzers.SpacingAnalyzer.Separation.Adjacent or StyleSharp.Analyzers.SpacingAnalyzer.Separation.Space or StyleSharp.Analyzers.SpacingAnalyzer.Separation.NewLine:
+            default:
                 break;
         }
     }
@@ -744,11 +744,6 @@ public sealed class SpacingAnalyzer : DiagnosticAnalyzer
         }
 
         var arguments = typeArguments.Arguments;
-        if (arguments.Count == 0)
-        {
-            return false;
-        }
-
         for (var index = 0; index < arguments.Count; index++)
         {
             if (arguments[index] is not OmittedTypeArgumentSyntax)
@@ -1037,27 +1032,10 @@ public sealed class SpacingAnalyzer : DiagnosticAnalyzer
     /// <param name="trivia">The directive trivia.</param>
     private static void CheckDirective(in SyntaxTreeAnalysisContext context, in SyntaxTrivia trivia)
     {
-        if (trivia.GetStructure() is not DirectiveTriviaSyntax directive)
-        {
-            return;
-        }
-
+        var directive = (DirectiveTriviaSyntax)trivia.GetStructure()!;
         var hash = directive.HashToken;
-        var keyword = default(SyntaxToken);
-        var seenHash = false;
-        foreach (var child in directive.ChildTokens())
-        {
-            if (!seenHash)
-            {
-                seenHash = true;
-                continue;
-            }
-
-            keyword = child;
-            break;
-        }
-
-        if (keyword.IsKind(SyntaxKind.None) || keyword.SpanStart <= hash.Span.End)
+        var keyword = directive.ChildNodesAndTokens()[1].AsToken();
+        if (keyword.IsMissing || keyword.SpanStart <= hash.Span.End)
         {
             return;
         }

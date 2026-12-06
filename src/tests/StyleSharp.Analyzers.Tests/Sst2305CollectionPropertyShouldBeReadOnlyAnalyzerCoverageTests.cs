@@ -71,4 +71,54 @@ public class Sst2305CollectionPropertyShouldBeReadOnlyAnalyzerCoverageTests
                 public List<int> Items { get; set; }
             }
             """);
+
+    /// <summary>Checks class-level and method-only tooling attributes do not exempt a collection property.</summary>
+    /// <returns>The verification task.</returns>
+    [Test]
+    public async Task ClassAndErrorRecoveryToolingAttributesStillReportAsync()
+    {
+        const string Source = """
+            using System.Collections.Generic;
+            using System.Diagnostics;
+
+            [DebuggerTypeProxy(typeof(object))]
+            [DebuggerVisualizer(typeof(object))]
+            [DebuggerStepThrough]
+            [DebuggerStepperBoundary]
+            [DebuggerDisableUserUnhandledExceptions]
+            public class C
+            {
+                public List<int> {|SST2305:Items|} { get; set; }
+            }
+            """;
+        var test = new VerifyReadOnly.Test { CompilerDiagnostics = Microsoft.CodeAnalysis.Testing.CompilerDiagnostics.None, TestCode = Source };
+        await test.RunAsync(CancellationToken.None);
+    }
+
+    /// <summary>Checks an unresolved member assignment on a private-type property under error recovery does not crash.</summary>
+    /// <returns>The verification task.</returns>
+    [Test]
+    public async Task UnresolvedWriteAndOrphanPropertyUnderErrorRecoveryAsync()
+    {
+        const string Source = """
+            using System.Collections.Generic;
+
+            namespace N
+            {
+                public List<int> {|SST2305:Orphan|} { get; set; }
+            }
+
+            public class C
+            {
+                private sealed class Nested
+                {
+                    public List<int> {|SST2305:Items|} { get; set; }
+                }
+
+                public void M() => missing.Items = null;
+            }
+            """;
+        var test = new VerifyReadOnly.Test { CompilerDiagnostics = Microsoft.CodeAnalysis.Testing.CompilerDiagnostics.None, TestCode = Source };
+        await test.RunAsync(CancellationToken.None);
+    }
 }

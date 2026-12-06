@@ -94,5 +94,5 @@ public sealed class RegionAnalyzer : DiagnosticAnalyzer
     /// <param name="trivia">The region directive trivia.</param>
     /// <returns><see langword="true"/> when the region is nested inside executable code.</returns>
     private static bool IsWithinElement(in SyntaxTrivia trivia) =>
-        trivia.Token.Parent?.FirstAncestorOrSelf<BlockSyntax>() is not null;
+        trivia.Token.Parent!.FirstAncestorOrSelf<BlockSyntax>() is not null;
 }

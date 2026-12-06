@@ -137,11 +137,6 @@ public sealed class Sst2427HidingGeneralOverloadAnalyzer : DiagnosticAnalyzer
     /// <returns><see langword="true"/> when a value of <paramref name="derived"/> is implicitly a <paramref name="candidateBase"/>.</returns>
     private static bool IsProperBaseType(ITypeSymbol candidateBase, ITypeSymbol derived)
     {
-        if (SymbolEqualityComparer.Default.Equals(candidateBase, derived))
-        {
-            return false;
-        }
-
         for (var current = derived.BaseType; current is not null; current = current.BaseType)
         {
             if (SymbolEqualityComparer.Default.Equals(current, candidateBase))

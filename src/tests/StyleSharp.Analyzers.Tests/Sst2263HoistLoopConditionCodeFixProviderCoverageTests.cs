@@ -19,7 +19,15 @@ public class Sst2263HoistLoopConditionCodeFixProviderCoverageTests
     [Arguments("class C { void M(bool b) { while (b) { } } }", "while (b) { }")]
     [Arguments("class C { void M() { while (true) M(); } }", "while (true) M();")]
     [Arguments("class C { void M() { for (;;) { } } }", "for (;;) { }")]
+    [Arguments("class C { void M() { for (;;) M(); } }", "for (;;) M();")]
+    [Arguments("class C { void M(int i) { for (i = 0; ;) { } } }", "for (i = 0; ;) { }")]
+    [Arguments("class C { void M(int i) { for (; ; i++) { } } }", "for (; ; i++) { }")]
+    [Arguments("class C { void M(bool b) { for (; b;) { } } }", "for (; b;) { }")]
+    [Arguments("class C { void M() { for (int i = 0; ;) { } } }", "for (int i = 0; ;) { }")]
     [Arguments("class C { void M(bool b) { while (true) { if (b) { M(); } M(); } } }", "while (true) { if (b) { M(); } M(); }")]
+    [Arguments("class C { void M(bool b) { while (true) { if (b) { M(); } else M(); } } }", "while (true) { if (b) { M(); } else M(); }")]
+    [Arguments("class C { void M(bool b) { while (true) { if (b) { M(); } else { M(); } } } }", "while (true) { if (b) { M(); } else { M(); } }")]
+    [Arguments("class C { void M(bool b) { while (true) { if (b) { M(); } else { M(); M(); } } } }", "while (true) { if (b) { M(); } else { M(); M(); } }")]
     public Task StaleDiagnosticIsDeclinedAsync(string source, string target) =>
         Batch05StaleDiagnosticHarness.VerifyNoFixAsync<Sst2263HoistLoopConditionCodeFixProvider>("SST2263", source, target);
 }

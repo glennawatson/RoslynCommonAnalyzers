@@ -153,8 +153,7 @@ public sealed class Sst1485UnexpectedThrowAnalyzer : DiagnosticAnalyzer
             ConstructorDeclarationSyntax constructor => ModifierListHelper.Contains(constructor.Modifiers, SyntaxKind.StaticKeyword),
             DestructorDeclarationSyntax => true,
             OperatorDeclarationSyntax @operator => IsComparisonOperator(@operator.OperatorToken),
-            ConversionOperatorDeclarationSyntax conversion => conversion.ImplicitOrExplicitKeyword.IsKind(SyntaxKind.ImplicitKeyword),
-            _ => false,
+            _ => ((ConversionOperatorDeclarationSyntax)member).ImplicitOrExplicitKeyword.IsKind(SyntaxKind.ImplicitKeyword),
         };
 
     /// <summary>Returns whether a method is one the runtime or the framework calls on the caller's behalf.</summary>
@@ -302,7 +301,6 @@ public sealed class Sst1485UnexpectedThrowAnalyzer : DiagnosticAnalyzer
         ConstructorDeclarationSyntax constructor => $"static {constructor.Identifier.ValueText}",
         DestructorDeclarationSyntax destructor => $"~{destructor.Identifier.ValueText}",
         OperatorDeclarationSyntax @operator => $"operator {@operator.OperatorToken.ValueText}",
-        ConversionOperatorDeclarationSyntax conversion => $"implicit operator {conversion.Type}",
-        _ => string.Empty,
+        _ => $"implicit operator {((ConversionOperatorDeclarationSyntax)member).Type}",
     };
 }

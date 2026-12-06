@@ -71,13 +71,9 @@ public sealed class Sst1119IrregularDigitGroupingCodeFixProvider : CodeFixProvid
     /// <returns>The regrouped text.</returns>
     private static string Regroup(string text)
     {
-        var start = 0;
-        var wide = false;
-        if (text.Length > 1 && text[0] == '0' && (text[1] is 'x' or 'X' or 'b' or 'B'))
-        {
-            start = PrefixLength;
-            wide = true;
-        }
+        var wide = text.StartsWith("0x", StringComparison.OrdinalIgnoreCase)
+            || text.StartsWith("0b", StringComparison.OrdinalIgnoreCase);
+        var start = wide ? PrefixLength : 0;
 
         var suffixStart = SuffixStart(text, start);
         var width = wide ? WideGroupWidth : DecimalGroupWidth;

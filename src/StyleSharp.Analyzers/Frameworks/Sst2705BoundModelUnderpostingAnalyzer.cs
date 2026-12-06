@@ -134,7 +134,6 @@ public sealed class Sst2705BoundModelUnderpostingAnalyzer : DiagnosticAnalyzer
     private static bool IsUnderpostableMember(ISymbol member, in BindingMarkers markers) =>
         member switch
         {
-            _ when member.Locations.IsEmpty => false,
             IPropertySymbol { DeclaredAccessibility: Accessibility.Public, IsStatic: false, IsIndexer: false, SetMethod.DeclaredAccessibility: Accessibility.Public } property
                 => IsNonNullableValueType(property.Type) && !HasRequiredMarker(property, markers),
             IFieldSymbol { DeclaredAccessibility: Accessibility.Public, IsStatic: false, IsConst: false, IsReadOnly: false } field

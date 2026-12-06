@@ -24,4 +24,12 @@ public class Sst2457UncheckedSequenceSumAnalyzerCoverageTests
                 int M(Func<Func<int>> factory) => unchecked(factory()());
             }
             """);
+
+    /// <summary>Checks a Sum call in an assembly attribute argument, outside every member, is clean.</summary>
+    /// <returns>The verification task.</returns>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    [Test]
+    public Task SumOutsideEveryMemberIsCleanAsync() =>
+        new VerifySum.Test { TestCode = "[assembly: System.Obsolete(Sum())]", CompilerDiagnostics = Microsoft.CodeAnalysis.Testing.CompilerDiagnostics.None }
+            .RunAsync(CancellationToken.None);
 }

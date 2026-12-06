@@ -123,8 +123,9 @@ public sealed class SingleLineCommentSpacingAnalyzer : DiagnosticAnalyzer
     /// <returns><see langword="true"/> when the line begins (after indentation) with a directive.</returns>
     private static bool PreviousLineIsDirective(SourceText text, int lineIndex)
     {
+        // Only called after IsBlankLine returned false, so the line contains at least one non-whitespace character.
         var lineSpan = text.Lines[lineIndex];
-        for (var position = lineSpan.Start; position < lineSpan.End; position++)
+        for (var position = lineSpan.Start;; position++)
         {
             if (char.IsWhiteSpace(text[position]))
             {
@@ -133,8 +134,6 @@ public sealed class SingleLineCommentSpacingAnalyzer : DiagnosticAnalyzer
 
             return text[position] == '#';
         }
-
-        return false;
     }
 
     /// <summary>Returns whether the line ends by opening a body the comment introduces.</summary>
@@ -149,7 +148,7 @@ public sealed class SingleLineCommentSpacingAnalyzer : DiagnosticAnalyzer
     private static bool PreviousLineOpensBody(SourceText text, int lineIndex)
     {
         var lineSpan = text.Lines[lineIndex];
-        for (var position = lineSpan.End - 1; position >= lineSpan.Start; position--)
+        for (var position = lineSpan.End - 1;; position--)
         {
             if (char.IsWhiteSpace(text[position]))
             {
@@ -159,8 +158,6 @@ public sealed class SingleLineCommentSpacingAnalyzer : DiagnosticAnalyzer
             return text[position] == '{'
                 || (text[position] == '>' && position > lineSpan.Start && text[position - 1] == '=');
         }
-
-        return false;
     }
 
     /// <summary>Groups standalone comments across token boundaries in source order.</summary>

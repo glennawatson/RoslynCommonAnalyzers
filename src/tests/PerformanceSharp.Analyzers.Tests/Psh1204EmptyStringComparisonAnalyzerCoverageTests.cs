@@ -34,6 +34,54 @@ public class Psh1204EmptyStringComparisonAnalyzerCoverageTests
             }
             """);
 
+    /// <summary>Verifies a comparison in an assembly attribute, which has no enclosing member, is still reported.</summary>
+    /// <returns>A task that represents the asynchronous test operation.</returns>
+    [Test]
+    public async Task ComparisonInAssemblyAttributeIsReportedAsync()
+    {
+        const string Source = """[assembly: System.Reflection.AssemblyDescription(typeof(object).Name {|PSH1204:==|} "" ? "a" : "b")]""";
+        var test = new Verify.Test { ReferenceAssemblies = AnalyzerFrameworks.Net90, TestCode = Source, CompilerDiagnostics = Microsoft.CodeAnalysis.Testing.CompilerDiagnostics.None };
+
+        await test.RunAsync(CancellationToken.None);
+    }
+
+    /// <summary>Verifies only a comparison bound to string's own operator counts as string equality.</summary>
+    /// <param name="comparison">The comparison expression.</param>
+    /// <param name="expected">Whether it binds to string's operator.</param>
+    /// <returns>A task that represents the asynchronous test operation.</returns>
+    [Test]
+    [Arguments("text == other", true)]
+    [Arguments("box == box", false)]
+    [Arguments("missing == text", false)]
+    public async Task OnlyStringOperatorCountsAsStringEqualityAsync(string comparison, bool expected)
+    {
+        var source = $$"""
+                       public class Box
+                       {
+                           public static bool operator ==(Box left, Box right) => true;
+
+                           public static bool operator !=(Box left, Box right) => false;
+
+                           public override bool Equals(object obj) => true;
+
+                           public override int GetHashCode() => 0;
+                       }
+
+                       public class C
+                       {
+                           public bool M(string text, string other, Box box) => {{comparison}};
+                       }
+                       """;
+        var tree = Microsoft.CodeAnalysis.CSharp.CSharpSyntaxTree.ParseText(source);
+        var compilation = Microsoft.CodeAnalysis.CSharp.CSharpCompilation.Create("Operators", [tree], RuntimeMetadataReferences.Platform);
+        var root = await tree.GetRootAsync(CancellationToken.None);
+        var binary = root.DescendantNodes().OfType<Microsoft.CodeAnalysis.CSharp.Syntax.BinaryExpressionSyntax>().Last();
+
+        var result = Psh1204EmptyStringComparisonAnalyzer.IsStringEqualityOperator(compilation.GetSemanticModel(tree), binary, CancellationToken.None);
+
+        await Assert.That(result).IsEqualTo(expected);
+    }
+
     /// <summary>Runs an analyzer verification against the .NET 9 reference assemblies.</summary>
     /// <param name="source">The source with diagnostic markup.</param>
     /// <returns>A task that represents the asynchronous test operation.</returns>

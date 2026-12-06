@@ -50,7 +50,8 @@ public sealed class Sst2331ImplicitEnumValueCodeFixProvider : CodeFixProvider
             if (member.EqualsValue is null
                 && model.GetDeclaredSymbol(member, cancellationToken) is { HasConstantValue: true, ConstantValue: { } constant })
             {
-                values.Add(member, Convert.ToString(constant, CultureInfo.InvariantCulture) ?? "0");
+                // An enum constant is a boxed integer, whose text is never null.
+                values.Add(member, Convert.ToString(constant, CultureInfo.InvariantCulture)!);
             }
         }
 

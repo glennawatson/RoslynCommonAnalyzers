@@ -26,6 +26,10 @@ public class Sst1709AlmostExtensionMethodAnalyzerCoverageTests
                 public static class CallbackExtensions
                 {
                     public static void Run(Action callback) => callback();
+
+                    public static void Parameterless()
+                    {
+                    }
                 }
                 """,
         };
@@ -36,6 +40,25 @@ public class Sst1709AlmostExtensionMethodAnalyzerCoverageTests
             return solution.WithProjectParseOptions(projectId, parseOptions.WithLanguageVersion(LanguageVersion.Preview));
         });
 
+        await test.RunAsync(CancellationToken.None);
+    }
+
+    /// <summary>Checks pre-C# 14 compilations skip the rule before analyzing candidate methods.</summary>
+    /// <returns>The verification task.</returns>
+    [Test]
+    public async Task PreCSharp14LanguageVersionIsCleanAsync()
+    {
+        var test = new VerifyAlmostExtension.Test
+        {
+            TestCode = """
+                public static class SampleExtensions
+                {
+                    public static int Size(string text) => text.Length;
+                }
+                """,
+        };
+        test.SolutionTransforms.Add(static (solution, projectId) =>
+            solution.WithProjectParseOptions(projectId, new CSharpParseOptions(LanguageVersion.CSharp13)));
         await test.RunAsync(CancellationToken.None);
     }
 }

@@ -38,7 +38,7 @@ public sealed class Sst2438ExceptionDiscardedInCatchCodeFixProvider : CodeFixPro
     /// <param name="diagnostic">The diagnostic to resolve.</param>
     /// <returns>Whether the reported shape can be rewritten.</returns>
     private static bool CanRewrite(SyntaxNode root, Diagnostic diagnostic) =>
-        root.FindNode(diagnostic.Location.SourceSpan)?.FirstAncestorOrSelf<InvocationExpressionSyntax>()is { } invocation
+        root.FindNode(diagnostic.Location.SourceSpan).FirstAncestorOrSelf<InvocationExpressionSyntax>()is { } invocation
             && TryReadProperties(diagnostic, out _, out var insertIndex, out _, out _)
             && insertIndex >= 0
             && insertIndex < invocation.ArgumentList.Arguments.Count;
@@ -49,21 +49,20 @@ public sealed class Sst2438ExceptionDiscardedInCatchCodeFixProvider : CodeFixPro
     /// <returns>The node replacement, or <see langword="null"/> when the reported shape no longer matches.</returns>
     private static NodeReplacement? TryRewrite(SyntaxNode root, Diagnostic diagnostic)
     {
-        if (root.FindNode(diagnostic.Location.SourceSpan)?.FirstAncestorOrSelf<InvocationExpressionSyntax>() is not { } invocation
+        if (root.FindNode(diagnostic.Location.SourceSpan).FirstAncestorOrSelf<InvocationExpressionSyntax>() is not { } invocation
             || !TryReadProperties(diagnostic, out var name, out var insertIndex, out var removeIndex, out var tailStart))
         {
             return null;
         }
 
-        if (Apply(invocation, name, insertIndex, removeIndex, tailStart) is not { } rewritten)
-        {
-            return null;
-        }
-
-        return new NodeReplacement(
-            invocation,
-            rewritten,
-            current => current is InvocationExpressionSyntax updated ? Apply(updated, name, insertIndex, removeIndex, tailStart) ?? current : current);
+        // A batch edit nested in the arguments leaves the call's argument count unchanged, so a rewrite that
+        // fitted the original call fits the updated one too.
+        return Apply(invocation, name, insertIndex, removeIndex, tailStart) is { } rewritten
+            ? new NodeReplacement(
+                invocation,
+                rewritten,
+                current => Apply((InvocationExpressionSyntax)current, name, insertIndex, removeIndex, tailStart)!)
+            : null;
     }
 
     /// <summary>Reads the caught exception's name and the positions the fix needs.</summary>

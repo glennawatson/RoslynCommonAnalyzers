@@ -105,7 +105,7 @@ public sealed class Sst2012UseGuidEmptyAnalyzer : DiagnosticAnalyzer
     /// <returns>The declared type, or null when the surrounding expression determines it.</returns>
     private static TypeSyntax? GetDeclaredTargetTypeSyntax(BaseObjectCreationExpressionSyntax creation) => creation switch
     {
-        { Parent: EqualsValueClauseSyntax { Parent: VariableDeclaratorSyntax { Parent: VariableDeclarationSyntax declaration } } } => declaration.Type,
+        { Parent: EqualsValueClauseSyntax { Parent: VariableDeclaratorSyntax declarator } } => ((VariableDeclarationSyntax)declarator.Parent!).Type,
         { Parent: EqualsValueClauseSyntax { Parent: PropertyDeclarationSyntax property } } => property.Type,
         _ => null,
     };

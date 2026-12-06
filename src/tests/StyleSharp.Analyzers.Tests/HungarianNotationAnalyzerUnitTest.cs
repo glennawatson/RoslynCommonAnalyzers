@@ -28,6 +28,7 @@ public class HungarianNotationAnalyzerUnitTest
     [Arguments("xx;VM", true)]
     [Arguments(";vm;", true)]
     [Arguments("xx;vx", false)]
+    [Arguments("\nvm", false)]
     public async Task HostSuppliedSemicolonListsMatchWholeTokensAsync(string list, bool allowed)
     {
         var options = Substitute.For<AnalyzerConfigOptions>();

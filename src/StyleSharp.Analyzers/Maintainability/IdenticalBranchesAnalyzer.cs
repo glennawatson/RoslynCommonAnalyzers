@@ -4,6 +4,7 @@
 
 using System.Collections.Concurrent;
 using System.Globalization;
+using System.Runtime.CompilerServices;
 using Microsoft.CodeAnalysis.Operations;
 
 namespace StyleSharp.Analyzers;
@@ -216,7 +217,9 @@ public sealed class IdenticalBranchesAnalyzer : DiagnosticAnalyzer
     {
         var reference = head.Statement;
         var current = head;
-        while (current.Else?.Statement is IfStatementSyntax next)
+
+        // TryMeasureIfChain already verified that every link up to terminalElse carries an Else clause.
+        while (current.Else!.Statement is IfStatementSyntax next)
         {
             if (!HaveSameBody(reference, next.Statement))
             {
@@ -536,8 +539,9 @@ public sealed class IdenticalBranchesAnalyzer : DiagnosticAnalyzer
     /// <param name="context">The syntax node context.</param>
     /// <param name="switchExpression">The switch expression.</param>
     /// <returns><see langword="true"/> when no input falls through to a thrown match failure.</returns>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
     private static bool IsExhaustive(in SyntaxNodeAnalysisContext context, SwitchExpressionSyntax switchExpression) =>
-        context.SemanticModel.GetOperation(switchExpression, context.CancellationToken) is ISwitchExpressionOperation { IsExhaustive: true };
+        ((ISwitchExpressionOperation)context.SemanticModel.GetOperation(switchExpression, context.CancellationToken)!).IsExhaustive;
 
     /// <summary>Returns whether a duplicated body is big enough to be worth reporting.</summary>
     /// <param name="context">The syntax node context.</param>

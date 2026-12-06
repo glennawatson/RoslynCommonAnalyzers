@@ -46,13 +46,10 @@ public sealed class Sst1218OverloadsGroupedCodeFixProvider : CodeFixProvider
     /// <summary>Regroups every overload family in a type, keeping each family at its first member.</summary>
     /// <param name="node">The current type declaration, including any nested batch edits.</param>
     /// <returns>The type with each family's overloads gathered together.</returns>
-    private static SyntaxNode Regroup(SyntaxNode node)
+    /// <remarks>Nested edits only reach inside the members, so the node handed back is still the type.</remarks>
+    private static TypeDeclarationSyntax Regroup(SyntaxNode node)
     {
-        if (node is not TypeDeclarationSyntax type)
-        {
-            return node;
-        }
-
+        var type = (TypeDeclarationSyntax)node;
         var members = type.Members;
         var ordered = new List<MemberDeclarationSyntax>(members.Count);
         var placed = new bool[members.Count];
@@ -150,8 +147,10 @@ public sealed class Sst1218OverloadsGroupedCodeFixProvider : CodeFixProvider
     /// <param name="root">The syntax root.</param>
     /// <param name="diagnostic">The diagnostic to resolve.</param>
     /// <returns>The nodes to swap, or <see langword="null"/> when the overload is no longer separated.</returns>
-    private static NodeReplacement? TryRewrite(SyntaxNode root, Diagnostic diagnostic) =>
-        TryGetSeparatedOverload(root, diagnostic, out var type, out var method, out var anchorIndex)
-            ? new NodeReplacement(type!, type!.WithMembers(type.Members.Remove(method!).Insert(anchorIndex + 1, method!)))
-            : null;
+    /// <remarks>Only runs for a diagnostic the title check accepted against this same root.</remarks>
+    private static NodeReplacement? TryRewrite(SyntaxNode root, Diagnostic diagnostic)
+    {
+        _ = TryGetSeparatedOverload(root, diagnostic, out var type, out var method, out var anchorIndex);
+        return new NodeReplacement(type!, type!.WithMembers(type.Members.Remove(method!).Insert(anchorIndex + 1, method!)));
+    }
 }

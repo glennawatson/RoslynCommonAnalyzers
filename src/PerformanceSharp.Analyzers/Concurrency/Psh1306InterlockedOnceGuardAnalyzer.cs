@@ -63,9 +63,10 @@ public sealed class Psh1306InterlockedOnceGuardAnalyzer : DiagnosticAnalyzer
     /// <summary>Returns the nearest enclosing function-like body owner of a node.</summary>
     /// <param name="node">The node whose owner is sought.</param>
     /// <returns>The owner, or <see langword="null"/> at type scope.</returns>
+    /// <remarks>Every node sits under the compilation unit, so the walk always stops at one of the cases.</remarks>
     private static SyntaxNode? FindBodyOwner(SyntaxNode node)
     {
-        for (var current = node.Parent; current is not null; current = current.Parent)
+        for (var current = node.Parent!;; current = current.Parent!)
         {
             switch (current)
             {
@@ -74,12 +75,8 @@ public sealed class Psh1306InterlockedOnceGuardAnalyzer : DiagnosticAnalyzer
                     return current;
                 case BaseTypeDeclarationSyntax or CompilationUnitSyntax:
                     return null;
-                default:
-                    continue;
             }
         }
-
-        return null;
     }
 
     /// <summary>Reports PSH1306 for a guard whose flag is later set outside any lock.</summary>

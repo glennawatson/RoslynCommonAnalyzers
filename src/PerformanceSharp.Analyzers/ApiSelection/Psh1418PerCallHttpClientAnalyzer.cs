@@ -185,8 +185,10 @@ public sealed class Psh1418PerCallHttpClientAnalyzer : DiagnosticAnalyzer
     private static string? GetWrittenTypeName(BaseObjectCreationExpressionSyntax creation) => creation switch
     {
         ObjectCreationExpressionSyntax explicitCreation => SyntaxNames.GetSimpleName(explicitCreation.Type),
-        _ => creation.Parent is EqualsValueClauseSyntax { Parent: VariableDeclaratorSyntax { Parent: VariableDeclarationSyntax declaration } }
-            ? SyntaxNames.GetSimpleName(declaration.Type)
+
+        // IsPerCallShape only lets an initializer through when it belongs to a variable declaration.
+        _ => creation.Parent is EqualsValueClauseSyntax initializer
+            ? SyntaxNames.GetSimpleName(((VariableDeclarationSyntax)initializer.Parent!.Parent!).Type)
             : null,
     };
 

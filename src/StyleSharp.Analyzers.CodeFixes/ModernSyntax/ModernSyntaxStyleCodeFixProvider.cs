@@ -67,13 +67,15 @@ public sealed class ModernSyntaxStyleCodeFixProvider : CodeFixProvider
 
     /// <summary>Words the action for the reported modern-syntax rule.</summary>
     /// <param name="diagnosticId">The reported rule id.</param>
-    /// <returns>The code action title, or <see langword="null"/> for a rule this fix does not handle.</returns>
-    private static string? TitleFor(string diagnosticId) => diagnosticId switch
+    /// <returns>The code action title.</returns>
+    /// <remarks>Only called after <see cref="CanRewrite"/> accepted one of the three ids.</remarks>
+    private static string TitleFor(string diagnosticId) => diagnosticId switch
     {
         "SST2202" => "Remove repeated creation type",
         "SST2203" => "Index from the end directly",
-        "SST2204" => "Slice with range syntax",
-        _ => null,
+
+        // SST2204, the last of the ids this provider fixes.
+        _ => "Slice with range syntax",
     };
 
     /// <summary>Creates a target-typed <c>new</c> replacement.</summary>

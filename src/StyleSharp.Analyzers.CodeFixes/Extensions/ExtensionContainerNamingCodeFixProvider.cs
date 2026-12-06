@@ -19,14 +19,7 @@ public sealed class ExtensionContainerNamingCodeFixProvider : CodeFixProvider
     public override async Task RegisterCodeFixesAsync(CodeFixContext context)
     {
         var root = await context.Document.GetRequiredSyntaxRootAsync(context.CancellationToken).ConfigureAwait(false);
-
-        var tree = await context.Document.GetSyntaxTreeAsync(context.CancellationToken).ConfigureAwait(false);
-        if (tree is null)
-        {
-            return;
-        }
-
-        var options = context.Document.Project.AnalyzerOptions.AnalyzerConfigOptionsProvider.GetOptions(tree);
+        var options = context.Document.Project.AnalyzerOptions.AnalyzerConfigOptionsProvider.GetOptions(root.SyntaxTree);
         var preferredSuffix = ExtensionContainerNaming.ReadPreferredSuffix(options);
 
         foreach (var diagnostic in context.Diagnostics)

@@ -38,7 +38,7 @@ internal static class CollectionExpressionHelper
     /// <param name="node">A node in the syntax tree.</param>
     /// <returns><see langword="true"/> for C# 12 or later.</returns>
     internal static bool IsLanguageSupported(SyntaxNode node) =>
-        node.SyntaxTree.Options is CSharpParseOptions options && options.LanguageVersion >= CSharp12;
+        ((CSharpParseOptions)node.SyntaxTree.Options).LanguageVersion >= CSharp12;
 
     /// <summary>Returns whether the expression has an explicit target type and that type is accepted.</summary>
     /// <param name="context">The syntax analysis context.</param>

@@ -6,6 +6,7 @@ using System.Runtime.CompilerServices;
 using Microsoft.CodeAnalysis.CSharp;
 using Microsoft.CodeAnalysis.Diagnostics;
 using Microsoft.CodeAnalysis.Testing;
+using RoslynCommon.Analyzers.Tests;
 
 using VerifyTimer = StyleSharp.Analyzers.Tests.CSharpAnalyzerVerifier<StyleSharp.Analyzers.Sst2710TimerStateHasChangedAnalyzer>;
 
@@ -361,6 +362,8 @@ public class Sst2710TimerStateHasChangedAnalyzerUnitTest
     /// <returns>A task representing the asynchronous test.</returns>
     [Test]
     [Arguments("_ = new System.Threading.Timer(Missing);")]
+    [Arguments("_ = new System.Threading.Timer(MakeCallback());")]
+    [Arguments("_ = new System.Threading.Timer(_ => { StateHasChanged(123); }, null, 0, 1);")]
     [Arguments("missing.Elapsed += (s, e) => StateHasChanged();")]
     public async Task UnresolvedTimerWiringIsSilentAsync(string statement)
     {
@@ -372,6 +375,38 @@ public class Sst2710TimerStateHasChangedAnalyzerUnitTest
         };
         test.TestState.Sources.Add((ComponentStubPath, ComponentsStub));
         await test.RunAsync(CancellationToken.None);
+    }
+
+    /// <summary>Verifies lifecycle method name classification matches only the six Blazor render lifecycle names.</summary>
+    /// <param name="name">The candidate method name.</param>
+    /// <param name="expected">Whether the name is a Blazor render lifecycle method.</param>
+    /// <returns>A task representing the asynchronous test.</returns>
+    [Test]
+    [Arguments("OnInitialized", true)]
+    [Arguments("OnInitializedAsync", true)]
+    [Arguments("OnParametersSet", true)]
+    [Arguments("OnParametersSetAsync", true)]
+    [Arguments("OnAfterRender", true)]
+    [Arguments("OnAfterRenderAsync", true)]
+    [Arguments("Dispose", false)]
+    [Arguments("OnInitialised", false)]
+    [Arguments("OnParametersGet", false)]
+    [Arguments("OnInitialisedAsync", false)]
+    [Arguments("OnParametersGetAsync", false)]
+    public async Task LifecycleMethodNameClassificationMatchesExpectedNamesAsync(string name, bool expected) =>
+        await Assert.That(BlazorComponentModel.IsLifecycleMethodName(name)).IsEqualTo(expected);
+
+    /// <summary>Verifies the component model rejects a null method symbol when checking for StateHasChanged.</summary>
+    /// <returns>A task representing the asynchronous test.</returns>
+    [Test]
+    public async Task IsStateHasChangedRejectsNullMethodAsync()
+    {
+        var compilation = CSharpCompilation.Create(
+            nameof(IsStateHasChangedRejectsNullMethodAsync),
+            [CSharpSyntaxTree.ParseText(ComponentsStub)],
+            RuntimeMetadataReferences.Platform);
+        var model = BlazorComponentModel.Create(compilation)!.Value;
+        await Assert.That(model.IsStateHasChanged(null)).IsFalse();
     }
 
     /// <summary>Runs the analyzer against the source plus the component marker stub.</summary>

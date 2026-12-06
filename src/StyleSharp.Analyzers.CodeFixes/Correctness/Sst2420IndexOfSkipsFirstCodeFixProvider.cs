@@ -37,7 +37,7 @@ public sealed class Sst2420IndexOfSkipsFirstCodeFixProvider : CodeFixProvider
     /// <param name="diagnostic">The diagnostic to resolve.</param>
     /// <returns>Whether the reported shape can be rewritten.</returns>
     private static bool CanRewrite(SyntaxNode root, SemanticModel model, Diagnostic diagnostic) =>
-        root.FindNode(diagnostic.Location.SourceSpan)?.FirstAncestorOrSelf<BinaryExpressionSyntax>()is { } comparison
+        root.FindNode(diagnostic.Location.SourceSpan).FirstAncestorOrSelf<BinaryExpressionSyntax>()is { } comparison
             && GetIndexOfCall(comparison)is { Expression: MemberAccessExpressionSyntax };
 
     /// <summary>Resolves the reported comparison and rewrites it to a correct membership test.</summary>
@@ -47,7 +47,7 @@ public sealed class Sst2420IndexOfSkipsFirstCodeFixProvider : CodeFixProvider
     /// <returns>The nodes to swap, or <see langword="null"/> when the reported shape no longer matches.</returns>
     private static NodeReplacement? TryRewrite(SyntaxNode root, SemanticModel model, Diagnostic diagnostic)
     {
-        if (root.FindNode(diagnostic.Location.SourceSpan)?.FirstAncestorOrSelf<BinaryExpressionSyntax>() is not { } comparison
+        if (root.FindNode(diagnostic.Location.SourceSpan).FirstAncestorOrSelf<BinaryExpressionSyntax>() is not { } comparison
             || GetIndexOfCall(comparison) is not { Expression: MemberAccessExpressionSyntax member } invocation)
         {
             return null;

@@ -172,18 +172,12 @@ internal static class ArgumentsOrParameterOnSameLineHelperExtensions
                 return false;
             }
 
-            var tree = listNode.SyntaxTree;
-            if (tree is null)
-            {
-                return false;
-            }
-
             // Fetch the SourceText once and resolve start lines off its cached line
             // table. Only the *start* line of each span is needed, so
             // TextLineCollection.IndexOf avoids the FileLinePositionSpan (path string
             // plus end-position resolution) that SyntaxTree.GetLineSpan allocates per
             // item, and SourceText.Lines is newline-agnostic (handles CRLF/LF).
-            var lines = tree.GetText().Lines;
+            var lines = listNode.SyntaxTree.GetText().Lines;
 
             // Anchor line = the list's opening delimiter. Start lines are
             // monotonically non-decreasing from here through every item.

@@ -104,7 +104,7 @@ public sealed class Sst1100DoNotPrefixWithBaseAnalyzer : DiagnosticAnalyzer
             return;
         }
 
-        var enclosingType = context.SemanticModel.GetEnclosingSymbol(access.SpanStart, context.CancellationToken)?.ContainingType;
+        var enclosingType = context.SemanticModel.GetEnclosingSymbol(access.SpanStart, context.CancellationToken)!.ContainingType;
         if (enclosingType is null || EnclosingTypeRedeclares(enclosingType, member))
         {
             return;
@@ -148,8 +148,7 @@ public sealed class Sst1100DoNotPrefixWithBaseAnalyzer : DiagnosticAnalyzer
     {
         IMethodSymbol method => method.OverriddenMethod,
         IPropertySymbol property => property.OverriddenProperty,
-        IEventSymbol @event => @event.OverriddenEvent,
-        _ => null
+        _ => ((IEventSymbol)symbol).OverriddenEvent,
     };
 
     /// <summary>Returns the source identifier text, unescaping verbatim identifiers only when needed.</summary>

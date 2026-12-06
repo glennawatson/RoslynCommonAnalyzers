@@ -16,14 +16,26 @@ public class Sst1425PrimaryConstructorParameterMutationAnalyzerCoverageTests
     [Test]
     public Task ShadowingMethodParameterMutationIsCleanAsync() =>
         Verify.VerifyAnalyzerAsync("""
+            using System;
+
             public class C(int x)
             {
                 public int Read() => x;
 
                 public void M(int x)
                 {
+                    Func<int, int> lambda = x => x = 3;
+                    _ = lambda(x);
                     x++;
                     x = 2;
+                }
+            }
+
+            public struct S(int x)
+            {
+                public void M()
+                {
+                    {|SST1425:x|} = 2;
                 }
             }
             """);

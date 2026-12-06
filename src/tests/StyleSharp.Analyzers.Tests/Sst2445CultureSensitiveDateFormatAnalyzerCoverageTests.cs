@@ -3,6 +3,8 @@
 // See the LICENSE file in the project root for full license information.
 
 using System.Runtime.CompilerServices;
+using Microsoft.CodeAnalysis.CSharp;
+using Microsoft.CodeAnalysis.Diagnostics;
 
 using VerifyDateFormat = StyleSharp.Analyzers.Tests.CSharpAnalyzerVerifier<StyleSharp.Analyzers.Sst2445CultureSensitiveDateFormatAnalyzer>;
 
@@ -62,4 +64,19 @@ public class Sst2445CultureSensitiveDateFormatAnalyzerCoverageTests
                 string M(int value) => $"{value:0:0}";
             }
             """);
+
+    /// <summary>Checks compilations missing formatting or date framework types exit cleanly.</summary>
+    /// <param name="stubs">The stub framework declarations present in the minimal compilation.</param>
+    /// <returns>The verification task.</returns>
+    [Test]
+    [Arguments("")]
+    [Arguments("namespace System { public interface IFormatProvider { } }")]
+    [Arguments("namespace System { public interface IFormatProvider { } } namespace System.Globalization { public class CultureInfo { } }")]
+    public async Task MissingFrameworkTypesAreCleanAsync(string stubs)
+    {
+        var tree = CSharpSyntaxTree.ParseText($"{stubs} class C {{ void M() => ToString(\"HH:mm\"); void ToString(string s) {{ }} }}");
+        var compilation = CSharpCompilation.Create(nameof(MissingFrameworkTypesAreCleanAsync), [tree]);
+        var diagnostics = await compilation.WithAnalyzers([new Sst2445CultureSensitiveDateFormatAnalyzer()]).GetAnalyzerDiagnosticsAsync(CancellationToken.None);
+        await Assert.That(diagnostics).IsEmpty();
+    }
 }

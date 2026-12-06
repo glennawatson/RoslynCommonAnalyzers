@@ -31,10 +31,7 @@ public sealed class Sst1313ParameterNamingAnalyzer : DiagnosticAnalyzer
     /// <param name="context">The syntax node analysis context.</param>
     private static void Analyze(SyntaxNodeAnalysisContext context)
     {
-        if (context.Node is not ParameterSyntax parameter)
-        {
-            return;
-        }
+        var parameter = (ParameterSyntax)context.Node;
 
         // Record positional parameters become PascalCase properties (SST1300).
         if (parameter.Parent is ParameterListSyntax { Parent: RecordDeclarationSyntax })

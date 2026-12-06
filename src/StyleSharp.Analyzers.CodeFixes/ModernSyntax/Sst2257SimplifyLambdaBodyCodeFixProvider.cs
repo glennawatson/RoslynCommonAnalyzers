@@ -50,26 +50,30 @@ public sealed class Sst2257SimplifyLambdaBodyCodeFixProvider : CodeFixProvider
         }
 
         var body = expression.WithoutLeadingTrivia().WithTrailingTrivia(lambda.Body.GetTrailingTrivia());
-        var rewritten = lambda switch
+        if (lambda is SimpleLambdaExpressionSyntax simple)
         {
-            SimpleLambdaExpressionSyntax simple => simple.Update(
-                simple.AttributeLists,
-                simple.Modifiers,
-                simple.Parameter,
-                simple.ArrowToken.WithTrailingTrivia(SyntaxFactory.Space),
-                block: null,
-                body),
-            ParenthesizedLambdaExpressionSyntax parenthesized => parenthesized.Update(
+            return new NodeReplacement(
+                lambda,
+                simple.Update(
+                    simple.AttributeLists,
+                    simple.Modifiers,
+                    simple.Parameter,
+                    simple.ArrowToken.WithTrailingTrivia(SyntaxFactory.Space),
+                    block: null,
+                    body));
+        }
+
+        // A lambda is either simple or parenthesized; the language has no other form.
+        var parenthesized = (ParenthesizedLambdaExpressionSyntax)lambda;
+        return new NodeReplacement(
+            lambda,
+            parenthesized.Update(
                 parenthesized.AttributeLists,
                 parenthesized.Modifiers,
                 parenthesized.ReturnType,
                 parenthesized.ParameterList,
                 parenthesized.ArrowToken.WithTrailingTrivia(SyntaxFactory.Space),
                 block: null,
-                body),
-            _ => lambda
-        };
-
-        return new NodeReplacement(lambda, rewritten);
+                body));
     }
 }

@@ -3,6 +3,7 @@
 // See the LICENSE file in the project root for full license information.
 
 using System.Collections.Immutable;
+using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
 
 namespace PerformanceSharp.Analyzers.Tests;
@@ -27,4 +28,7 @@ internal sealed class StaleDiagnosticSetup
 
     /// <summary>Gets the properties attached to the diagnostic, or null for none.</summary>
     public ImmutableDictionary<string, string?>? Properties { get; init; }
+
+    /// <summary>Gets the project's metadata references, or null for the platform assemblies.</summary>
+    public ImmutableArray<MetadataReference>? References { get; init; }
 }

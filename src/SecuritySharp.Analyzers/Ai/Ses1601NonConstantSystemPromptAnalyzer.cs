@@ -78,7 +78,7 @@ public sealed class Ses1601NonConstantSystemPromptAnalyzer : DiagnosticAnalyzer
         if (!apis.HasMessageCreationTargets
             || context.SemanticModel.GetSymbolInfo(creation, context.CancellationToken).Symbol is not IMethodSymbol { MethodKind: MethodKind.Constructor } constructor
             || GetRoleTypeForMessage(constructor.ContainingType, apis) is not { } roleType
-            || !IsRoleThenStringMethod(constructor, roleType))
+            || !IsRoleThenStringMethod(constructor))
         {
             return;
         }
@@ -125,7 +125,7 @@ public sealed class Ses1601NonConstantSystemPromptAnalyzer : DiagnosticAnalyzer
             return;
         }
 
-        if (apis.SemanticKernelAuthorRole is not { } authorRole || !IsRoleThenStringMethod(method, authorRole))
+        if (apis.SemanticKernelAuthorRole is not { } authorRole || !IsRoleThenStringMethod(method))
         {
             return;
         }
@@ -141,9 +141,10 @@ public sealed class Ses1601NonConstantSystemPromptAnalyzer : DiagnosticAnalyzer
     /// <param name="channel">The channel label reported in the diagnostic message.</param>
     private static void ReportIfSystemRoleWithNonConstantContent(in SyntaxNodeAnalysisContext context, ArgumentListSyntax argumentList, IMethodSymbol method, INamedTypeSymbol roleType, string channel)
     {
-        // The system-message shape was proven to be (role, content, ...), so both positions exist on the bound method.
-        if (ArgumentLookup.Find(argumentList.Arguments, method.Parameters[0].Name, 0)?.Expression is not { } roleArgument
-            || !IsSystemRole(context.SemanticModel, roleArgument, roleType, context.CancellationToken))
+        // The system-message shape was proven to be (role, content, ...), so both positions exist on the bound method,
+        // and a call that bound supplies its required role.
+        var roleArgument = ArgumentLookup.Find(argumentList.Arguments, method.Parameters[0].Name, 0)!.Expression;
+        if (!IsSystemRole(context.SemanticModel, roleArgument, roleType, context.CancellationToken))
         {
             return;
         }
@@ -159,8 +160,9 @@ public sealed class Ses1601NonConstantSystemPromptAnalyzer : DiagnosticAnalyzer
     /// <param name="channel">The channel label reported in the diagnostic message.</param>
     private static void ReportIfNonConstantContent(in SyntaxNodeAnalysisContext context, ArgumentListSyntax argumentList, IMethodSymbol method, int contentOrdinal, string channel)
     {
-        if (ArgumentLookup.Find(argumentList.Arguments, method.Parameters[contentOrdinal].Name, contentOrdinal)?.Expression is not { } contentArgument
-            || HasConstantValue(context.SemanticModel, contentArgument, context.CancellationToken))
+        // The content is a required parameter, so a call that bound supplies it.
+        var contentArgument = ArgumentLookup.Find(argumentList.Arguments, method.Parameters[contentOrdinal].Name, contentOrdinal)!.Expression;
+        if (HasConstantValue(context.SemanticModel, contentArgument, context.CancellationToken))
         {
             return;
         }
@@ -172,14 +174,15 @@ public sealed class Ses1601NonConstantSystemPromptAnalyzer : DiagnosticAnalyzer
             channel));
     }
 
-    /// <summary>Returns whether a method's first parameter is a given role type and its second a <see cref="string"/>.</summary>
-    /// <param name="method">The bound method or constructor.</param>
-    /// <param name="roleType">The expected type of the first (role) parameter.</param>
+    /// <summary>Returns whether a role-first message method takes its content as a <see cref="string"/>.</summary>
+    /// <param name="method">The bound method or constructor, called with at least the role and the content.</param>
     /// <returns><see langword="true"/> when the shape is <c>(role, string, ...)</c>.</returns>
-    private static bool IsRoleThenStringMethod(IMethodSymbol method, INamedTypeSymbol roleType) =>
-        method.Parameters.Length >= RoleAndContentArgumentCount
-            && SymbolEqualityComparer.Default.Equals(method.Parameters[0].Type, roleType)
-            && method.Parameters[1].Type.SpecialType == SpecialType.System_String;
+    /// <remarks>
+    /// Every gated message constructor and <c>AddMessage</c> overload with two or more parameters takes the role first,
+    /// so only the content's type tells the string form from the content-collection form.
+    /// </remarks>
+    private static bool IsRoleThenStringMethod(IMethodSymbol method) =>
+        method.Parameters[1].Type.SpecialType == SpecialType.System_String;
 
     /// <summary>Returns the role type paired with a resolved message type, or <see langword="null"/> when the container is not a gated message type.</summary>
     /// <param name="containingType">The constructor's containing type.</param>

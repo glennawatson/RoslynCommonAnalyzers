@@ -136,7 +136,7 @@ public sealed class Psh1125MultipleEnumerationAnalyzer : DiagnosticAnalyzer
     private static void AnalyzeMember(in SyntaxNodeAnalysisContext context, LazyMetadataType typeCache)
     {
         var shape = GetAnalyzableShape(context.Node);
-        if (shape.Body is not { } body || !IdentifierReferences.ContainsIdentifierToken(shape.PrepassScope ?? body, EnumerableTypeName))
+        if (shape.Body is not { } body || !IdentifierReferences.ContainsIdentifierToken(shape.PrepassScope, EnumerableTypeName))
         {
             return;
         }
@@ -176,8 +176,9 @@ public sealed class Psh1125MultipleEnumerationAnalyzer : DiagnosticAnalyzer
             new MemberShape(default, indexer.ExpressionBody, node, true),
         PropertyDeclarationSyntax property =>
             new MemberShape(default, property.ExpressionBody, node, true),
-        AccessorDeclarationSyntax accessor => CreateAccessorShape(accessor),
-        _ => default
+
+        // The only other registered kinds are the get, set and init accessors.
+        _ => CreateAccessorShape((AccessorDeclarationSyntax)node),
     };
 
     /// <summary>Picks whichever body form a declaration uses.</summary>
@@ -464,17 +465,14 @@ public sealed class Psh1125MultipleEnumerationAnalyzer : DiagnosticAnalyzer
     /// <param name="first">The earlier walk.</param>
     /// <param name="second">The later walk.</param>
     /// <returns><see langword="true"/> when at most one of the two can execute.</returns>
+    /// <remarks>
+    /// Walks are distinct identifiers, so neither contains the other: the nearest node holding both is a
+    /// proper ancestor of each, and the two sit under different children of it.
+    /// </remarks>
     private static bool AreMutuallyExclusive(SyntaxNode first, SyntaxNode second)
     {
-        if (FindCommonAncestor(first, second) is not { } ancestor
-            || FindBranch(ancestor, first) is not { } firstBranch
-            || FindBranch(ancestor, second) is not { } secondBranch
-            || firstBranch == secondBranch)
-        {
-            return false;
-        }
-
-        return IsExclusiveBranching(ancestor, firstBranch, secondBranch);
+        var ancestor = FindCommonAncestor(first, second);
+        return IsExclusiveBranching(ancestor, FindBranch(ancestor, first), FindBranch(ancestor, second));
     }
 
     /// <summary>Returns whether a node's two branches are alternatives rather than a sequence.</summary>
@@ -499,54 +497,47 @@ public sealed class Psh1125MultipleEnumerationAnalyzer : DiagnosticAnalyzer
     /// <param name="first">The branch holding the earlier walk.</param>
     /// <param name="second">The branch holding the later walk.</param>
     /// <returns><see langword="true"/> when the branches are the two alternatives.</returns>
+    /// <remarks>Walks are collected in document order, so the earlier walk can only be in the first alternative.</remarks>
     private static bool IsBranchPair(SyntaxNode whenTrue, SyntaxNode? whenFalse, SyntaxNode first, SyntaxNode second) =>
-        whenFalse is not null
-            && ((first == whenTrue && second == whenFalse) || (first == whenFalse && second == whenTrue));
+        whenFalse is not null && first == whenTrue && second == whenFalse;
 
     /// <summary>Returns whether one walk is in a try body and the other in a catch, which only runs on failure.</summary>
     /// <param name="tryStatement">The try statement owning both branches.</param>
     /// <param name="first">The branch holding the earlier walk.</param>
     /// <param name="second">The branch holding the later walk.</param>
     /// <returns><see langword="true"/> when the two branches are the try body and a catch clause.</returns>
+    /// <remarks>Walks are collected in document order, and the try body comes before every catch clause.</remarks>
     private static bool IsCatchPair(TryStatementSyntax tryStatement, SyntaxNode first, SyntaxNode second) =>
-        (first == tryStatement.Block && second is CatchClauseSyntax)
-            || (second == tryStatement.Block && first is CatchClauseSyntax);
+        first == tryStatement.Block && second is CatchClauseSyntax;
 
     /// <summary>Finds the nearest node that contains both walks.</summary>
     /// <param name="first">The earlier walk.</param>
     /// <param name="second">The later walk.</param>
-    /// <returns>The common ancestor, or <see langword="null"/> when there is none.</returns>
-    private static SyntaxNode? FindCommonAncestor(SyntaxNode first, SyntaxNode second)
+    /// <returns>The common ancestor; both walks are in one tree, so the root holds them at worst.</returns>
+    private static SyntaxNode FindCommonAncestor(SyntaxNode first, SyntaxNode second)
     {
-        for (var candidate = first.Parent; candidate is not null; candidate = candidate.Parent)
+        for (var candidate = first.Parent!;; candidate = candidate.Parent!)
         {
             if (candidate.FullSpan.Contains(second.FullSpan))
             {
                 return candidate;
             }
         }
-
-        return null;
     }
 
     /// <summary>Finds which direct child of the ancestor contains a walk.</summary>
-    /// <param name="ancestor">The common ancestor.</param>
+    /// <param name="ancestor">A proper ancestor of the walk.</param>
     /// <param name="node">The walk.</param>
-    /// <returns>The ancestor's child holding the walk, or <see langword="null"/>.</returns>
-    private static SyntaxNode? FindBranch(SyntaxNode ancestor, SyntaxNode node)
+    /// <returns>The ancestor's child holding the walk.</returns>
+    private static SyntaxNode FindBranch(SyntaxNode ancestor, SyntaxNode node)
     {
-        var current = node;
-        while (current.Parent is { } parent)
+        for (var current = node;; current = current.Parent!)
         {
-            if (parent == ancestor)
+            if (current.Parent == ancestor)
             {
                 return current;
             }
-
-            current = parent;
         }
-
-        return null;
     }
 
     /// <summary>The part of a body-carrying declaration this rule walks.</summary>
@@ -557,7 +548,7 @@ public sealed class Psh1125MultipleEnumerationAnalyzer : DiagnosticAnalyzer
     private readonly record struct MemberShape(
         SeparatedSyntaxList<ParameterSyntax> Parameters,
         SyntaxNode? Body,
-        SyntaxNode? PrepassScope,
+        SyntaxNode PrepassScope,
         bool OwnsLocals);
 
     /// <summary>Collects the IEnumerable-typed local declarations of a method body.</summary>

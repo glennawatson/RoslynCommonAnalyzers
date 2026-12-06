@@ -25,6 +25,7 @@ public class Sst2448DelegateSubtractionAnalyzerCoverageTests
 
                 void M(Action first, Action target)
                 {
+                    this._handler ??= first;
                     this._handler += first;
                     target -= {|SST2448:_handler|};
                 }
@@ -83,4 +84,21 @@ public class Sst2448DelegateSubtractionAnalyzerCoverageTests
                 }
             }
             """);
+
+    /// <summary>Checks a typeless conditional expression on the right-hand side of <c>-=</c> is ignored under error recovery.</summary>
+    /// <returns>The verification task.</returns>
+    [Test]
+    public async Task TypelessConditionalRemovalIsCleanAsync()
+    {
+        const string Source = """
+            using System;
+
+            class C
+            {
+                void M(bool flag, Action target) => target -= flag ? null : null;
+            }
+            """;
+        var test = new VerifySubtraction.Test { CompilerDiagnostics = Microsoft.CodeAnalysis.Testing.CompilerDiagnostics.None, TestCode = Source };
+        await test.RunAsync(CancellationToken.None);
+    }
 }

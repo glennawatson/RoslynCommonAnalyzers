@@ -13,46 +13,6 @@ namespace PerformanceSharp.Analyzers.Tests;
 /// <summary>Coverage tests for the overload probe and rejection paths of <see cref="Psh1221UseStartsWithOverIndexOfAnalyzer"/>.</summary>
 public class Psh1221UseStartsWithOverIndexOfAnalyzerCoverageTests
 {
-    /// <summary>Verifies the overload set reports nothing available when every overload is missing.</summary>
-    /// <returns>A task that represents the asynchronous test operation.</returns>
-    [Test]
-    public async Task NoOverloadsMeansNothingIsAvailableAsync()
-    {
-        var overloads = new Psh1221UseStartsWithOverIndexOfAnalyzer.StartsWithOverloads(false, false, false);
-
-        await Assert.That(overloads.HasAny).IsFalse();
-    }
-
-    /// <summary>Verifies a lone char overload counts as available.</summary>
-    /// <returns>A task that represents the asynchronous test operation.</returns>
-    [Test]
-    public async Task CharOverloadAloneIsAvailableAsync()
-    {
-        var overloads = new Psh1221UseStartsWithOverIndexOfAnalyzer.StartsWithOverloads(true, false, false);
-
-        await Assert.That(overloads.HasAny).IsTrue();
-    }
-
-    /// <summary>Verifies a lone string overload counts as available.</summary>
-    /// <returns>A task that represents the asynchronous test operation.</returns>
-    [Test]
-    public async Task StringOverloadAloneIsAvailableAsync()
-    {
-        var overloads = new Psh1221UseStartsWithOverIndexOfAnalyzer.StartsWithOverloads(false, true, false);
-
-        await Assert.That(overloads.HasAny).IsTrue();
-    }
-
-    /// <summary>Verifies a lone string-comparison overload counts as available.</summary>
-    /// <returns>A task that represents the asynchronous test operation.</returns>
-    [Test]
-    public async Task StringComparisonOverloadAloneIsAvailableAsync()
-    {
-        var overloads = new Psh1221UseStartsWithOverIndexOfAnalyzer.StartsWithOverloads(false, false, true);
-
-        await Assert.That(overloads.HasAny).IsTrue();
-    }
-
     /// <summary>Verifies a char search is left alone where no char StartsWith exists.</summary>
     /// <returns>A task that represents the asynchronous test operation.</returns>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]

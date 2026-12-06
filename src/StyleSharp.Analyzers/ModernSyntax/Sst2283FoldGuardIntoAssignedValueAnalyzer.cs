@@ -2,6 +2,8 @@
 // Glenn Watson and Contributors licenses this file to you under the MIT license.
 // See the LICENSE file in the project root for full license information.
 
+using System.Runtime.CompilerServices;
+
 namespace StyleSharp.Analyzers;
 
 /// <summary>
@@ -149,7 +151,7 @@ public sealed class Sst2283FoldGuardIntoAssignedValueAnalyzer : DiagnosticAnalyz
         // The value is read in the guard and again in the assignment, so it must be side-effect-free — a
         // local or parameter is — and a reference type keeps the coalescing throw legal and identical.
         return model.GetSymbolInfo(checkedIdentifier, cancellationToken).Symbol is ILocalSymbol or IParameterSymbol
-            && model.GetTypeInfo(checkedIdentifier, cancellationToken).Type is { IsReferenceType: true };
+            && model.GetTypeInfo(checkedIdentifier, cancellationToken).Type!.IsReferenceType;
     }
 
     /// <summary>Finds the identifier checked against <see langword="null"/> by the guard condition.</summary>
@@ -279,8 +281,9 @@ public sealed class Sst2283FoldGuardIntoAssignedValueAnalyzer : DiagnosticAnalyz
     /// <summary>Returns whether the tree's language version supports throw expressions (C# 7).</summary>
     /// <param name="node">A node in the tree.</param>
     /// <returns><see langword="true"/> when throw expressions are available.</returns>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
     private static bool SupportsThrowExpression(SyntaxNode node) =>
-        node.SyntaxTree.Options is CSharpParseOptions { LanguageVersion: >= LanguageVersion.CSharp7 };
+        LanguageVersions.IsAtLeast(node, LanguageVersion.CSharp7);
 
     /// <summary>Returns whether the runtime supplies a static argument-null helper.</summary>
     /// <param name="compilation">The compilation whose helper is resolved.</param>

@@ -57,9 +57,13 @@ public sealed class Sst2338PreferUnionAnalyzer : DiagnosticAnalyzer
     {
         var declaration = (TypeDeclarationSyntax)context.Node;
         if (!CouldDeclareTwoAlternatives(declaration)
-            || !LanguageVersions.SupportsCSharp15(declaration)
-            || context.SemanticModel.GetDeclaredSymbol(declaration, context.CancellationToken) is not INamedTypeSymbol type
-            || !IsPrimaryDeclaration(type, declaration))
+            || !LanguageVersions.SupportsCSharp15(declaration))
+        {
+            return;
+        }
+
+        var type = context.SemanticModel.GetDeclaredSymbol(declaration, context.CancellationToken)!;
+        if (!IsPrimaryDeclaration(type, declaration))
         {
             return;
         }
@@ -136,10 +140,7 @@ public sealed class Sst2338PreferUnionAnalyzer : DiagnosticAnalyzer
     /// <param name="type">The declared type.</param>
     /// <returns>Whether the type is a concrete class or struct declared in source.</returns>
     private static bool IsEligible(INamedTypeSymbol type) =>
-        type.TypeKind is TypeKind.Class or TypeKind.Struct
-            && !type.IsAbstract
-            && !type.IsStatic
-            && !type.DeclaringSyntaxReferences.IsEmpty;
+        !type.IsAbstract && !type.IsStatic;
 
     /// <summary>Checks that this is the first declaration of an eligible type.</summary>
     /// <param name="type">The declared type.</param>
@@ -320,11 +321,11 @@ public sealed class Sst2338PreferUnionAnalyzer : DiagnosticAnalyzer
     /// <param name="type">The containing type.</param>
     /// <returns>Whether this assignment establishes the tag.</returns>
     private static bool IsTagAssignment(ISymbol target, ISymbol value, INamedTypeSymbol type) =>
-        PayloadType(target) is { TypeKind: TypeKind.Enum } tagType
+        SymbolEqualityComparer.Default.Equals(target.ContainingType, type)
+        && PayloadType(target) is { TypeKind: TypeKind.Enum } tagType
         && IsDiscriminatorName(target.Name)
         && value is IFieldSymbol { HasConstantValue: true } enumValue
-        && SymbolEqualityComparer.Default.Equals(enumValue.ContainingType, tagType)
-        && SymbolEqualityComparer.Default.Equals(target.ContainingType, type);
+        && SymbolEqualityComparer.Default.Equals(enumValue.ContainingType, tagType);
 
     /// <summary>Checks that an optional payload receives a constructor parameter.</summary>
     /// <param name="target">The assigned member.</param>
@@ -333,12 +334,12 @@ public sealed class Sst2338PreferUnionAnalyzer : DiagnosticAnalyzer
     /// <param name="cancellationToken">The analysis cancellation token.</param>
     /// <returns>Whether this assignment establishes the payload.</returns>
     private static bool IsPayloadAssignment(ISymbol target, ISymbol value, IMethodSymbol constructor, CancellationToken cancellationToken) =>
-        PayloadType(target) is { } payloadType
+        SymbolEqualityComparer.Default.Equals(target.ContainingType, constructor.ContainingType)
+        && PayloadType(target) is { } payloadType
         && IsPayload(payloadType)
         && IsOptionalState(target, cancellationToken)
         && value is IParameterSymbol parameter
-        && SymbolEqualityComparer.Default.Equals(parameter.ContainingSymbol, constructor)
-        && SymbolEqualityComparer.Default.Equals(target.ContainingType, constructor.ContainingType);
+        && SymbolEqualityComparer.Default.Equals(parameter.ContainingSymbol, constructor);
 
     /// <summary>Gets a direct assignment to this instance and the symbol supplying its value.</summary>
     /// <param name="statement">The constructor statement.</param>
@@ -358,7 +359,7 @@ public sealed class Sst2338PreferUnionAnalyzer : DiagnosticAnalyzer
         value = null;
         if (statement is not ExpressionStatementSyntax { Expression: AssignmentExpressionSyntax assignment }
             || !assignment.IsKind(SyntaxKind.SimpleAssignmentExpression)
-            || assignment.Left is not IdentifierNameSyntax and not MemberAccessExpressionSyntax { Expression: ThisExpressionSyntax })
+            || assignment.Left is not (IdentifierNameSyntax or MemberAccessExpressionSyntax { Expression: ThisExpressionSyntax }))
         {
             return false;
         }
@@ -393,20 +394,16 @@ public sealed class Sst2338PreferUnionAnalyzer : DiagnosticAnalyzer
     /// <returns>Whether the member can represent an absent alternative.</returns>
     private static bool IsOptionalState(ISymbol member, CancellationToken cancellationToken)
     {
+        // Callers filter via PayloadType and HasImmutableState first, so `member` is a field or setterless property.
         if (member is IFieldSymbol field)
         {
             return !field.IsRequired;
         }
 
-        if (member is not IPropertySymbol { IsRequired: false } property)
+        var property = (IPropertySymbol)member;
+        if (property.IsRequired)
         {
             return false;
-        }
-
-        // A getter-only auto-property can be assigned by a constructor. A computed getter cannot store an arm.
-        if (property.SetMethod is not null)
-        {
-            return true;
         }
 
         foreach (var reference in property.DeclaringSyntaxReferences)

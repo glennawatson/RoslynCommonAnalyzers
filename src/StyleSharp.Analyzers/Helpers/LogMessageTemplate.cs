@@ -222,10 +222,12 @@ internal static class LogMessageTemplate
     /// <param name="ch">The character.</param>
     /// <returns><see langword="true"/> when the character is a letter, digit, or underscore.</returns>
     private static bool IsNameChar(char ch) =>
-        ch is (>= 'a' and <= 'z') or (>= 'A' and <= 'Z') or (>= '0' and <= '9') or '_';
+        ((uint)((ch | 0x20) - 'a') <= ('z' - 'a'))
+            || ((uint)(ch - '0') <= ('9' - '0'))
+            || ch == '_';
 
     /// <summary>Returns whether a character is a digit.</summary>
     /// <param name="ch">The character.</param>
     /// <returns><see langword="true"/> when the character is a digit.</returns>
-    private static bool IsDigit(char ch) => ch is >= '0' and <= '9';
+    private static bool IsDigit(char ch) => (uint)(ch - '0') <= ('9' - '0');
 }

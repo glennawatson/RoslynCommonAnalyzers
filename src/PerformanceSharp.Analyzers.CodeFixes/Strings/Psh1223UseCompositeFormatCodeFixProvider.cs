@@ -83,14 +83,9 @@ public sealed class Psh1223UseCompositeFormatCodeFixProvider : CodeFixProvider
     /// <returns>The type declaration to swap, or <see langword="null"/> when the hoist is not safe here.</returns>
     private static NodeReplacement? TryRewrite(SyntaxNode root, SemanticModel model, Diagnostic diagnostic)
     {
-        if (root.FindNode(diagnostic.Location.SourceSpan, getInnermostNodeForTie: true)
-                ?.FirstAncestorOrSelf<InvocationExpressionSyntax>() is not { } invocation
-            || !Psh1223UseCompositeFormatAnalyzer.IsFormatShape(invocation)
-            || FindHoistTarget(invocation) is not { } owner)
-        {
-            return null;
-        }
-
+        // The fix has no fix-all, so this only runs after CanRewrite has found the format call and its owner on this root.
+        var invocation = root.FindNode(diagnostic.Location.SourceSpan, getInnermostNodeForTie: true).FirstAncestorOrSelf<InvocationExpressionSyntax>()!;
+        var owner = FindHoistTarget(invocation)!;
         var formatIndex = Psh1223UseCompositeFormatAnalyzer.GetHoistableFormatIndex(model, invocation, CancellationToken.None);
         var culture = ResolvesCultureInfo(model, invocation.SpanStart) ? SimpleCurrentCulture : QualifiedCurrentCulture;
 
@@ -199,10 +194,9 @@ public sealed class Psh1223UseCompositeFormatCodeFixProvider : CodeFixProvider
             return baseName;
         }
 
-        // Only one existing name can collide with each candidate, so among this many candidates at
-        // least one is always free and the loop always returns from inside.
-        var limit = existing.Count + FirstNumberedSuffix;
-        for (var suffix = FirstNumberedSuffix; suffix <= limit; suffix++)
+        // Only one existing name can collide with each candidate, so the type's finite member names run
+        // out after at most that many candidates and the loop always returns from inside.
+        for (var suffix = FirstNumberedSuffix;; suffix++)
         {
             var candidate = baseName + suffix.ToString(System.Globalization.CultureInfo.InvariantCulture);
             if (!existing.Contains(candidate))
@@ -210,8 +204,6 @@ public sealed class Psh1223UseCompositeFormatCodeFixProvider : CodeFixProvider
                 return candidate;
             }
         }
-
-        return baseName + limit.ToString(System.Globalization.CultureInfo.InvariantCulture);
     }
 
     /// <summary>Returns the name of the member the call sits in, to base the field name on.</summary>
@@ -297,8 +289,7 @@ public sealed class Psh1223UseCompositeFormatCodeFixProvider : CodeFixProvider
     /// <returns>Whether a field can be inserted and the chosen culture spelling preserves the binding.</returns>
     private static bool CanRewrite(SyntaxNode root, SemanticModel model, Diagnostic diagnostic)
     {
-        if (root.FindNode(diagnostic.Location.SourceSpan, getInnermostNodeForTie: true)
-                ?.FirstAncestorOrSelf<InvocationExpressionSyntax>() is not { } invocation
+        if (root.FindNode(diagnostic.Location.SourceSpan, getInnermostNodeForTie: true).FirstAncestorOrSelf<InvocationExpressionSyntax>() is not { } invocation
             || !Psh1223UseCompositeFormatAnalyzer.IsFormatShape(invocation)
             || FindHoistTarget(invocation) is not { } owner
             || DirectiveBoundaries.SeparateMembers(owner))

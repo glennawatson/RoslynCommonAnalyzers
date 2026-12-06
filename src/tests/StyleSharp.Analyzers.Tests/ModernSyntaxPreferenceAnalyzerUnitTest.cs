@@ -592,6 +592,46 @@ public class ModernSyntaxPreferenceAnalyzerUnitTest
         await test.RunAsync(CancellationToken.None);
     }
 
+    /// <summary>Verifies expression-tree targets and non-delegate conversions are classified accurately.</summary>
+    /// <returns>A task representing the asynchronous test.</returns>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    [Test]
+    public Task ExpressionTreeAndNonDelegateTargetsAreClassifiedAsync() =>
+        new AnalyzeModernSyntaxPreference.Test
+        {
+            CompilerDiagnostics = CompilerDiagnostics.None,
+            TestCode = """
+                using System;
+                using System.Collections.Generic;
+                using System.Linq.Expressions;
+
+                public class NonGenericExpression
+                {
+                }
+
+                public class Expression<TFirst, TSecond>
+                {
+                }
+
+                public class C
+                {
+                    public void M()
+                    {
+                        Expression<Func<int, int>> tree = {|SST2218:(int x)|} => x;
+                        Expression baseTree = (int x) => x;
+                        List<int> list = (int x) => x;
+                        Expression<int> nonDelegateArg = (int x) => x;
+                        Expression<Action, Action> twoArgs = (int x) => x;
+                        _ = tree;
+                        _ = baseTree;
+                        _ = list;
+                        _ = nonDelegateArg;
+                        _ = twoArgs;
+                    }
+                }
+                """,
+        }.RunAsync(CancellationToken.None);
+
     /// <summary>Creates a .NET 8 verifier test.</summary>
     /// <param name="source">The source.</param>
     /// <param name="fixedSource">The fixed source.</param>

@@ -140,4 +140,38 @@ public class Psh1112SeedCollectionFromSourceAnalyzerCoverageTests
                 }
             }
             """);
+
+    /// <summary>Verifies a declaration with no initializer is not a seed shape.</summary>
+    /// <returns>A task that represents the asynchronous test operation.</returns>
+    [Test]
+    public async Task DeclarationWithoutInitializerIsCleanAsync()
+    {
+        const string Source = """
+            using System.Collections.Generic;
+
+            public class C
+            {
+                public void M(List<int> source)
+                {
+                    List<int> list;
+                    list.AddRange(source);
+                }
+            }
+            """;
+        var test = new Verify.Test { TestCode = Source, CompilerDiagnostics = Microsoft.CodeAnalysis.Testing.CompilerDiagnostics.None };
+        await test.RunAsync(CancellationToken.None);
+    }
+
+    /// <summary>Verifies a compilation without the framework collections is not analyzed.</summary>
+    /// <returns>A task that represents the asynchronous test operation.</returns>
+    [Test]
+    public async Task CompilationWithoutCollectionTypesIsCleanAsync()
+    {
+        const string Source = """
+            class Bag { public void AddRange(Bag other) { } }
+            class C { void M(Bag source) { var list = new Bag(); list.AddRange(source); } }
+            """;
+        var diagnostics = await ReferencelessCompilationAnalysis.GetAnalyzerDiagnosticsAsync(new Psh1112SeedCollectionFromSourceAnalyzer(), Source);
+        await Assert.That(diagnostics).IsEmpty();
+    }
 }

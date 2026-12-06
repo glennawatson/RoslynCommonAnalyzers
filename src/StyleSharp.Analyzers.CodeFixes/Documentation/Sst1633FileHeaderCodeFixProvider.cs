@@ -48,13 +48,13 @@ public sealed class Sst1633FileHeaderCodeFixProvider : CodeFixProvider
 
     /// <summary>Builds the change that replaces any existing header block with the rendered header.</summary>
     /// <param name="text">The document's source text.</param>
-    /// <param name="root">The document's syntax root, or <see langword="null"/> when unavailable.</param>
+    /// <param name="root">The document's syntax root.</param>
     /// <param name="header">The rendered header, lines joined by "\n".</param>
     /// <returns>The text change that writes the header at the top of the file.</returns>
-    private static TextChange BuildChange(SourceText text, SyntaxNode? root, string header)
+    private static TextChange BuildChange(SourceText text, SyntaxNode root, string header)
     {
         var newLine = DetectNewLine(text);
-        var existingEnd = root is null ? 0 : ExistingHeaderEnd(root.GetLeadingTrivia());
+        var existingEnd = ExistingHeaderEnd(root.GetLeadingTrivia());
         var span = TextSpan.FromBounds(0, existingEnd);
         if (newLine == "\n")
         {

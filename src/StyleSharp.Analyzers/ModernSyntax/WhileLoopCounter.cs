@@ -210,8 +210,6 @@ internal static class WhileLoopCounter
                     && SymbolEqualityComparer.Default.Equals(model.GetSymbolInfo(identifier, cancellationToken).Symbol, counter);
             case ParenthesizedExpressionSyntax parenthesized:
                 return IsCounterTarget(parenthesized.Expression, name, counter, model, cancellationToken);
-            case RefExpressionSyntax reference:
-                return IsCounterTarget(reference.Expression, name, counter, model, cancellationToken);
             case TupleExpressionSyntax tuple:
             {
                 var arguments = tuple.Arguments;
@@ -363,12 +361,8 @@ internal static class WhileLoopCounter
             return false;
         }
 
-        var flow = model.AnalyzeDataFlow(statements[index + 1], statements[statements.Count - 1]);
-        if (flow is not { Succeeded: true })
-        {
-            return true;
-        }
-
+        // Both statements come from the same BlockSyntax in source order, so AnalyzeDataFlow always succeeds.
+        var flow = model.AnalyzeDataFlow(statements[index + 1], statements[statements.Count - 1])!;
         return Contains(flow.ReadInside, counter) || Contains(flow.WrittenInside, counter);
     }
 

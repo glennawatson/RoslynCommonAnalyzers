@@ -83,7 +83,7 @@ public sealed class Sst1467UseForeachOverManualEnumeratorCodeFixProvider : CodeF
         out LocalDeclarationStatementSyntax? declaration)
     {
         declaration = null;
-        whileStatement = root.FindToken(diagnostic.Location.SourceSpan.Start).Parent?.FirstAncestorOrSelf<WhileStatementSyntax>();
+        whileStatement = root.FindToken(diagnostic.Location.SourceSpan.Start).Parent!.FirstAncestorOrSelf<WhileStatementSyntax>();
 
         // The declaration is deleted and the loop rewritten in its place, so a directive between the two
         // would lose the half that travels with the statement that goes.
@@ -122,12 +122,12 @@ public sealed class Sst1467UseForeachOverManualEnumeratorCodeFixProvider : CodeF
     {
         replacement = null;
         if (!Sst1467UseForeachOverManualEnumeratorAnalyzer.TryGetEnumeratorName(whileStatement, out var name)
-            || !Sst1467UseForeachOverManualEnumeratorAnalyzer.HasForeachCompatibleBody(whileStatement, name)
-            || GetSourceExpression(declaration) is not { } source)
+            || !Sst1467UseForeachOverManualEnumeratorAnalyzer.HasForeachCompatibleBody(whileStatement, name))
         {
             return false;
         }
 
+        var source = GetSourceExpression(declaration);
         var accesses = CollectCurrentAccesses(whileStatement.Statement, name);
         if (TryCreateNamedVariableForeach(whileStatement, declaration, source, accesses, out replacement))
         {
@@ -145,15 +145,15 @@ public sealed class Sst1467UseForeachOverManualEnumeratorCodeFixProvider : CodeF
 
     /// <summary>Extracts the enumerated expression from the enumerator declaration's <c>GetEnumerator()</c> initializer.</summary>
     /// <param name="declaration">The enumerator declaration.</param>
-    /// <returns>The receiver of the <c>GetEnumerator()</c> call, or <see langword="null"/>.</returns>
-    private static ExpressionSyntax? GetSourceExpression(LocalDeclarationStatementSyntax declaration)
+    /// <returns>The receiver of the <c>GetEnumerator()</c> call.</returns>
+    /// <remarks>
+    /// The declaration came from <c>TryGetEnumeratorDeclaration</c>, which accepts only a single variable
+    /// initialized by <c>receiver.GetEnumerator()</c>.
+    /// </remarks>
+    private static ExpressionSyntax GetSourceExpression(LocalDeclarationStatementSyntax declaration)
     {
-        var variables = declaration.Declaration.Variables;
-        return variables.Count != 1
-            || variables[0].Initializer is not { Value: InvocationExpressionSyntax invocation }
-            || invocation.Expression is not MemberAccessExpressionSyntax memberAccess
-            ? null
-            : memberAccess.Expression;
+        var invocation = (InvocationExpressionSyntax)declaration.Declaration.Variables[0].Initializer!.Value;
+        return ((MemberAccessExpressionSyntax)invocation.Expression).Expression;
     }
 
     /// <summary>Builds a foreach that reuses the loop's own leading <c>var x = e.Current;</c> declaration as the iteration variable.</summary>
@@ -239,17 +239,21 @@ public sealed class Sst1467UseForeachOverManualEnumeratorCodeFixProvider : CodeF
     /// <param name="whileStatement">The while statement to replace.</param>
     /// <param name="replacement">The replacement foreach statement.</param>
     /// <returns>The updated root.</returns>
+    /// <remarks>The analyzer only accepts a loop whose parent is a block or a switch section.</remarks>
     private static SyntaxNode ReplaceLoop(
         SyntaxNode root,
         LocalDeclarationStatementSyntax declaration,
         WhileStatementSyntax whileStatement,
-        ForEachStatementSyntax replacement) =>
-        whileStatement.Parent switch
+        ForEachStatementSyntax replacement)
+    {
+        if (whileStatement.Parent is BlockSyntax block)
         {
-            BlockSyntax block => root.ReplaceNode(block, block.WithStatements(BuildStatements(block.Statements, declaration, replacement))),
-            SwitchSectionSyntax section => root.ReplaceNode(section, section.WithStatements(BuildStatements(section.Statements, declaration, replacement))),
-            _ => root
-        };
+            return root.ReplaceNode(block, block.WithStatements(BuildStatements(block.Statements, declaration, replacement)));
+        }
+
+        var section = (SwitchSectionSyntax)whileStatement.Parent!;
+        return root.ReplaceNode(section, section.WithStatements(BuildStatements(section.Statements, declaration, replacement)));
+    }
 
     /// <summary>Builds the statement list with the declaration removed and the loop replaced.</summary>
     /// <param name="statements">The original statement list.</param>

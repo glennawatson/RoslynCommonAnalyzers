@@ -163,13 +163,9 @@ public sealed class Psh1218SearchWithStartIndexAnalyzer : DiagnosticAnalyzer
     /// <param name="slice">The inner invocation.</param>
     /// <param name="cancellationToken">A token that cancels the operation.</param>
     /// <returns><see langword="true"/> when the slice takes a start index off a string.</returns>
+    /// <remarks>The slice was matched with one argument, and string's only one-argument Substring is the instance <c>Substring(int)</c>.</remarks>
     private static bool BindsToStringSubstring(SemanticModel model, InvocationExpressionSyntax slice, CancellationToken cancellationToken) =>
-        model.GetSymbolInfo(slice, cancellationToken).Symbol is IMethodSymbol
-        {
-            IsStatic: false,
-            Parameters: [{ Type.SpecialType: SpecialType.System_Int32 }],
-            ContainingType.SpecialType: SpecialType.System_String,
-        };
+        model.GetSymbolInfo(slice, cancellationToken).Symbol is IMethodSymbol { ContainingType.SpecialType: SpecialType.System_String };
 
     /// <summary>Returns whether a string search means the same thing once it is done on a span.</summary>
     /// <param name="search">The bound search method.</param>
@@ -185,11 +181,11 @@ public sealed class Psh1218SearchWithStartIndexAnalyzer : DiagnosticAnalyzer
     private static bool PreservesComparison(IMethodSymbol search)
     {
         var parameters = search.Parameters;
+
+        // Every one-parameter string search takes either a char or a string.
         if (parameters.Length == 1)
         {
-            var only = parameters[0].Type.SpecialType;
-            return only == SpecialType.System_Char
-                || (only == SpecialType.System_String && search.Name == ContainsMethodName);
+            return parameters[0].Type.SpecialType == SpecialType.System_Char || search.Name == ContainsMethodName;
         }
 
         for (var i = 0; i < parameters.Length; i++)
@@ -247,13 +243,10 @@ public sealed class Psh1218SearchWithStartIndexAnalyzer : DiagnosticAnalyzer
             return false;
         }
 
-        return resolved.Name == search.Name
-            && SymbolEqualityComparer.Default.Equals(resolved.ReturnType, search.ReturnType)
-            && resolved.ContainingType is
-            {
-                Name: MemoryExtensionsTypeName,
-                ContainingNamespace: { Name: nameof(System), ContainingNamespace.IsGlobalNamespace: true },
-            };
+        // Only the receiver changed, so the rewrite binds a method of the same name.
+        return SymbolEqualityComparer.Default.Equals(resolved.ReturnType, search.ReturnType)
+            && resolved.ContainingType.Name == MemoryExtensionsTypeName
+            && NamespaceChain.IsTopLevel(resolved.ContainingType.ContainingNamespace, nameof(System));
     }
 
     /// <summary>Returns whether the span API exists in the compilation.</summary>

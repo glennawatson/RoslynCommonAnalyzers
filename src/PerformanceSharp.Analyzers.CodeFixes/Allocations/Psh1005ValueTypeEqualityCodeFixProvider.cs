@@ -46,7 +46,7 @@ public sealed class Psh1005ValueTypeEqualityCodeFixProvider : CodeFixProvider
             // directive closing a region over the tail sits — so they would land inside it.
             // A partial struct keeps part of its state in other declarations, which the generated equality
             // would miss, and the modifiers the rewrites add or reorder cannot be applied to one part alone.
-            if (root.FindNode(diagnostic.Location.SourceSpan)?.FirstAncestorOrSelf<StructDeclarationSyntax>() is not { } declaration
+            if (root.FindNode(diagnostic.Location.SourceSpan).FirstAncestorOrSelf<StructDeclarationSyntax>() is not { } declaration
                 || declaration.Modifiers.Any(SyntaxKind.PartialKeyword)
                 || DirectiveBoundaries.SeparateMembers(declaration)
                 || HasEqualityShapedMember(declaration)

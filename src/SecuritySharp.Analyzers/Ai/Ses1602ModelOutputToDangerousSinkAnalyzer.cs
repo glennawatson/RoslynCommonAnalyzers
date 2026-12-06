@@ -214,8 +214,8 @@ public sealed class Ses1602ModelOutputToDangerousSinkAnalyzer : DiagnosticAnalyz
             return;
         }
 
-        ReportIfModelOutput(context, ArgumentLookup.FindForParameter(invocation.ArgumentList.Arguments, method, FileNameParameterName)?.Expression, sinks, ProcessFileNameSinkLabel);
-        ReportIfModelOutput(context, ArgumentLookup.FindForParameter(invocation.ArgumentList.Arguments, method, ArgumentsParameterName)?.Expression, sinks, ProcessArgumentsSinkLabel);
+        ReportIfModelOutput(context, ArgumentLookup.FindForParameter(invocation.ArgumentList.Arguments, method, FileNameParameterName), sinks, ProcessFileNameSinkLabel);
+        ReportIfModelOutput(context, ArgumentLookup.FindForParameter(invocation.ArgumentList.Arguments, method, ArgumentsParameterName), sinks, ProcessArgumentsSinkLabel);
     }
 
     /// <summary>Reports SES1602 for a <c>System.IO.File</c> call whose leading path argument is model output.</summary>
@@ -233,7 +233,7 @@ public sealed class Ses1602ModelOutputToDangerousSinkAnalyzer : DiagnosticAnalyz
             return;
         }
 
-        ReportIfModelOutput(context, ArgumentLookup.Find(invocation.ArgumentList.Arguments, method.Parameters[0].Name, 0)?.Expression, sinks, FilePathSinkLabel);
+        ReportIfModelOutput(context, ArgumentLookup.Find(invocation.ArgumentList.Arguments, method.Parameters[0].Name, 0), sinks, FilePathSinkLabel);
     }
 
     /// <summary>Reports SES1602 for an EF Core raw-SQL call whose <c>sql</c> argument is model output.</summary>
@@ -252,7 +252,7 @@ public sealed class Ses1602ModelOutputToDangerousSinkAnalyzer : DiagnosticAnalyz
 
         // Called through member access, the extension method is reduced: its first parameter is 'sql', which
         // lines up with the first call-site argument.
-        ReportIfModelOutput(context, ArgumentLookup.FindForParameter(invocation.ArgumentList.Arguments, method, SqlParameterName)?.Expression, sinks, RawSqlSinkLabel);
+        ReportIfModelOutput(context, ArgumentLookup.FindForParameter(invocation.ArgumentList.Arguments, method, SqlParameterName), sinks, RawSqlSinkLabel);
     }
 
     /// <summary>Reports SES1602 for a <c>ProcessStartInfo.FileName</c>/<c>.Arguments</c> assignment whose value is model output.</summary>
@@ -291,12 +291,12 @@ public sealed class Ses1602ModelOutputToDangerousSinkAnalyzer : DiagnosticAnalyz
 
     /// <summary>Reports SES1602 at an expression when it carries model output.</summary>
     /// <param name="context">The syntax node analysis context.</param>
-    /// <param name="expression">The candidate sink expression, or <see langword="null"/> when absent.</param>
+    /// <param name="argument">The argument supplying the sink, or <see langword="null"/> when the overload has none.</param>
     /// <param name="sinks">The resolved source and sink types for the compilation.</param>
     /// <param name="sinkLabel">The sink label placed in the diagnostic message.</param>
-    private static void ReportIfModelOutput(in SyntaxNodeAnalysisContext context, ExpressionSyntax? expression, ModelOutputSinkContext sinks, string sinkLabel)
+    private static void ReportIfModelOutput(in SyntaxNodeAnalysisContext context, ArgumentSyntax? argument, ModelOutputSinkContext sinks, string sinkLabel)
     {
-        if (expression is null || !IsModelOutput(context.SemanticModel, expression, sinks, context.CancellationToken))
+        if (argument?.Expression is not { } expression || !IsModelOutput(context.SemanticModel, expression, sinks, context.CancellationToken))
         {
             return;
         }
@@ -348,7 +348,8 @@ public sealed class Ses1602ModelOutputToDangerousSinkAnalyzer : DiagnosticAnalyz
             return false;
         }
 
-        return model.GetSymbolInfo(expression, cancellationToken).Symbol is IPropertySymbol { Name: TextPropertyName } property
+        // The access was matched by its 'Text' name, so a property it binds to is that property.
+        return model.GetSymbolInfo(expression, cancellationToken).Symbol is IPropertySymbol property
             && IsGuardedResponseType(property.ContainingType, sinks);
     }
 

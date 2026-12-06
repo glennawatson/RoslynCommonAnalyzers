@@ -37,9 +37,27 @@ public class Sst2304EventHandlerSignatureAnalyzerCoverageTests
 
             public delegate void Handler<TArgs>(object sender, TArgs args);
 
-            public class Source<T> where T : EventArgs
+            public class Source<T, TInterface>
+                where T : EventArgs, IDisposable
+                where TInterface : IDisposable
             {
                 public event Handler<T> {|SST2304:Changed|};
+
+                public event Handler<TInterface> {|SST2304:Stopped|};
+            }
+
+            namespace Custom
+            {
+                public delegate void EventHandler(object sender, System.EventArgs args);
+                public class EventArgs { }
+                public delegate void BadArgsHandler(object sender, EventArgs args);
+            }
+
+            public class LookalikeHost
+            {
+                public event Custom.EventHandler {|SST2304:First|};
+
+                public event Custom.BadArgsHandler {|SST2304:Second|};
             }
             """);
 

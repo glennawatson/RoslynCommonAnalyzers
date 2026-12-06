@@ -215,10 +215,8 @@ public sealed class Sst2239MethodGroupAnalyzer : DiagnosticAnalyzer
     /// </remarks>
     private static bool ReturnTypeSurvivesTheConversion(IMethodSymbol method, INamedTypeSymbol target, Compilation compilation)
     {
-        if (target.DelegateInvokeMethod is not { } invoke)
-        {
-            return false;
-        }
+        // Every symbol with TypeKind.Delegate exposes a non-null DelegateInvokeMethod.
+        var invoke = target.DelegateInvokeMethod!;
 
         var expected = invoke.ReturnType;
         if (SymbolEqualityComparer.Default.Equals(method.ReturnType, expected))

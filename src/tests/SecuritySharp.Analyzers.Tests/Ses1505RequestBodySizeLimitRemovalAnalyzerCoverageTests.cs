@@ -25,6 +25,25 @@ public class Ses1505RequestBodySizeLimitRemovalAnalyzerCoverageTests
             }
             """);
 
+    /// <summary>Verifies a null assigned to another member, through a receiver or by bare name, is ignored.</summary>
+    /// <returns>A task that represents the asynchronous test operation.</returns>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    [Test]
+    public Task OtherMemberAssignmentIsSilentAsync() =>
+        VerifyAsync(
+            """
+            public class C
+            {
+                public string Other;
+
+                public void M(C c)
+                {
+                    c.Other = null;
+                    Other = null;
+                }
+            }
+            """);
+
     /// <summary>Runs an analyzer-only verification.</summary>
     /// <param name="source">The source with diagnostic markup.</param>
     /// <returns>A task that represents the asynchronous test operation.</returns>

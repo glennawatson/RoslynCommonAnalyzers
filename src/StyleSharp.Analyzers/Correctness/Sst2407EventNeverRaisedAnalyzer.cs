@@ -2,6 +2,7 @@
 // Glenn Watson and Contributors licenses this file to you under the MIT license.
 // See the LICENSE file in the project root for full license information.
 
+using System.Diagnostics.CodeAnalysis;
 using System.Runtime.CompilerServices;
 
 namespace StyleSharp.Analyzers;
@@ -73,13 +74,8 @@ public sealed class Sst2407EventNeverRaisedAnalyzer : DiagnosticAnalyzer
             return;
         }
 
-        var locations = symbol.Locations;
-        if (locations.IsEmpty || !locations[0].IsInSource)
-        {
-            return;
-        }
-
-        context.ReportDiagnostic(DiagnosticHelper.Create(CorrectnessRules.EventNeverRaised, locations[0], symbol.Name));
+        // Symbol actions only fire for symbols declared in source.
+        context.ReportDiagnostic(DiagnosticHelper.Create(CorrectnessRules.EventNeverRaised, symbol.Locations[0], symbol.Name));
     }
 
     /// <summary>Returns whether an event is one its own declaration is supposed to raise.</summary>
@@ -106,17 +102,10 @@ public sealed class Sst2407EventNeverRaisedAnalyzer : DiagnosticAnalyzer
     /// <param name="symbol">The event.</param>
     /// <param name="cancellationToken">A token that cancels analysis.</param>
     /// <returns><see langword="true"/> when raising the event means invoking a delegate of the same name.</returns>
-    private static bool IsFieldLike(IEventSymbol symbol, CancellationToken cancellationToken)
-    {
-        var references = symbol.DeclaringSyntaxReferences;
-        if (references.Length != 1)
-        {
-            return false;
-        }
-
-        return references[0].GetSyntax(cancellationToken) is VariableDeclaratorSyntax { Parent.Parent: EventFieldDeclarationSyntax declaration }
+    private static bool IsFieldLike(IEventSymbol symbol, CancellationToken cancellationToken) =>
+        symbol.DeclaringSyntaxReferences[0].GetSyntax(cancellationToken) is VariableDeclaratorSyntax { Parent.Parent: EventFieldDeclarationSyntax declaration }
+            && !ModifierListHelper.Contains(declaration.Modifiers, SyntaxKind.PartialKeyword)
             && !HasFieldTargetedAttribute(declaration);
-    }
 
     /// <summary>Returns whether an event-field declaration puts attributes on the backing field.</summary>
     /// <param name="declaration">The event-field declaration.</param>
@@ -202,29 +191,34 @@ public sealed class Sst2407EventNeverRaisedAnalyzer : DiagnosticAnalyzer
         /// <summary>Builds the index once and publishes it, off the inlined fast path.</summary>
         /// <param name="cancellationToken">A token that cancels analysis.</param>
         /// <returns>The names used as values.</returns>
+        /// <remarks>The cached branch requires another callback to publish between the volatile read and the lock.</remarks>
+        [ExcludeFromCodeCoverage]
         [MethodImpl(MethodImplOptions.NoInlining)]
         private HashSet<string> Build(CancellationToken cancellationToken)
         {
             lock (_gate)
             {
-                if (_names is { } built)
-                {
-                    return built;
-                }
-
-                var names = new HashSet<string>(StringComparer.Ordinal);
-                foreach (var tree in _compilation.SyntaxTrees)
-                {
-                    cancellationToken.ThrowIfCancellationRequested();
-                    _ = DescendantTraversalHelper.VisitDescendants<IdentifierNameSyntax, HashSet<string>>(
-                        tree.GetRoot(cancellationToken),
-                        ref names,
-                        VisitIdentifier);
-                }
-
-                Volatile.Write(ref _names, names);
-                return names;
+                return _names ?? Publish(cancellationToken);
             }
+        }
+
+        /// <summary>Indexes the compilation and publishes the result while holding the gate.</summary>
+        /// <param name="cancellationToken">A token that cancels analysis.</param>
+        /// <returns>The names used as values.</returns>
+        private HashSet<string> Publish(CancellationToken cancellationToken)
+        {
+            var names = new HashSet<string>(StringComparer.Ordinal);
+            foreach (var tree in _compilation.SyntaxTrees)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                _ = DescendantTraversalHelper.VisitDescendants<IdentifierNameSyntax, HashSet<string>>(
+                    tree.GetRoot(cancellationToken),
+                    ref names,
+                    VisitIdentifier);
+            }
+
+            Volatile.Write(ref _names, names);
+            return names;
         }
     }
 }

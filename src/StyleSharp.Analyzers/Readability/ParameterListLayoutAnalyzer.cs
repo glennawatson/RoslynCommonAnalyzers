@@ -56,14 +56,7 @@ public sealed class ParameterListLayoutAnalyzer : DiagnosticAnalyzer
     /// <returns><see langword="true"/> when the opening token is on the declaration line.</returns>
     internal static bool IsOpeningOnDeclarationLine(SourceText text, SyntaxToken open, int openLine)
     {
-        if (open.Parent?.Parent is ParenthesizedLambdaExpressionSyntax)
-        {
-            return true;
-        }
-
-        // A dictionary/collection initializer key (`["k"] = v`) is an implicit element access whose
-        // opening bracket legitimately starts its own line under the initializer brace or a comma.
-        if (open.Parent?.Parent is ImplicitElementAccessSyntax)
+        if (open.Parent!.Parent is ParenthesizedLambdaExpressionSyntax or ImplicitElementAccessSyntax)
         {
             return true;
         }
@@ -103,8 +96,9 @@ public sealed class ParameterListLayoutAnalyzer : DiagnosticAnalyzer
                 break;
             }
 
-            case AttributeArgumentListSyntax list:
+            default:
             {
+                var list = (AttributeArgumentListSyntax)context.Node;
                 AnalyzeList(context, text, list.OpenParenToken, list.CloseParenToken, list.Arguments);
                 break;
             }

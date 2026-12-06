@@ -231,13 +231,8 @@ public sealed class Psh1011UseStateOverloadAnalyzer : DiagnosticAnalyzer
     /// </remarks>
     private static bool CapturesOuterState(SemanticModel model, AnonymousFunctionExpressionSyntax lambda)
     {
-        var dataFlow = model.AnalyzeDataFlow(lambda);
-        if (dataFlow?.Succeeded != true)
-        {
-            return false;
-        }
-
-        foreach (var symbol in dataFlow.CapturedInside)
+        // Data flow over an expression is never null, and an analysis that did not succeed captures nothing.
+        foreach (var symbol in model.AnalyzeDataFlow(lambda)!.CapturedInside)
         {
             if (symbol.Locations.IsEmpty || !lambda.Span.Contains(symbol.Locations[0].SourceSpan))
             {

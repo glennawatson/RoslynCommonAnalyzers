@@ -156,7 +156,7 @@ public sealed class LanguageStyleAnalyzer : DiagnosticAnalyzer
             return;
         }
 
-        if (!IsCollectionType(context.SemanticModel.GetTypeInfo(objectCreation, context.CancellationToken).Type))
+        if (!IsCollectionType(context.SemanticModel.GetTypeInfo(objectCreation, context.CancellationToken).Type!))
         {
             return;
         }
@@ -325,13 +325,8 @@ public sealed class LanguageStyleAnalyzer : DiagnosticAnalyzer
     /// <summary>Returns whether a type supports collection initializer syntax.</summary>
     /// <param name="type">The type to inspect.</param>
     /// <returns><see langword="true"/> when the type implements <c>IEnumerable</c>.</returns>
-    private static bool IsCollectionType(ITypeSymbol? type)
+    private static bool IsCollectionType(ITypeSymbol type)
     {
-        if (type is null)
-        {
-            return false;
-        }
-
         for (var current = type; current is not null; current = current.BaseType)
         {
             if (IsNonGenericEnumerable(current))

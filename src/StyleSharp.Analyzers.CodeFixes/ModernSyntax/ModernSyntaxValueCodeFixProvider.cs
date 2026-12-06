@@ -138,10 +138,7 @@ public sealed class ModernSyntaxValueCodeFixProvider : CodeFixProvider
         }
 
         var tracked = removeNode is null ? root.TrackNodes(oldNode) : root.TrackNodes(oldNode, removeNode);
-        if (tracked.GetCurrentNode(oldNode) is not { } trackedOld)
-        {
-            return document;
-        }
+        var trackedOld = tracked.GetCurrentNode(oldNode)!;
 
         var updated = replacement is null
             ? tracked.RemoveNode(trackedOld, SyntaxRemoveOptions.KeepNoTrivia)
@@ -153,16 +150,17 @@ public sealed class ModernSyntaxValueCodeFixProvider : CodeFixProvider
 
         if (removeNode is not null && updated.GetCurrentNode(removeNode) is { } trackedRemove)
         {
-            updated = updated.RemoveNode(trackedRemove, SyntaxRemoveOptions.KeepNoTrivia);
+            // removeNode is always a statement inside a block, never the compilation root.
+            updated = updated.RemoveNode(trackedRemove, SyntaxRemoveOptions.KeepNoTrivia)!;
         }
 
-        return updated is null ? document : document.WithSyntaxRoot(updated);
+        return document.WithSyntaxRoot(updated);
     }
 
     /// <summary>Checks the edit's source shape without building its replacement.</summary>
     /// <param name="root">The syntax root.</param>
     /// <param name="model">The semantic model, needed only for discard assignments.</param>
-    /// <param name="diagnostic">The diagnostic to resolve.</param>
+    /// <param name="diagnostic">The diagnostic to resolve, already matched by <see cref="GetTitle"/>.</param>
     /// <param name="cancellationToken">A token that cancels semantic checks.</param>
     /// <returns>Whether the edit has a target.</returns>
     private static bool CanCreateEdit(SyntaxNode root, SemanticModel? model, Diagnostic diagnostic, CancellationToken cancellationToken)
@@ -176,6 +174,18 @@ public sealed class ModernSyntaxValueCodeFixProvider : CodeFixProvider
             "SST2222" => CanRemoveOverwrittenValue(root, span),
             "SST2223" => CanUseCoalesceAssignment(root, span),
             "SST2224" => CanCreateTuple(FindAncestor<AnonymousObjectCreationExpressionSyntax>(root, span)),
+            _ => CanCreateCastOrPatternEdit(root, diagnostic, span),
+        };
+    }
+
+    /// <summary>Checks the source shape for the cast, fold, local-function, pattern, and nameof rules.</summary>
+    /// <param name="root">The syntax root.</param>
+    /// <param name="diagnostic">The diagnostic to resolve, already matched by <see cref="GetTitle"/>.</param>
+    /// <param name="span">The diagnostic span.</param>
+    /// <returns>Whether the edit has a target.</returns>
+    private static bool CanCreateCastOrPatternEdit(SyntaxNode root, Diagnostic diagnostic, TextSpan span) =>
+        diagnostic.Id switch
+        {
             "SST2225" => FindAncestor<ForEachStatementSyntax>(root, span) is not null
                 && HasTypeProperty(diagnostic, ModernSyntaxValueAnalyzer.ElementTypeProperty),
             "SST2226" => FindAncestor<CastExpressionSyntax>(root, span) is not null
@@ -183,10 +193,10 @@ public sealed class ModernSyntaxValueCodeFixProvider : CodeFixProvider
             "SST2227" => CanFoldNullCheck(root, diagnostic),
             "SST2228" => CanCreateLocalFunction(FindAncestor<LocalDeclarationStatementSyntax>(root, span)),
             "SST2231" => CanUseNullPattern(root, span),
-            "SST2232" => CanOmitGenericArguments(FindAncestor<InvocationExpressionSyntax>(root, span)),
-            _ => false,
+
+            // SST2232 is the remaining fixable diagnostic id.
+            _ => CanOmitGenericArguments(FindAncestor<InvocationExpressionSyntax>(root, span)),
         };
-    }
 
     /// <summary>Matches the ToString shape and literal format accepted by the interpolation rewriter.</summary>
     /// <param name="interpolation">The interpolation to inspect.</param>
@@ -297,9 +307,10 @@ public sealed class ModernSyntaxValueCodeFixProvider : CodeFixProvider
             return false;
         }
 
+        // LambdaExpressionSyntax has only simple and parenthesized subclasses.
         return lambda is SimpleLambdaExpressionSyntax
             ? count == 1
-            : lambda is ParenthesizedLambdaExpressionSyntax parenthesized && parenthesized.ParameterList.Parameters.Count == count;
+            : ((ParenthesizedLambdaExpressionSyntax)lambda).ParameterList.Parameters.Count == count;
     }
 
     /// <summary>Matches the broad object patterns accepted by the null-pattern rewriter.</summary>
@@ -370,12 +381,6 @@ public sealed class ModernSyntaxValueCodeFixProvider : CodeFixProvider
     /// <param name="diagnosticId">The diagnostic id.</param>
     /// <returns>The title, or <see langword="null"/>.</returns>
     private static string? GetTitle(string diagnosticId) =>
-        GetValueTitle(diagnosticId) ?? GetLinqAndPatternTitle(diagnosticId);
-
-    /// <summary>Returns a code action title for the first value-syntax batch.</summary>
-    /// <param name="diagnosticId">The diagnostic id.</param>
-    /// <returns>The title, or <see langword="null"/>.</returns>
-    private static string? GetValueTitle(string diagnosticId) =>
         diagnosticId switch
         {
             "SST2220" => "Move ToString into interpolation",
@@ -383,22 +388,22 @@ public sealed class ModernSyntaxValueCodeFixProvider : CodeFixProvider
             "SST2222" => "Remove overwritten value",
             "SST2223" => "Use coalescing assignment",
             "SST2224" => "Use tuple literal",
+            _ => GetCastOrPatternTitle(diagnosticId),
+        };
+
+    /// <summary>Returns a code action title for cast, fold, local-function, pattern, and nameof rules.</summary>
+    /// <param name="diagnosticId">The diagnostic id.</param>
+    /// <returns>The title, or <see langword="null"/>.</returns>
+    private static string? GetCastOrPatternTitle(string diagnosticId) =>
+        diagnosticId switch
+        {
             "SST2225" => "Cast foreach source explicitly",
             "SST2226" => "Add inner cast",
             "SST2227" => "Fold null check into assignment",
-            _ => null
-        };
-
-    /// <summary>Returns a code action title for LINQ, pattern, and nameof rules.</summary>
-    /// <param name="diagnosticId">The diagnostic id.</param>
-    /// <returns>The title, or <see langword="null"/>.</returns>
-    private static string? GetLinqAndPatternTitle(string diagnosticId) =>
-        diagnosticId switch
-        {
             "SST2228" => "Use a local function",
             "SST2231" => "Use a direct null pattern",
             "SST2232" => "Omit generic arguments in nameof",
-            _ => null
+            _ => null,
         };
 
     /// <summary>Creates the syntax edit for one diagnostic.</summary>
@@ -429,50 +434,33 @@ public sealed class ModernSyntaxValueCodeFixProvider : CodeFixProvider
     {
         oldNode = null;
         removeNode = null;
-        return CreateValueEdit(root, model, diagnostic, ref oldNode, ref removeNode, cancellationToken)
-            ?? CreateLinqAndPatternEdit(root, diagnostic, ref oldNode);
-    }
-
-    /// <summary>Creates the syntax edit for the first value-syntax batch.</summary>
-    /// <param name="root">The syntax root.</param>
-    /// <param name="model">The optional semantic model.</param>
-    /// <param name="diagnostic">The diagnostic.</param>
-    /// <param name="oldNode">The node to replace or remove.</param>
-    /// <param name="removeNode">An additional node to remove after replacement.</param>
-    /// <param name="cancellationToken">A token that cancels semantic checks.</param>
-    /// <returns>The replacement node, or <see langword="null"/>.</returns>
-    private static SyntaxNode? CreateValueEdit(
-        SyntaxNode root,
-        SemanticModel? model,
-        Diagnostic diagnostic,
-        ref SyntaxNode? oldNode,
-        ref SyntaxNode? removeNode,
-        CancellationToken cancellationToken) =>
-        diagnostic.Id switch
+        return diagnostic.Id switch
         {
             "SST2220" => CreateInterpolationFix(root, diagnostic.Location.SourceSpan, out oldNode),
             "SST2221" => CreateIgnoredValueFix(root, model, diagnostic.Location.SourceSpan, out oldNode, cancellationToken),
             "SST2222" => CreateOverwrittenValueFix(root, diagnostic.Location.SourceSpan, out oldNode),
             "SST2223" => CreateCoalesceAssignmentFix(root, diagnostic.Location.SourceSpan, out oldNode),
             "SST2224" => CreateTupleLiteralFix(root, diagnostic.Location.SourceSpan, out oldNode),
-            "SST2225" => CreateForeachCastFix(root, diagnostic, out oldNode),
-            "SST2226" => CreateVisibleInnerCastFix(root, diagnostic, out oldNode),
-            "SST2227" => CreateFoldNullCheckFix(root, diagnostic, out oldNode, out removeNode),
-            _ => null
+            _ => CreateCastOrPatternEdit(root, diagnostic, ref oldNode, ref removeNode),
         };
+    }
 
-    /// <summary>Creates the syntax edit for LINQ, pattern, and nameof rules.</summary>
+    /// <summary>Creates the syntax edit for cast, fold, local-function, pattern, and nameof rules.</summary>
     /// <param name="root">The syntax root.</param>
     /// <param name="diagnostic">The diagnostic.</param>
     /// <param name="oldNode">The node to replace or remove.</param>
+    /// <param name="removeNode">An additional node to remove after replacement.</param>
     /// <returns>The replacement node, or <see langword="null"/>.</returns>
-    private static SyntaxNode? CreateLinqAndPatternEdit(SyntaxNode root, Diagnostic diagnostic, ref SyntaxNode? oldNode) =>
+    private static SyntaxNode? CreateCastOrPatternEdit(SyntaxNode root, Diagnostic diagnostic, ref SyntaxNode? oldNode, ref SyntaxNode? removeNode) =>
         diagnostic.Id switch
         {
+            "SST2225" => CreateForeachCastFix(root, diagnostic, out oldNode),
+            "SST2226" => CreateVisibleInnerCastFix(root, diagnostic, out oldNode),
+            "SST2227" => CreateFoldNullCheckFix(root, diagnostic, out oldNode, out removeNode),
             "SST2228" => CreateLocalFunctionFix(root, diagnostic.Location.SourceSpan, out oldNode),
             "SST2231" => CreateNullPatternFix(root, diagnostic.Location.SourceSpan, out oldNode),
             "SST2232" => CreateUnboundGenericNameFix(root, diagnostic.Location.SourceSpan, out oldNode),
-            _ => null
+            _ => null,
         };
 
     /// <summary>Creates an interpolation simplification.</summary>
@@ -1078,13 +1066,9 @@ public sealed class ModernSyntaxValueCodeFixProvider : CodeFixProvider
         private static readonly BatchEditFixAllProvider BatchEdits = new(RegisterBatchEdits, TryGetBatchEditSpan);
 
         /// <inheritdoc/>
+        /// <remarks>The fix-all engine only invokes this method when <paramref name="diagnostics"/> is non-empty.</remarks>
         protected override async Task<Document?> FixAllAsync(FixAllContext fixAllContext, Document document, ImmutableArray<Diagnostic> diagnostics)
         {
-            if (diagnostics.IsEmpty)
-            {
-                return document;
-            }
-
             var root = await document.GetRequiredSyntaxRootAsync(fixAllContext.CancellationToken).ConfigureAwait(false);
 
             if (AllDiagnosticsAreIgnoredValue(diagnostics))

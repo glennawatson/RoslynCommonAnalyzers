@@ -80,7 +80,7 @@ public sealed class LockTargetAnalyzer : DiagnosticAnalyzer
     private static void ReportSwappableField(in SyntaxNodeAnalysisContext context, ExpressionSyntax expression, ISymbol? symbol, LockTargetTypes types)
     {
         if (symbol is not IFieldSymbol field
-            || !IsSwappableOwnField(field, context.ContainingSymbol?.ContainingType)
+            || !IsSwappableOwnField(field, context.ContainingSymbol!.ContainingType)
             || LockFieldPublication.IsPublishedOnce(field, context.SemanticModel, types, context.CancellationToken))
         {
             return;
@@ -208,7 +208,7 @@ public sealed class LockTargetAnalyzer : DiagnosticAnalyzer
     /// <param name="declarator">The local's declarator.</param>
     /// <returns>The enclosing block, or <see langword="null"/> when the local is declared somewhere unusual.</returns>
     private static SyntaxNode? GetLocalScope(VariableDeclaratorSyntax declarator) =>
-        declarator.Parent?.Parent?.Parent switch
+        declarator.Parent!.Parent!.Parent switch
         {
             BlockSyntax block => block,
             SwitchSectionSyntax section => section,
@@ -263,15 +263,15 @@ public sealed class LockTargetAnalyzer : DiagnosticAnalyzer
         {
             switch (current)
             {
-                case ParenthesizedExpressionSyntax { Expression: { } inner }:
+                case ParenthesizedExpressionSyntax parenthesized:
                 {
-                    current = inner;
+                    current = parenthesized.Expression;
                     break;
                 }
 
-                case CastExpressionSyntax { Type: { } type, Expression: { } inner } when IsObjectType(type):
+                case CastExpressionSyntax cast when IsObjectType(cast.Type):
                 {
-                    current = inner;
+                    current = cast.Expression;
                     break;
                 }
 

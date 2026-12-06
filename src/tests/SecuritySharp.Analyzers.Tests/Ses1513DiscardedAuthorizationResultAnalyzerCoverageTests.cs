@@ -32,7 +32,7 @@ public class Ses1513DiscardedAuthorizationResultAnalyzerCoverageTests
 
         """;
 
-    /// <summary>Verifies a result stored in a variable, a compound assignment and a call on the left of an assignment are not reported.</summary>
+    /// <summary>Verifies a result stored in a variable or member, a compound assignment and a call on the left of an assignment are not reported.</summary>
     /// <returns>A task that represents the asynchronous test operation.</returns>
     [Test]
     public async Task NonDiscardAssignmentsAreNotReportedAsync()
@@ -61,6 +61,13 @@ public class Ses1513DiscardedAuthorizationResultAnalyzerCoverageTests
                     {
                         Task<AuthorizationResult> pending = null;
                         _ += _authz.AuthorizeAsync(user, resource, "CanDelete");
+                    }
+
+                    public AuthorizationResult Last { get; private set; }
+
+                    public async Task StoredInMemberAsync(ClaimsPrincipal user, object resource)
+                    {
+                        this.Last = await _authz.AuthorizeAsync(user, resource, "CanDelete");
                     }
 
                     public void CallOnTheLeft(ClaimsPrincipal user, object resource)

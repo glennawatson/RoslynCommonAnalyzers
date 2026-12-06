@@ -166,13 +166,12 @@ public sealed class Psh1200AvoidCaseConversionComparisonAnalyzer : DiagnosticAna
     /// <param name="conversion">The conversion invocation to bind.</param>
     /// <param name="cancellationToken">A token that cancels the operation.</param>
     /// <returns><see langword="true"/> when the invocation is a real string case conversion.</returns>
+    /// <remarks>
+    /// The conversion was matched with no arguments, and every case conversion string declares is an instance
+    /// method, so a call bound on string is always the parameterless instance overload.
+    /// </remarks>
     private static bool IsStringCaseConversion(SemanticModel model, InvocationExpressionSyntax conversion, CancellationToken cancellationToken) =>
-        model.GetSymbolInfo(conversion, cancellationToken).Symbol is IMethodSymbol
-        {
-            IsStatic: false,
-            Parameters.Length: 0,
-            ContainingType.SpecialType: SpecialType.System_String
-        };
+        model.GetSymbolInfo(conversion, cancellationToken).Symbol is IMethodSymbol { ContainingType.SpecialType: SpecialType.System_String };
 
     /// <summary>Returns whether an <c>Equals</c> invocation binds to the expected string equality overload.</summary>
     /// <param name="model">The semantic model.</param>
@@ -180,18 +179,14 @@ public sealed class Psh1200AvoidCaseConversionComparisonAnalyzer : DiagnosticAna
     /// <param name="argumentCount">The argument count (1 = instance shape, 2 = static shape).</param>
     /// <param name="cancellationToken">A token that cancels the operation.</param>
     /// <returns><see langword="true"/> for instance <c>Equals(string)</c> or static <c>Equals(string, string)</c>.</returns>
-    private static bool IsStringEqualsMethod(SemanticModel model, InvocationExpressionSyntax invocation, int argumentCount, CancellationToken cancellationToken)
-    {
-        if (model.GetSymbolInfo(invocation, cancellationToken).Symbol is not IMethodSymbol method
-            || method.ContainingType.SpecialType != SpecialType.System_String
-            || method.Parameters.Length != argumentCount
-            || method.Parameters[0].Type.SpecialType != SpecialType.System_String)
-        {
-            return false;
-        }
-
-        return argumentCount == 1
-            ? !method.IsStatic
-            : method.IsStatic && method.Parameters[1].Type.SpecialType == SpecialType.System_String;
-    }
+    /// <remarks>
+    /// Every argument is a string conversion, so a string-taking overload with that many parameters is either
+    /// the instance <c>Equals(string)</c> or the static <c>Equals(string, string)</c>. The instance
+    /// <c>Equals(string, StringComparison)</c> cannot bind a string as its second argument.
+    /// </remarks>
+    private static bool IsStringEqualsMethod(SemanticModel model, InvocationExpressionSyntax invocation, int argumentCount, CancellationToken cancellationToken) =>
+        model.GetSymbolInfo(invocation, cancellationToken).Symbol is IMethodSymbol method
+            && method.ContainingType.SpecialType == SpecialType.System_String
+            && method.Parameters.Length == argumentCount
+            && method.Parameters[0].Type.SpecialType == SpecialType.System_String;
 }

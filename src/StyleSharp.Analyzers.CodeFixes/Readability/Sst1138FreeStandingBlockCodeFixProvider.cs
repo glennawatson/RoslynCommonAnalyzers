@@ -43,7 +43,7 @@ public sealed class Sst1138FreeStandingBlockCodeFixProvider : CodeFixProvider
         }
 
         var index = parent.Statements.IndexOf(block);
-        editor.ReplaceNode(parent, (current, _) => current is BlockSyntax currentBlock ? Splice(currentBlock, index) : current);
+        editor.ReplaceNode(parent, (current, _) => Splice((BlockSyntax)current, index));
     }
 
     /// <summary>Splices a resolved free-standing block into its parent.</summary>

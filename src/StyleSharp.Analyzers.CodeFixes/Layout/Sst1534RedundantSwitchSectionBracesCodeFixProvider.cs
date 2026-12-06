@@ -38,7 +38,7 @@ public sealed class Sst1534RedundantSwitchSectionBracesCodeFixProvider : CodeFix
     /// <param name="diagnostic">The diagnostic to resolve.</param>
     /// <returns>Whether the reported shape can be rewritten.</returns>
     private static bool CanRewrite(SyntaxNode root, Diagnostic diagnostic) =>
-        root.FindNode(diagnostic.Location.SourceSpan)?.FirstAncestorOrSelf<SwitchSectionSyntax>()is { } section
+        root.FindNode(diagnostic.Location.SourceSpan).FirstAncestorOrSelf<SwitchSectionSyntax>()is { } section
             && section.Statements.Count == 1
             && section.Statements[0] is BlockSyntax block
             && !DirectiveBoundaries.Cross(section, block.FullSpan);
@@ -49,7 +49,7 @@ public sealed class Sst1534RedundantSwitchSectionBracesCodeFixProvider : CodeFix
     /// <returns>The node to replace, or <see langword="null"/> when the shape no longer matches.</returns>
     private static NodeReplacement? TryRewrite(SyntaxNode root, Diagnostic diagnostic)
     {
-        if (root.FindNode(diagnostic.Location.SourceSpan)?.FirstAncestorOrSelf<SwitchSectionSyntax>() is not { } section
+        if (root.FindNode(diagnostic.Location.SourceSpan).FirstAncestorOrSelf<SwitchSectionSyntax>() is not { } section
             || section.Statements.Count != 1
             || section.Statements[0] is not BlockSyntax block
             || DirectiveBoundaries.Cross(section, block.FullSpan))

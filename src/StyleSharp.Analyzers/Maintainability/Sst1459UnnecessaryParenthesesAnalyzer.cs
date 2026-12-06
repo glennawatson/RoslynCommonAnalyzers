@@ -44,20 +44,17 @@ public sealed class Sst1459UnnecessaryParenthesesAnalyzer : DiagnosticAnalyzer
     /// <param name="expression">The inner expression.</param>
     /// <returns><see langword="true"/> for simple operands.</returns>
     private static bool IsSimpleOperand(ExpressionSyntax expression) =>
-        IsNameOrAccess(expression.Kind()) || IsCreationOrLiteral(expression.Kind());
+        IsNameOrAccess(expression) || IsCreationOrLiteral(expression.Kind());
 
-    /// <summary>Returns whether a syntax kind is a simple name, receiver, access, or call.</summary>
-    /// <param name="kind">The expression kind.</param>
+    /// <summary>Returns whether an expression is a simple name, receiver, access, or call.</summary>
+    /// <param name="expression">The inner expression.</param>
     /// <returns><see langword="true"/> for name-like operands.</returns>
-    private static bool IsNameOrAccess(SyntaxKind kind) =>
-        kind is
-            SyntaxKind.IdentifierName or
-            SyntaxKind.GenericName or
-            SyntaxKind.SimpleMemberAccessExpression or
-            SyntaxKind.ElementAccessExpression or
-            SyntaxKind.InvocationExpression or
-            SyntaxKind.ThisExpression or
-            SyntaxKind.BaseExpression;
+    private static bool IsNameOrAccess(ExpressionSyntax expression) =>
+        expression is SimpleNameSyntax
+            or ElementAccessExpressionSyntax
+            or InvocationExpressionSyntax
+            or InstanceExpressionSyntax
+            || expression.IsKind(SyntaxKind.SimpleMemberAccessExpression);
 
     /// <summary>Returns whether a syntax kind is a creation or literal operand.</summary>
     /// <param name="kind">The expression kind.</param>

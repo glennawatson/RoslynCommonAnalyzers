@@ -89,12 +89,13 @@ public sealed class Psh1407UseContainsKeyOverKeysContainsAnalyzer : DiagnosticAn
             return;
         }
 
-        if (context.SemanticModel.GetSymbolInfo(keysAccess, context.CancellationToken).Symbol is not IPropertySymbol { IsStatic: false } keysProperty)
+        if (context.SemanticModel.GetSymbolInfo(keysAccess, context.CancellationToken).Symbol is not IPropertySymbol { IsStatic: false })
         {
             return;
         }
 
-        var dictionaryType = context.SemanticModel.GetTypeInfo(keysAccess.Expression, context.CancellationToken).Type ?? keysProperty.ContainingType;
+        // Keys bound to an instance property, so its receiver is a typed value.
+        var dictionaryType = context.SemanticModel.GetTypeInfo(keysAccess.Expression, context.CancellationToken).Type!;
         if (!HasAccessibleContainsKey(dictionaryType))
         {
             return;

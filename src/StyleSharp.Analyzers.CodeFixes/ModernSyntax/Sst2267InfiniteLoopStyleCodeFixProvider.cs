@@ -42,12 +42,7 @@ public sealed class Sst2267InfiniteLoopStyleCodeFixProvider : CodeFixProvider
     /// <param name="diagnostic">The diagnostic to resolve.</param>
     /// <returns>The nodes to swap, or <see langword="null"/> when the shape no longer matches.</returns>
     private static NodeReplacement? TryRewrite(SyntaxNode root, Diagnostic diagnostic) =>
-        FindForeverLoop(root, diagnostic) switch
-        {
-            ForStatementSyntax forStatement => new NodeReplacement(forStatement, ToWhile(forStatement), RewriteCurrent),
-            WhileStatementSyntax whileStatement => new NodeReplacement(whileStatement, ToFor(whileStatement), RewriteCurrent),
-            _ => null,
-        };
+        FindForeverLoop(root, diagnostic) is { } loop ? new NodeReplacement(loop, RewriteCurrent(loop), RewriteCurrent) : null;
 
     /// <summary>Finds the infinite loop the diagnostic was reported on.</summary>
     /// <param name="root">The syntax root.</param>
@@ -72,15 +67,13 @@ public sealed class Sst2267InfiniteLoopStyleCodeFixProvider : CodeFixProvider
         return null;
     }
 
-    /// <summary>Rewrites the current loop during batch FixAll composition.</summary>
-    /// <param name="current">The current loop node, possibly carrying nested edits.</param>
-    /// <returns>The flipped loop, or the node unchanged when the shape no longer matches.</returns>
-    private static SyntaxNode RewriteCurrent(SyntaxNode current) => current switch
-    {
-        ForStatementSyntax forStatement when Sst2267InfiniteLoopStyleAnalyzer.IsForeverFor(forStatement) => ToWhile(forStatement),
-        WhileStatementSyntax whileStatement when Sst2267InfiniteLoopStyleAnalyzer.IsForeverWhile(whileStatement) => ToFor(whileStatement),
-        _ => current,
-    };
+    /// <summary>Flips a forever loop to the other style, also during batch FixAll composition.</summary>
+    /// <param name="current">The <c>for</c> or <c>while</c> loop, possibly carrying nested edits.</param>
+    /// <returns>The flipped loop.</returns>
+    /// <remarks>Nested edits only reach the loop body, so the loop keeps the forever header it was found with.</remarks>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    private static StatementSyntax RewriteCurrent(SyntaxNode current) =>
+        current is ForStatementSyntax forStatement ? ToWhile(forStatement) : ToFor((WhileStatementSyntax)current);
 
     /// <summary>Builds the <c>while (true)</c> form of a <c>for (;;)</c> loop.</summary>
     /// <param name="statement">The reported loop; callers must have validated the shape.</param>

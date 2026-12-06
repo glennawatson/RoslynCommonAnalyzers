@@ -20,4 +20,13 @@ public class Sst2282ReferenceEqualsNullPatternCodeFixProviderCoverageTests
     [Arguments("class C { bool M(object o) => object.ReferenceEquals(o, o); }", "object.ReferenceEquals(o, o)")]
     public Task StaleDiagnosticIsDeclinedAsync(string source, string target) =>
         Batch05StaleDiagnosticHarness.VerifyNoFixAsync<Sst2282ReferenceEqualsNullPatternCodeFixProvider>("SST2282", source, target);
+
+    /// <summary>Verifies a non-primary operand is wrapped in parentheses before <c>is null</c>.</summary>
+    /// <returns>A task that represents the asynchronous test operation.</returns>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    [Test]
+    public Task NonPrimaryOperandIsParenthesizedAsync() =>
+        CSharpCodeFixVerifier<Sst2282ReferenceEqualsNullPatternAnalyzer, Sst2282ReferenceEqualsNullPatternCodeFixProvider>.VerifyCodeFixAsync(
+            "class C { bool M(string a, string b) => {|SST2282:object.ReferenceEquals(a ?? b, null)|}; }",
+            "class C { bool M(string a, string b) => (a ?? b) is null; }");
 }

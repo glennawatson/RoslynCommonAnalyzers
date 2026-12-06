@@ -35,6 +35,13 @@ public sealed class Psh1305NoConcurrentSnapshotEnumerationCodeFixProvider : Code
     public override Task RegisterCodeFixesAsync(CodeFixContext context) =>
         ReplaceNodeCodeFix.RegisterAsync(context, "Enumerate the dictionary's key/value pairs", nameof(Psh1305NoConcurrentSnapshotEnumerationCodeFixProvider), CanRewrite, TryRewrite);
 
+    /// <summary>Returns whether the compilation's key/value pair type exposes a Deconstruct method.</summary>
+    /// <param name="compilation">The compilation to probe.</param>
+    /// <returns><see langword="true"/> when the deconstruction rewrite compiles.</returns>
+    internal static bool PairSupportsDeconstruct(Compilation compilation) =>
+        compilation.GetTypeByMetadataName(KeyValuePairMetadataName) is { } pairType
+            && !pairType.GetMembers(DeconstructMethodName).IsEmpty;
+
     /// <summary>Checks applicability without constructing replacement syntax.</summary>
     /// <param name="root">The syntax root.</param>
     /// <param name="model">The semantic model.</param>
@@ -54,13 +61,6 @@ public sealed class Psh1305NoConcurrentSnapshotEnumerationCodeFixProvider : Code
             && TryGetFixableForEach(root, diagnostic) is { } statement
             ? new NodeReplacement(statement, Rewrite(statement))
             : null;
-
-    /// <summary>Returns whether the compilation's key/value pair type exposes a Deconstruct method.</summary>
-    /// <param name="compilation">The compilation to probe.</param>
-    /// <returns><see langword="true"/> when the deconstruction rewrite compiles.</returns>
-    private static bool PairSupportsDeconstruct(Compilation compilation) =>
-        compilation.GetTypeByMetadataName(KeyValuePairMetadataName) is { } pairType
-            && !pairType.GetMembers(DeconstructMethodName).IsEmpty;
 
     /// <summary>Returns the reported foreach when it declares a var-typed variable over a snapshot access.</summary>
     /// <param name="root">The syntax root.</param>

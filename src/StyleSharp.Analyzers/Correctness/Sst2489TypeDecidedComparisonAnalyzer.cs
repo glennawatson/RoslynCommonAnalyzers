@@ -5,6 +5,8 @@
 using System.Collections.Generic;
 using System.Globalization;
 
+using System.Runtime.CompilerServices;
+
 namespace StyleSharp.Analyzers;
 
 /// <summary>
@@ -120,18 +122,21 @@ public sealed class Sst2489TypeDecidedComparisonAnalyzer : DiagnosticAnalyzer
     /// <summary>Returns whether an expression is a numeric literal token.</summary>
     /// <param name="expression">The expression to inspect.</param>
     /// <returns><see langword="true"/> for a numeric literal.</returns>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
     private static bool IsNumericLiteral(ExpressionSyntax expression) =>
-        expression is LiteralExpressionSyntax { RawKind: (int)SyntaxKind.NumericLiteralExpression };
+        expression.IsKind(SyntaxKind.NumericLiteralExpression);
 
     /// <summary>Mirrors a comparison so the operand can always be read as the left side.</summary>
     /// <param name="kind">The comparison as written.</param>
     /// <returns>The comparison with its operands swapped.</returns>
     private static SyntaxKind Flip(SyntaxKind kind) => kind switch
     {
-        SyntaxKind.GreaterThanExpression => SyntaxKind.LessThanExpression,
-        SyntaxKind.GreaterThanOrEqualExpression => SyntaxKind.LessThanOrEqualExpression,
         SyntaxKind.LessThanExpression => SyntaxKind.GreaterThanExpression,
-        _ => SyntaxKind.GreaterThanOrEqualExpression,
+        SyntaxKind.LessThanOrEqualExpression => SyntaxKind.GreaterThanOrEqualExpression,
+        SyntaxKind.GreaterThanExpression => SyntaxKind.LessThanExpression,
+
+        // The only remaining relational kind is GreaterThanOrEqualExpression.
+        _ => SyntaxKind.LessThanOrEqualExpression,
     };
 
     /// <summary>Reads a bound as an integral compile-time constant.</summary>

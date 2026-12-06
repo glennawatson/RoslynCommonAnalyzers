@@ -3,6 +3,8 @@
 // See the LICENSE file in the project root for full license information.
 
 using System.Runtime.CompilerServices;
+using Microsoft.CodeAnalysis.CSharp;
+using Microsoft.CodeAnalysis.Diagnostics;
 using RoslynCommon.Analyzers.Tests;
 
 using VerifyNative = StyleSharp.Analyzers.Tests.CSharpAnalyzerVerifier<StyleSharp.Analyzers.Sst2317NativeResourceWithoutSafeHandleAnalyzer>;
@@ -55,6 +57,34 @@ public class Sst2317NativeResourceWithoutSafeHandleAnalyzerCoverageTests
                 }
             }
             """);
+
+    /// <summary>Checks compilations missing <c>IDisposable</c> or <c>SafeHandle</c> stay silent.</summary>
+    /// <param name="includeDisposable">Whether to declare a stub <c>System.IDisposable</c> interface.</param>
+    /// <returns>The verification task.</returns>
+    [Test]
+    [Arguments(false)]
+    [Arguments(true)]
+    public async Task MissingDisposableOrSafeHandleIsCleanAsync(bool includeDisposable)
+    {
+        var disposable = includeDisposable ? "public interface IDisposable { void Dispose(); }" : string.Empty;
+        var baseList = includeDisposable ? " : System.IDisposable" : string.Empty;
+        var source = $$"""
+            namespace System { public class Object { } public struct Void { } {{disposable}} }
+            unsafe struct S { }
+            class Owner{{baseList}}
+            {
+                private unsafe S* _p;
+                public unsafe void Dispose() => Free(_p);
+                private static unsafe void Free(S* p) { }
+            }
+            """;
+        var compilation = CSharpCompilation.Create(
+            nameof(MissingDisposableOrSafeHandleIsCleanAsync),
+            [CSharpSyntaxTree.ParseText(source)],
+            options: new(Microsoft.CodeAnalysis.OutputKind.DynamicallyLinkedLibrary, allowUnsafe: true));
+        var diagnostics = await compilation.WithAnalyzers([new Sst2317NativeResourceWithoutSafeHandleAnalyzer()]).GetAnalyzerDiagnosticsAsync(CancellationToken.None);
+        await Assert.That(diagnostics).IsEmpty();
+    }
 
     /// <summary>Runs the verifier against the .NET 9 reference assemblies.</summary>
     /// <param name="source">The source with diagnostic markup.</param>

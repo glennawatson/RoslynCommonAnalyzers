@@ -5,6 +5,7 @@
 using System.Runtime.CompilerServices;
 using Microsoft.CodeAnalysis.CSharp;
 using Microsoft.CodeAnalysis.CSharp.Syntax;
+using Microsoft.CodeAnalysis.Testing;
 
 using VerifyRecord = StyleSharp.Analyzers.Tests.CSharpAnalyzerVerifier<
     StyleSharp.Analyzers.RecordAnalyzer>;
@@ -308,8 +309,31 @@ public class RecordAnalyzerUnitTest
             public record struct {|SST1803:Scan|}
             {
                 public bool Found { get; init; }
+
+                public int Computed => 1;
             }{{IsExternalInit}}
             """);
+
+    /// <summary>Verifies a typeless member-access receiver inside the containing type does not count as mutating the record struct.</summary>
+    /// <returns>A task that represents the asynchronous test operation.</returns>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    [Test]
+    public Task TypelessMemberWriteInContainerStillReportsReadonlyRecordStructAsync() =>
+        new VerifyRecord.Test
+        {
+            CompilerDiagnostics = CompilerDiagnostics.None,
+            TestCode = $$"""
+                internal sealed class Scanner
+                {
+                    internal void Run()
+                    {
+                        ((() => 1)).Found = true;
+                    }
+
+                    private record struct {|SST1803:Scan|}(bool Found);
+                }{{IsExternalInit}}
+                """,
+        }.RunAsync(CancellationToken.None);
 
     /// <summary>Verifies a settable property on a record class is still reported.</summary>
     /// <returns>A task that represents the asynchronous test operation.</returns>

@@ -55,9 +55,6 @@ public sealed class Psh1227PreferDedicatedCallAnalyzer : DiagnosticAnalyzer
     /// <summary>The zero-based index of the comparison argument in the reported <c>string.Compare</c> shape.</summary>
     private const int ComparisonArgumentIndex = 2;
 
-    /// <summary>The parameter count of a two-string method (<c>CompareOrdinal</c>, <c>Fail(string, string)</c>).</summary>
-    private const int StringPairParameterCount = 2;
-
     /// <summary>The lowest argument count of a reported <c>Debug.Assert(false, message)</c> shape.</summary>
     private const int AssertWithMessageArgumentCount = 2;
 
@@ -256,14 +253,9 @@ public sealed class Psh1227PreferDedicatedCallAnalyzer : DiagnosticAnalyzer
     private readonly record struct FailArities(bool One, bool Two)
     {
         /// <summary>Returns whether a <c>Fail</c> overload with the given string-parameter count exists.</summary>
-        /// <param name="count">The number of message arguments carried over.</param>
+        /// <param name="count">The number of message arguments carried over: one or two, since the assert was matched with a message and at most a detail.</param>
         /// <returns><see langword="true"/> when the overload exists.</returns>
-        public bool Supports(int count) => count switch
-        {
-            1 => One,
-            StringPairParameterCount => Two,
-            _ => false,
-        };
+        public bool Supports(int count) => count == 1 ? One : Two;
     }
 
     /// <summary>Resolves each replacement only when its invocation shape passes the syntax gate.</summary>
@@ -272,6 +264,9 @@ public sealed class Psh1227PreferDedicatedCallAnalyzer : DiagnosticAnalyzer
     {
         /// <summary>The metadata name of the debug type carrying the assertion helpers.</summary>
         private const string DebugMetadataName = "System.Diagnostics.Debug";
+
+        /// <summary>The parameter count of a two-string method (<c>CompareOrdinal</c>, <c>Fail(string, string)</c>).</summary>
+        private const int StringPairParameterCount = 2;
 
         /// <summary>The cached ordinal-comparison availability, including a missing overload.</summary>
         private bool[]? _compareOrdinal;

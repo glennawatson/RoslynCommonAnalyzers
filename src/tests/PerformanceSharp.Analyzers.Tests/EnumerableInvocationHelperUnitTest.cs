@@ -76,9 +76,8 @@ public class EnumerableInvocationHelperUnitTest
     {
         var compilation = Compile(Source);
 
-        await Assert.That(EnumerableInvocationHelper.IsSystemLinqEnumerable(compilation.GetTypeByMetadataName("System.Linq.Enumerable"))).IsTrue();
+        await Assert.That(EnumerableInvocationHelper.IsSystemLinqEnumerable(compilation.GetTypeByMetadataName("System.Linq.Enumerable")!)).IsTrue();
         await Assert.That(EnumerableInvocationHelper.IsSystemLinqEnumerable(compilation.GetSpecialType(SpecialType.System_String))).IsFalse();
-        await Assert.That(EnumerableInvocationHelper.IsSystemLinqEnumerable(null)).IsFalse();
     }
 
     /// <summary>Verifies a reduced Enumerable extension call is resolved to its bound method.</summary>

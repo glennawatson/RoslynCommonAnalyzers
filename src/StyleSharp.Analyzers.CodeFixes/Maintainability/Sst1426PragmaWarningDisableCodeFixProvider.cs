@@ -80,8 +80,9 @@ public sealed class Sst1426PragmaWarningDisableCodeFixProvider : CodeFixProvider
     private static Document Replace(Document document, SyntaxNode root, int disableStart, PragmaWarningDirectiveTriviaSyntax disable, MemberDeclarationSyntax member)
     {
         var movedCodes = CodesOf(disable);
-        var restore = FindMatchingRestore(disable, movedCodes);
-        var restoreStart = restore?.SpanStart;
+
+        // TryFindTarget only accepts a disable that a matching restore closes.
+        var restoreStart = FindMatchingRestore(disable, movedCodes)!.SpanStart;
 
         // Annotate the member so it can be re-found after the directive trivia is removed. Annotations do
         // not change text, so the directive spans stay valid on the annotated tree.
@@ -92,17 +93,14 @@ public sealed class Sst1426PragmaWarningDisableCodeFixProvider : CodeFixProvider
         const int DirectivePairTriviaCapacity = 4;
         var removals = new List<SyntaxTrivia>(DirectivePairTriviaCapacity);
         CollectDirectiveLine(root.FindTrivia(disableStart), removals);
-        if (restoreStart is { } start)
-        {
-            CollectDirectiveLine(root.FindTrivia(start), removals);
-        }
-
+        CollectDirectiveLine(root.FindTrivia(restoreStart), removals);
         root = root.ReplaceTrivia(removals, static (_, _) => default);
 
+        // Removing trivia keeps every node, so the annotated member is still in the tree.
         using var annotated = root.GetAnnotatedNodes(memberAnnotation).GetEnumerator();
-        return !annotated.MoveNext() || annotated.Current is not MemberDeclarationSyntax target
-            ? document
-            : document.WithSyntaxRoot(root.ReplaceNode(target, AddSuppressions(target, movedCodes, LineEndingHelper.GetLineBreak(root))));
+        _ = annotated.MoveNext();
+        var target = (MemberDeclarationSyntax)annotated.Current;
+        return document.WithSyntaxRoot(root.ReplaceNode(target, AddSuppressions(target, movedCodes, LineEndingHelper.GetLineBreak(root))));
     }
 
     /// <summary>Reads the warning codes a directive lists.</summary>

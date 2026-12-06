@@ -70,9 +70,8 @@ public sealed class Sst2497SelfRecursiveForwarderAnalyzer : DiagnosticAnalyzer
             return;
         }
 
-        var declared = context.SemanticModel.GetDeclaredSymbol(declaration, context.CancellationToken);
-        if (declared is null
-            || !SymbolEqualityComparer.Default.Equals(context.SemanticModel.GetSymbolInfo(invocation, context.CancellationToken).Symbol, declared))
+        var declared = context.SemanticModel.GetDeclaredSymbol(declaration, context.CancellationToken)!;
+        if (!SymbolEqualityComparer.Default.Equals(context.SemanticModel.GetSymbolInfo(invocation, context.CancellationToken).Symbol, declared))
         {
             return;
         }

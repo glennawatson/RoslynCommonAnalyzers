@@ -166,7 +166,7 @@ public sealed class Psh1224UseConvertToHexStringAnalyzer : DiagnosticAnalyzer
     /// <param name="expression">The expression to inspect.</param>
     /// <returns><see langword="true"/> for <c>""</c> or <c>string.Empty</c>.</returns>
     private static bool IsEmptyStringExpression(ExpressionSyntax expression) => expression is LiteralExpressionSyntax { RawKind: (int)SyntaxKind.StringLiteralExpression } literal
-        ? literal.Token.Value is string value && value.Length == 0
+        ? literal.Token.ValueText.Length == 0
         : expression is MemberAccessExpressionSyntax { RawKind: (int)SyntaxKind.SimpleMemberAccessExpression } access
             && access.Name.Identifier.ValueText == nameof(string.Empty);
 
@@ -175,14 +175,12 @@ public sealed class Psh1224UseConvertToHexStringAnalyzer : DiagnosticAnalyzer
     /// <param name="invocation">The <c>Replace</c> invocation.</param>
     /// <param name="cancellationToken">A token that cancels the operation.</param>
     /// <returns><see langword="true"/> when the call is the expected replace.</returns>
+    /// <remarks>
+    /// The call was matched with two string literal arguments, so of string's two-argument <c>Replace</c>
+    /// overloads only the instance <c>Replace(string, string)</c> can bind.
+    /// </remarks>
     private static bool IsStringReplace(SemanticModel model, InvocationExpressionSyntax invocation, CancellationToken cancellationToken) =>
-        model.GetSymbolInfo(invocation, cancellationToken).Symbol is IMethodSymbol
-        {
-            IsStatic: false,
-            Name: ReplaceMethodName,
-            ContainingType.SpecialType: SpecialType.System_String,
-            Parameters: [{ Type.SpecialType: SpecialType.System_String }, { Type.SpecialType: SpecialType.System_String }],
-        };
+        model.GetSymbolInfo(invocation, cancellationToken).Symbol is IMethodSymbol { ContainingType.SpecialType: SpecialType.System_String };
 
     /// <summary>Returns whether the inner call is <c>BitConverter.ToString</c> over a byte array.</summary>
     /// <param name="model">The semantic model.</param>

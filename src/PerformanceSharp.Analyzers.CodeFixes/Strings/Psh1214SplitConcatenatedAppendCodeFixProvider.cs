@@ -47,6 +47,18 @@ public sealed class Psh1214SplitConcatenatedAppendCodeFixProvider : CodeFixProvi
         return document.WithSyntaxRoot(root.ReplaceNode(invocation, Rewrite(invocation, SyntacticSpineDepth(concatenation))));
     }
 
+    /// <summary>Rewrites the current invocation during batch FixAll composition, re-clamping the spine depth.</summary>
+    /// <param name="current">The current invocation node, with nested edits already composed.</param>
+    /// <param name="depth">The splittable spine depth computed from the original tree.</param>
+    /// <returns>The rewritten invocation, or the node unchanged when the shape no longer matches.</returns>
+    internal static SyntaxNode RewriteCurrent(SyntaxNode current, int depth) => current is not InvocationExpressionSyntax invocation
+            || invocation.Expression is not MemberAccessExpressionSyntax
+            || invocation.ArgumentList.Arguments.Count != 1
+            || invocation.ArgumentList.Arguments[0].Expression is not BinaryExpressionSyntax concatenation
+            || !concatenation.IsKind(SyntaxKind.AddExpression)
+        ? current
+        : Rewrite(invocation, Math.Min(depth, SyntacticSpineDepth(concatenation)));
+
     /// <summary>Checks applicability without constructing replacement syntax.</summary>
     /// <param name="root">The syntax root.</param>
     /// <param name="model">The semantic model.</param>
@@ -80,18 +92,6 @@ public sealed class Psh1214SplitConcatenatedAppendCodeFixProvider : CodeFixProvi
         var depth = SplittableSpineDepth(model, concatenation);
         return new NodeReplacement(invocation, Rewrite(invocation, depth), current => RewriteCurrent(current, depth));
     }
-
-    /// <summary>Rewrites the current invocation during batch FixAll composition, re-clamping the spine depth.</summary>
-    /// <param name="current">The current invocation node, with nested edits already composed.</param>
-    /// <param name="depth">The splittable spine depth computed from the original tree.</param>
-    /// <returns>The rewritten invocation, or the node unchanged when the shape no longer matches.</returns>
-    private static SyntaxNode RewriteCurrent(SyntaxNode current, int depth) => current is not InvocationExpressionSyntax invocation
-            || invocation.Expression is not MemberAccessExpressionSyntax
-            || invocation.ArgumentList.Arguments.Count != 1
-            || invocation.ArgumentList.Arguments[0].Expression is not BinaryExpressionSyntax concatenation
-            || !concatenation.IsKind(SyntaxKind.AddExpression)
-        ? current
-        : Rewrite(invocation, Math.Min(depth, SyntacticSpineDepth(concatenation)));
 
     /// <summary>Builds the chained per-part invocation that replaces the reported one.</summary>
     /// <param name="invocation">The reported append invocation.</param>

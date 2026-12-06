@@ -94,6 +94,36 @@ public sealed class Sst2444InvalidRegexPatternAnalyzer : DiagnosticAnalyzer
         _ => false,
     };
 
+    /// <summary>Drops the options that do not change whether a pattern parses on this host.</summary>
+    /// <param name="options">The constant options.</param>
+    /// <param name="hostSupportsNonBacktracking">Whether the host engine accepts the non-backtracking option.</param>
+    /// <returns>The options to validate with.</returns>
+    /// <remarks>
+    /// Compiling never changes what parses. A host without the non-backtracking engine would reject the option
+    /// itself, which says nothing about the pattern, so the option is dropped there too.
+    /// </remarks>
+    internal static int EffectiveOptions(int options, bool hostSupportsNonBacktracking)
+    {
+        var effective = options & ~CompiledOption;
+        return hostSupportsNonBacktracking ? effective : effective & ~NonBacktrackingOption;
+    }
+
+    /// <summary>Returns whether the host engine accepts an options value at all.</summary>
+    /// <param name="options">The options to try.</param>
+    /// <returns><see langword="true"/> when the engine constructs with the options.</returns>
+    internal static bool AcceptsOptions(int options)
+    {
+        try
+        {
+            _ = new RegexEngine("a", (RegexEngineOptions)options, ValidationTimeout);
+            return true;
+        }
+        catch (ArgumentException)
+        {
+            return false;
+        }
+    }
+
     /// <summary>Analyzes one regex call for an unparseable constant pattern.</summary>
     /// <param name="context">The syntax node analysis context.</param>
     /// <param name="analysis">The per-compilation state published after the first candidate.</param>
@@ -239,16 +269,9 @@ public sealed class Sst2444InvalidRegexPatternAnalyzer : DiagnosticAnalyzer
     /// <param name="options">The constant options.</param>
     /// <param name="cache">The per-compilation validation cache.</param>
     /// <returns>The engine's error message, or <see langword="null"/> when the pattern parses.</returns>
-    private static string? GetError(string pattern, int options, ConcurrentDictionary<RegexValidationKey, string?> cache)
-    {
-        var effective = options & ~CompiledOption;
-        if (!HostSupportsNonBacktracking)
-        {
-            effective &= ~NonBacktrackingOption;
-        }
-
-        return cache.GetOrAdd(new(pattern, effective), static key => Validate(key.Pattern, key.Options));
-    }
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    private static string? GetError(string pattern, int options, ConcurrentDictionary<RegexValidationKey, string?> cache) =>
+        cache.GetOrAdd(new(pattern, EffectiveOptions(options, HostSupportsNonBacktracking)), static key => Validate(key.Pattern, key.Options));
 
     /// <summary>Constructs the engine once to learn whether a pattern parses.</summary>
     /// <param name="pattern">The constant pattern.</param>
@@ -279,18 +302,8 @@ public sealed class Sst2444InvalidRegexPatternAnalyzer : DiagnosticAnalyzer
 
     /// <summary>Probes whether the host engine accepts the non-backtracking option.</summary>
     /// <returns><see langword="true"/> when the option is accepted.</returns>
-    private static bool ComputeNonBacktrackingSupport()
-    {
-        try
-        {
-            _ = new RegexEngine("a", (RegexEngineOptions)NonBacktrackingOption, ValidationTimeout);
-            return true;
-        }
-        catch (ArgumentException)
-        {
-            return false;
-        }
-    }
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    private static bool ComputeNonBacktrackingSupport() => AcceptsOptions(NonBacktrackingOption);
 
     /// <summary>Returns whether an invoked name is one of the engine's constant-pattern query methods.</summary>
     /// <param name="name">The invoked simple name.</param>
@@ -330,12 +343,10 @@ public sealed class Sst2444InvalidRegexPatternAnalyzer : DiagnosticAnalyzer
     /// <summary>Gets the argument list of a regex call.</summary>
     /// <param name="node">The invocation or construction.</param>
     /// <returns>The argument list, or <see langword="null"/> when the call has none.</returns>
-    private static ArgumentListSyntax? GetArgumentList(SyntaxNode node) => node switch
-    {
-        InvocationExpressionSyntax invocation => invocation.ArgumentList,
-        ObjectCreationExpressionSyntax creation => creation.ArgumentList,
-        _ => null,
-    };
+    /// <remarks>The rule only registers invocations and object creations.</remarks>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    private static ArgumentListSyntax? GetArgumentList(SyntaxNode node) =>
+        node is InvocationExpressionSyntax invocation ? invocation.ArgumentList : ((ObjectCreationExpressionSyntax)node).ArgumentList;
 
     /// <summary>The framework symbols and validation results shared by one compilation.</summary>
     /// <param name="RegexType">The engine type, or null when unavailable.</param>

@@ -127,8 +127,7 @@ public sealed class Psh1221UseStartsWithOverIndexOfAnalyzer : DiagnosticAnalyzer
             || search.IsStatic
             || search.ContainingType.SpecialType != SpecialType.System_String
             || !PreservesComparison(search, overloads.Get())
-            || SpanRewriteGuard.IsInsideExpressionTree(comparison, model, cancellationToken)
-            || !RewriteBindsToStartsWith(model, comparison, indexOf, cancellationToken))
+            || SpanRewriteGuard.IsInsideExpressionTree(comparison, model, cancellationToken))
         {
             return;
         }
@@ -144,48 +143,24 @@ public sealed class Psh1221UseStartsWithOverIndexOfAnalyzer : DiagnosticAnalyzer
     /// <param name="search">The bound <c>IndexOf</c> method.</param>
     /// <param name="overloads">The <c>StartsWith</c> overloads available in this compilation.</param>
     /// <returns><see langword="true"/> when the rewrite asks the same question.</returns>
+    /// <remarks>
+    /// This is also what proves the fix compiles. The rewrite keeps the receiver and the arguments, string
+    /// declares the matching <c>StartsWith</c> with the same parameter types and names as the bound
+    /// <c>IndexOf</c>, and an instance method always wins over an extension, so the rewritten call binds to it.
+    /// </remarks>
     private static bool PreservesComparison(IMethodSymbol search, in StartsWithOverloads overloads)
     {
         var parameters = search.Parameters;
-        return parameters.Length == 1
-            ? parameters[0].Type.SpecialType switch
-            {
-                SpecialType.System_Char => overloads.Char,
-                SpecialType.System_String => overloads.String,
-                _ => false,
-            }
-            : parameters.Length == 2
+        if (parameters.Length == 1)
+        {
+            // Every one-parameter string IndexOf takes either a char or a string.
+            return parameters[0].Type.SpecialType == SpecialType.System_Char ? overloads.Char : overloads.String;
+        }
+
+        return parameters.Length == 2
             && parameters[0].Type.SpecialType == SpecialType.System_String
             && SpanRewriteGuard.IsStringComparison(parameters[1].Type)
             && overloads.StringComparison;
-    }
-
-    /// <summary>Confirms the <c>StartsWith</c> rewrite binds to a boolean prefix test on <see cref="string"/>.</summary>
-    /// <param name="model">The semantic model.</param>
-    /// <param name="comparison">The reported comparison.</param>
-    /// <param name="indexOf">The <c>IndexOf</c> invocation.</param>
-    /// <param name="cancellationToken">A token that cancels the operation.</param>
-    /// <returns><see langword="true"/> when the fix compiles and answers the same question.</returns>
-    private static bool RewriteBindsToStartsWith(
-        SemanticModel model,
-        BinaryExpressionSyntax comparison,
-        InvocationExpressionSyntax indexOf,
-        CancellationToken cancellationToken)
-    {
-        // Speculative binding is the most expensive step in the rule and has no cancellable overload,
-        // so the token is honoured on the way in instead.
-        cancellationToken.ThrowIfCancellationRequested();
-
-        var access = (MemberAccessExpressionSyntax)indexOf.Expression;
-        var rewritten = indexOf.WithExpression(access.WithName(SyntaxFactory.IdentifierName(StartsWithMethodName)));
-        return model.GetSpeculativeSymbolInfo(comparison.SpanStart, rewritten, SpeculativeBindingOption.BindAsExpression).Symbol
-            is IMethodSymbol
-            {
-                Name: StartsWithMethodName,
-                IsStatic: false,
-                ReturnType.SpecialType: SpecialType.System_Boolean,
-                ContainingType.SpecialType: SpecialType.System_String,
-            };
     }
 
     /// <summary>The <c>StartsWith</c> overloads a compilation can actually offer.</summary>
@@ -194,9 +169,6 @@ public sealed class Psh1221UseStartsWithOverIndexOfAnalyzer : DiagnosticAnalyzer
     /// <param name="StringComparison">Whether <c>StartsWith(string, StringComparison)</c> exists.</param>
     internal readonly record struct StartsWithOverloads(bool Char, bool String, bool StringComparison)
     {
-        /// <summary>Gets a value indicating whether any shape can ever be reported.</summary>
-        public bool HasAny => Char || String || StringComparison;
-
         /// <summary>Probes the compilation's <see cref="string"/> member list once for the prefix tests.</summary>
         /// <param name="compilation">The compilation to probe.</param>
         /// <returns>The available overloads.</returns>

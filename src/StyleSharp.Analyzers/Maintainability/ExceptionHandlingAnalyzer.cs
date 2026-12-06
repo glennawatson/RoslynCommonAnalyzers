@@ -41,7 +41,9 @@ public sealed class ExceptionHandlingAnalyzer : DiagnosticAnalyzer
     /// <returns>The directly enclosing catch clause, or <see langword="null"/> when a lambda or member boundary intervenes.</returns>
     internal static CatchClauseSyntax? FindRethrowableCatch(ThrowStatementSyntax throwStatement)
     {
-        for (var node = throwStatement.Parent; node is not null; node = node.Parent)
+        // A statement always sits inside a member, and a global statement counts as one, so the walk always
+        // stops at a boundary before it could climb past the root.
+        for (var node = throwStatement.Parent!;; node = node.Parent!)
         {
             switch (node)
             {
@@ -53,8 +55,6 @@ public sealed class ExceptionHandlingAnalyzer : DiagnosticAnalyzer
                     return null;
             }
         }
-
-        return null;
     }
 
     /// <summary>Reports SST1429 for a <c>catch</c> of the base exception type whose body handles nothing.</summary>
@@ -121,6 +121,7 @@ public sealed class ExceptionHandlingAnalyzer : DiagnosticAnalyzer
         var throwStatement = (ThrowStatementSyntax)context.Node;
         if (throwStatement.Expression is not IdentifierNameSyntax thrown
             || FindRethrowableCatch(throwStatement) is not { Declaration: { } declaration }
+            || declaration.Identifier.IsKind(SyntaxKind.None)
             || !string.Equals(thrown.Identifier.ValueText, declaration.Identifier.ValueText, StringComparison.Ordinal))
         {
             return;
@@ -128,8 +129,8 @@ public sealed class ExceptionHandlingAnalyzer : DiagnosticAnalyzer
 
         // Confirm the thrown name really is the caught variable before suggesting a bare 'throw;'.
         var thrownSymbol = context.SemanticModel.GetSymbolInfo(thrown, context.CancellationToken).Symbol;
-        var caughtSymbol = context.SemanticModel.GetDeclaredSymbol(declaration, context.CancellationToken);
-        if (caughtSymbol is null || !SymbolEqualityComparer.Default.Equals(thrownSymbol, caughtSymbol))
+        var caughtSymbol = context.SemanticModel.GetDeclaredSymbol(declaration, context.CancellationToken)!;
+        if (!SymbolEqualityComparer.Default.Equals(thrownSymbol, caughtSymbol))
         {
             return;
         }

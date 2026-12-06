@@ -61,11 +61,11 @@ public sealed class Psh1222UseSpanBasedConcatCodeFixProvider : CodeFixProvider
     /// <returns><see langword="true"/> when the fix compiles.</returns>
     private static bool BindsToSpanConcat(SemanticModel model, int position, InvocationExpressionSyntax rewritten)
     {
+        // The rewrite keeps the call's 'Concat' name, so only the receiver decides which method it binds to.
         var symbol = model.GetSpeculativeSymbolInfo(position, rewritten, SpeculativeBindingOption.BindAsExpression).Symbol;
         return symbol is IMethodSymbol
         {
             IsStatic: true,
-            Name: Psh1222UseSpanBasedConcatAnalyzer.ConcatMethodName,
             ReturnType.SpecialType: SpecialType.System_String,
             ContainingType.SpecialType: SpecialType.System_String,
         };

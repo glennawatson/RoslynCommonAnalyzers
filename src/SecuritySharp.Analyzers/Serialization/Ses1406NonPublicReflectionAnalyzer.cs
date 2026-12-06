@@ -136,8 +136,8 @@ public sealed class Ses1406NonPublicReflectionAnalyzer : DiagnosticAnalyzer
         {
             var argument = arguments[i];
 
-            // A null parameter (an argument that binds to nothing) folds into the type-mismatch path.
-            if (!SymbolEqualityComparer.Default.Equals(argument.Parameter?.Type, bindingFlagsType))
+            // Only an '__arglist' argument lacks a parameter, and no 'System.Type' lookup declares one.
+            if (!SymbolEqualityComparer.Default.Equals(argument.Parameter!.Type, bindingFlagsType))
             {
                 continue;
             }

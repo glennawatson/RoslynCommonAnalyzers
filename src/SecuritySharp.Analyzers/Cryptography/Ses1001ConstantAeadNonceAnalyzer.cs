@@ -98,20 +98,16 @@ public sealed class Ses1001ConstantAeadNonceAnalyzer : DiagnosticAnalyzer
     /// <param name="expression">The nonce argument expression.</param>
     /// <param name="cancellationToken">A token that cancels the operation.</param>
     /// <returns><see langword="true"/> when the nonce is a fixed value.</returns>
+    /// <remarks><see cref="GetCandidateNonce"/> only passes an array creation, a name or a member access.</remarks>
     private static bool IsFixedNonce(SemanticModel model, ExpressionSyntax expression, CancellationToken cancellationToken) =>
-        expression switch
-        {
+        expression is ArrayCreationExpressionSyntax arrayCreation
+
             // An inline 'new byte[N]' has no writes before the call: no initializer means an all-zero
             // buffer, and an initializer is fixed only when every element is a compile-time constant.
-            ArrayCreationExpressionSyntax arrayCreation =>
-                arrayCreation.Initializer is null || InitializerConstants.AreAllConstant(model, arrayCreation.Initializer, cancellationToken),
+            ? arrayCreation.Initializer is null || InitializerConstants.AreAllConstant(model, arrayCreation.Initializer, cancellationToken)
 
             // A reference to a field that is allocated once and reused across every call.
-            IdentifierNameSyntax or MemberAccessExpressionSyntax =>
-                IsStaticReadonlyField(model, expression, cancellationToken),
-
-            _ => false,
-        };
+            : IsStaticReadonlyField(model, expression, cancellationToken);
 
     /// <summary>Returns whether an expression binds to a <c>static readonly</c> field.</summary>
     /// <param name="model">The semantic model.</param>

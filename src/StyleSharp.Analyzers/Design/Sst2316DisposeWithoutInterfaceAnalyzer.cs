@@ -2,6 +2,8 @@
 // Glenn Watson and Contributors licenses this file to you under the MIT license.
 // See the LICENSE file in the project root for full license information.
 
+using System.Runtime.CompilerServices;
+
 namespace StyleSharp.Analyzers;
 
 /// <summary>
@@ -240,19 +242,14 @@ public sealed class Sst2316DisposeWithoutInterfaceAnalyzer : DiagnosticAnalyzer
     /// <param name="methodName">The disposal method name.</param>
     /// <param name="interfaceName">The interface the method should sign up to.</param>
     /// <param name="properties">The interface for the code fix to add, or no properties when adding the interface alone would not compile.</param>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
     private static void Report(
         in SymbolAnalysisContext context,
         IMethodSymbol method,
         INamedTypeSymbol type,
         string methodName,
         string interfaceName,
-        ImmutableDictionary<string, string?> properties)
-    {
-        if (method.Locations is not [var location, ..])
-        {
-            return;
-        }
-
-        context.ReportDiagnostic(Diagnostic.Create(DesignRules.DisposeWithoutInterface, location, properties, type.Name, methodName, interfaceName));
-    }
+        ImmutableDictionary<string, string?> properties) =>
+        // The method is a member of a type declared in source, so it has a source location.
+        context.ReportDiagnostic(Diagnostic.Create(DesignRules.DisposeWithoutInterface, method.Locations[0], properties, type.Name, methodName, interfaceName));
 }

@@ -52,4 +52,31 @@ public class Sst2265FoldFluentCallChainAnalyzerCoverageTests
                 }
             }
             """);
+
+    /// <summary>Verifies a pointer member-access receiver is not treated as a pure dot-access chain.</summary>
+    /// <returns>A task that represents the asynchronous test operation.</returns>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    [Test]
+    public Task PointerMemberAccessReceiverIsCleanAsync() =>
+        new VerifyFluentChain.Test
+        {
+            CompilerDiagnostics = Microsoft.CodeAnalysis.Testing.CompilerDiagnostics.None,
+            TestCode = """
+                using System.Text;
+
+                internal struct NativeHolder
+                {
+                    public StringBuilder Builder;
+                }
+
+                internal class C
+                {
+                    public unsafe void M(NativeHolder* holder)
+                    {
+                        holder->Builder.Append("a");
+                        holder->Builder.Append("b");
+                    }
+                }
+                """,
+        }.RunAsync(CancellationToken.None);
 }

@@ -4,7 +4,6 @@
 
 using System.Collections.Generic;
 using System.Runtime.CompilerServices;
-using System.Threading;
 using System.Threading.Tasks;
 
 using Microsoft.CodeAnalysis.Text;
@@ -44,7 +43,8 @@ public sealed class Sst1118ParameterOnSingleLineCodeFixProvider : CodeFixProvide
         var maximum = ReadMaximumLineLength(context.Document, root.SyntaxTree);
         foreach (var diagnostic in context.Diagnostics)
         {
-            if (BuildCollapse(text, root, diagnostic, maximum).Count == 0)
+            var changes = BuildCollapse(text, root, diagnostic, maximum);
+            if (changes.Count == 0)
             {
                 continue;
             }
@@ -52,7 +52,7 @@ public sealed class Sst1118ParameterOnSingleLineCodeFixProvider : CodeFixProvide
             context.RegisterCodeFix(
                 CodeAction.Create(
                     "Put the parameter on one line",
-                    cancellationToken => CollapseAsync(context.Document, diagnostic, cancellationToken),
+                    _ => Task.FromResult(context.Document.WithText(text.WithChanges(changes))),
                     equivalenceKey: nameof(Sst1118ParameterOnSingleLineCodeFixProvider)),
                 diagnostic);
         }
@@ -66,20 +66,6 @@ public sealed class Sst1118ParameterOnSingleLineCodeFixProvider : CodeFixProvide
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     internal static void RegisterTextChanges(SourceText text, SyntaxNode root, Diagnostic diagnostic, List<TextChange> changes) =>
         changes.AddRange(BuildCollapse(text, root, diagnostic, ReadMaximumLineLength(document: null, root.SyntaxTree)));
-
-    /// <summary>Collapses the reported item onto one line.</summary>
-    /// <param name="document">The document being fixed.</param>
-    /// <param name="diagnostic">The diagnostic to fix.</param>
-    /// <param name="cancellationToken">A token that cancels the operation.</param>
-    /// <returns>The updated document.</returns>
-    private static async Task<Document> CollapseAsync(Document document, Diagnostic diagnostic, CancellationToken cancellationToken)
-    {
-        var root = await document.GetRequiredSyntaxRootAsync(cancellationToken).ConfigureAwait(false);
-        var text = await document.GetTextAsync(cancellationToken).ConfigureAwait(false);
-
-        var changes = BuildCollapse(text, root, diagnostic, ReadMaximumLineLength(document, root.SyntaxTree));
-        return changes.Count == 0 ? document : document.WithText(text.WithChanges(changes));
-    }
 
     /// <summary>Reads the line-length ceiling the collapsed line has to fit inside.</summary>
     /// <param name="document">The document being fixed, when one is available.</param>

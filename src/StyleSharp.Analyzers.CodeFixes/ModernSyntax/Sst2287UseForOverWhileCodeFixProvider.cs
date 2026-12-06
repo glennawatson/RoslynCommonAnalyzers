@@ -29,16 +29,7 @@ public sealed class Sst2287UseForOverWhileCodeFixProvider : CodeFixProvider
     public override async Task RegisterCodeFixesAsync(CodeFixContext context)
     {
         context.CancellationToken.ThrowIfCancellationRequested();
-        if (!context.Document.TryGetSyntaxRoot(out var root))
-        {
-            root = await context.Document.GetRequiredSyntaxRootAsync(context.CancellationToken).ConfigureAwait(false);
-        }
-
-        if (root is null)
-        {
-            return;
-        }
-
+        var root = await context.Document.GetRequiredSyntaxRootAsync(context.CancellationToken).ConfigureAwait(false);
         SemanticModel? model = null;
         foreach (var diagnostic in context.Diagnostics)
         {

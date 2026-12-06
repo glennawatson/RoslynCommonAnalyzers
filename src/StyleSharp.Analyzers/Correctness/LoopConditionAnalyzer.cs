@@ -212,10 +212,8 @@ public sealed class LoopConditionAnalyzer : DiagnosticAnalyzer
             return;
         }
 
-        if (GetFirstIdentifier(condition) is not { } first)
-        {
-            return;
-        }
+        // ReadsOnlyLocals only succeeds when at least one identifier was visited.
+        var first = GetFirstIdentifier(condition)!;
 
         context.ReportDiagnostic(DiagnosticHelper.Create(
             CorrectnessRules.InvariantLoopCondition,
@@ -465,8 +463,7 @@ public sealed class LoopConditionAnalyzer : DiagnosticAnalyzer
         SyntaxKind.LessThanExpression => start < bound,
         SyntaxKind.LessThanOrEqualExpression => start <= bound,
         SyntaxKind.GreaterThanExpression => start > bound,
-        SyntaxKind.GreaterThanOrEqualExpression => start >= bound,
-        _ => true,
+        _ => start >= bound,
     };
 
     /// <summary>Returns whether a for loop's body writes the counter (outside the incrementers).</summary>
@@ -474,9 +471,7 @@ public sealed class LoopConditionAnalyzer : DiagnosticAnalyzer
     /// <param name="counter">The counter's name.</param>
     /// <returns><see langword="true"/> when the body could re-step the counter.</returns>
     private static bool BodyWritesCounter(ForStatementSyntax forStatement, string counter) =>
-        forStatement.Statement is { } body
-            && (!VisitCounterWrite(body, ref counter)
-                || !DescendantTraversalHelper.VisitDescendants<SyntaxNode, string>(body, ref counter, VisitCounterWrite));
+        !DescendantTraversalHelper.VisitDescendants<SyntaxNode, string>(forStatement.Statement, ref counter, VisitCounterWrite);
 
     /// <summary>Continues the walk past a node that does not write the counter.</summary>
     /// <param name="node">The node being visited.</param>
@@ -511,7 +506,8 @@ public sealed class LoopConditionAnalyzer : DiagnosticAnalyzer
             }
         }
 
-        return GetBody(loop) is { } body && ChangesCondition(body, ref condition);
+        var body = GetBody(loop);
+        return ChangesCondition(body, ref condition);
     }
 
     /// <summary>Returns whether a node, or anything beneath it, ends the loop or writes what the condition reads.</summary>
@@ -643,22 +639,14 @@ public sealed class LoopConditionAnalyzer : DiagnosticAnalyzer
     /// <summary>Gets a loop's condition.</summary>
     /// <param name="loop">The loop statement.</param>
     /// <returns>The condition, or <see langword="null"/> when the loop has none.</returns>
-    private static ExpressionSyntax? GetCondition(SyntaxNode loop) => loop switch
-    {
-        WhileStatementSyntax whileStatement => whileStatement.Condition,
-        ForStatementSyntax forStatement => forStatement.Condition,
-        _ => null,
-    };
+    private static ExpressionSyntax? GetCondition(SyntaxNode loop) =>
+        loop is WhileStatementSyntax whileStatement ? whileStatement.Condition : ((ForStatementSyntax)loop).Condition;
 
     /// <summary>Gets a loop's body.</summary>
     /// <param name="loop">The loop statement.</param>
-    /// <returns>The body, or <see langword="null"/> when the loop has none.</returns>
-    private static StatementSyntax? GetBody(SyntaxNode loop) => loop switch
-    {
-        WhileStatementSyntax whileStatement => whileStatement.Statement,
-        ForStatementSyntax forStatement => forStatement.Statement,
-        _ => null,
-    };
+    /// <returns>The body statement.</returns>
+    private static StatementSyntax GetBody(SyntaxNode loop) =>
+        loop is WhileStatementSyntax whileStatement ? whileStatement.Statement : ((ForStatementSyntax)loop).Statement;
 
     /// <summary>The state threaded through the never-stepped scan.</summary>
     /// <param name="Declaration">The for loop's declaration.</param>

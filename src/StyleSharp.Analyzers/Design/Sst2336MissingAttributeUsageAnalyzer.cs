@@ -65,8 +65,7 @@ public sealed class Sst2336MissingAttributeUsageAnalyzer : DiagnosticAnalyzer
             return;
         }
 
-        var location = !type.Locations.IsEmpty ? type.Locations[0] : Location.None;
-        context.ReportDiagnostic(DiagnosticHelper.Create(DesignRules.MissingAttributeUsage, location, type.Name));
+        context.ReportDiagnostic(DiagnosticHelper.Create(DesignRules.MissingAttributeUsage, type.Locations[0], type.Name));
     }
 
     /// <summary>Checks every partial declaration for a written base list before binding any base type.</summary>

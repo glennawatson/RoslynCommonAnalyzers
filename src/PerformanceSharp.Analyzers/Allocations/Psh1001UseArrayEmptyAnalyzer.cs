@@ -2,6 +2,8 @@
 // Glenn Watson and Contributors licenses this file to you under the MIT license.
 // See the LICENSE file in the project root for full license information.
 
+using System.Runtime.CompilerServices;
+
 namespace PerformanceSharp.Analyzers;
 
 /// <summary>
@@ -199,7 +201,9 @@ public sealed class Psh1001UseArrayEmptyAnalyzer : DiagnosticAnalyzer
     /// <returns>The declared return type, or <see langword="null"/> inside anonymous functions or unsupported members.</returns>
     private static TypeSyntax? GetEnclosingReturnType(ReturnStatementSyntax returnStatement)
     {
-        for (SyntaxNode? current = returnStatement.Parent; current is not null; current = current.Parent)
+        // A return statement always sits under a member (a global statement for top-level code), so the walk
+        // returns from the switch before it can run off the root.
+        for (var current = returnStatement.Parent!;; current = current.Parent!)
         {
             switch (current)
             {
@@ -219,8 +223,6 @@ public sealed class Psh1001UseArrayEmptyAnalyzer : DiagnosticAnalyzer
                     return null;
             }
         }
-
-        return null;
     }
 
     /// <summary>Gets the declared type that target-types an expression body.</summary>
@@ -239,14 +241,11 @@ public sealed class Psh1001UseArrayEmptyAnalyzer : DiagnosticAnalyzer
 
     /// <summary>Gets the property or indexer type that owns a get accessor.</summary>
     /// <param name="accessor">The get accessor.</param>
-    /// <returns>The owning member's declared type, or <see langword="null"/>.</returns>
-    private static TypeSyntax? GetAccessorOwnerType(AccessorDeclarationSyntax accessor) =>
-        accessor.Parent?.Parent switch
-        {
-            PropertyDeclarationSyntax property => property.Type,
-            IndexerDeclarationSyntax indexer => indexer.Type,
-            _ => null
-        };
+    /// <returns>The owning member's declared type.</returns>
+    /// <remarks>Events have add and remove accessors only, so a get accessor's list always belongs to a property or an indexer.</remarks>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    private static TypeSyntax GetAccessorOwnerType(AccessorDeclarationSyntax accessor) =>
+        ((BasePropertyDeclarationSyntax)accessor.Parent!.Parent!).Type;
 
     /// <summary>Returns whether an assignment target is exactly the created array type.</summary>
     /// <param name="context">The syntax node analysis context.</param>

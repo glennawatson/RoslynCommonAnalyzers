@@ -38,7 +38,7 @@ public sealed class Sst2284UseIncrementOperatorCodeFixProvider : CodeFixProvider
     /// <returns>Whether the reported shape can be rewritten.</returns>
     private static bool CanRewrite(SyntaxNode root, Diagnostic diagnostic)
     {
-        if (root.FindNode(diagnostic.Location.SourceSpan)?.FirstAncestorOrSelf<AssignmentExpressionSyntax>()is not { } assignment)
+        if (root.FindNode(diagnostic.Location.SourceSpan).FirstAncestorOrSelf<AssignmentExpressionSyntax>()is not { } assignment)
         {
             return false;
         }
@@ -54,7 +54,7 @@ public sealed class Sst2284UseIncrementOperatorCodeFixProvider : CodeFixProvider
     /// <returns>The node to replace, or <see langword="null"/> when the shape no longer matches.</returns>
     private static NodeReplacement? TryRewrite(SyntaxNode root, Diagnostic diagnostic)
     {
-        if (root.FindNode(diagnostic.Location.SourceSpan)?.FirstAncestorOrSelf<AssignmentExpressionSyntax>() is not { } assignment)
+        if (root.FindNode(diagnostic.Location.SourceSpan).FirstAncestorOrSelf<AssignmentExpressionSyntax>() is not { } assignment)
         {
             return null;
         }

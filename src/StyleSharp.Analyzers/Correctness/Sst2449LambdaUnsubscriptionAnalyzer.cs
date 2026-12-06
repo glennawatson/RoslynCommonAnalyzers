@@ -93,7 +93,7 @@ public sealed class Sst2449LambdaUnsubscriptionAnalyzer : DiagnosticAnalyzer
     private static string? GetTargetName(ExpressionSyntax target) => target switch
     {
         IdentifierNameSyntax identifier => identifier.Identifier.ValueText,
-        MemberAccessExpressionSyntax { Name: { } name } => name.Identifier.ValueText,
+        MemberAccessExpressionSyntax memberAccess => memberAccess.Name.Identifier.ValueText,
         _ => null,
     };
 }

@@ -21,5 +21,6 @@ public class Sst2446DiscardedStreamReadCodeFixProviderCoverageTests
     [Arguments("class C { void G() { } void M() { [|G()|]; } }")]
     [Arguments("class C { async System.Threading.Tasks.Task M(System.IO.Stream s, byte[] b) { var n = await [|s.ReadAsync(b, 0, 1)|].ConfigureAwait(false); } }")]
     [Arguments("class C { async System.Threading.Tasks.Task M(System.IO.Stream s, byte[] b) { await [|s.ReadAsync(b, 0, 1)|]; } }")]
+    [Arguments("class C { void M(System.IO.Stream s, byte[] b) { _ = [|s.ReadAsync(b, 0, 1)|].ConfigureAwait(false); } }")]
     public Task UnrelatedCallIsIgnoredAsync(string markedSource) => StaleDiagnosticCodeFixProbe.AssertIgnoredAsync<Sst2446DiscardedStreamReadCodeFixProvider>(markedSource, DiagnosticId);
 }

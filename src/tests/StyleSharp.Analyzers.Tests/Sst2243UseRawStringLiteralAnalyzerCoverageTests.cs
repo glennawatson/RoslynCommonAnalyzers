@@ -3,6 +3,7 @@
 // See the LICENSE file in the project root for full license information.
 
 using System.Runtime.CompilerServices;
+using Microsoft.CodeAnalysis.Testing;
 using Verify = StyleSharp.Analyzers.Tests.CSharpAnalyzerVerifier<StyleSharp.Analyzers.Sst2243UseRawStringLiteralAnalyzer>;
 
 namespace StyleSharp.Analyzers.Tests;
@@ -22,4 +23,17 @@ public class Sst2243UseRawStringLiteralAnalyzerCoverageTests
                ";
             }
             """);
+
+    /// <summary>Verifies an empty trailing line is reported and an unterminated verbatim literal is ignored.</summary>
+    /// <returns>A task representing the asynchronous operation.</returns>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    [Test]
+    public async Task EmptyTrailingLineAndUnterminatedLiteralAreHandledAsync()
+    {
+        await Verify.VerifyAnalyzerAsync(
+            "public class C\n{\n    public string Text = {|SST2243:@\"first\n\"|};\n}\n");
+
+        await new Verify.Test { CompilerDiagnostics = CompilerDiagnostics.None, TestCode = "public class C { public string Text = @\"unterminated" }
+            .RunAsync(CancellationToken.None);
+    }
 }

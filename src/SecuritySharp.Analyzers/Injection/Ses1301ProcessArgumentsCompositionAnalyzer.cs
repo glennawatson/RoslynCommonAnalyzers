@@ -172,15 +172,10 @@ public sealed class Ses1301ProcessArgumentsCompositionAnalyzer : DiagnosticAnaly
     /// <summary>Returns whether a bound method is the <c>Start(string fileName, string arguments)</c> overload.</summary>
     /// <param name="method">The bound <c>Start</c> method.</param>
     /// <returns><see langword="true"/> when its second parameter is a <c>string</c> named <c>arguments</c>.</returns>
+    /// <remarks>The call was matched with at least two arguments, and no <c>Start</c> overload takes a <c>params</c> array, so the bound overload has a second parameter.</remarks>
     private static bool HasStringArgumentsParameter(IMethodSymbol method)
     {
-        var parameters = method.Parameters;
-        if (parameters.Length < 2)
-        {
-            return false;
-        }
-
-        var second = parameters[1];
+        var second = method.Parameters[1];
         return second.Type.SpecialType == SpecialType.System_String
             && string.Equals(second.Name, ArgumentsParameterName, StringComparison.Ordinal);
     }

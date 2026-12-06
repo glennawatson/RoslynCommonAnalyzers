@@ -98,8 +98,10 @@ public sealed class Sst2402StaticFieldWrittenInConstructorAnalyzer : DiagnosticA
                 break;
             }
 
-            case BasePropertyDeclarationSyntax property:
+            default:
             {
+                // The remaining registered kinds are properties, indexers and events.
+                var property = (BasePropertyDeclarationSyntax)context.Node;
                 if (!ModifierListHelper.Contains(property.Modifiers, SyntaxKind.StaticKeyword))
                 {
                     ScanAccessors(context, typeDeclaration, property);
@@ -235,7 +237,7 @@ public sealed class Sst2402StaticFieldWrittenInConstructorAnalyzer : DiagnosticA
         var attributes = field.GetAttributes();
         for (var i = 0; i < attributes.Length; i++)
         {
-            if (attributes[i].AttributeClass?.Name == ThreadStaticAttributeName)
+            if (attributes[i].AttributeClass!.Name == ThreadStaticAttributeName)
             {
                 return true;
             }
@@ -256,13 +258,9 @@ public sealed class Sst2402StaticFieldWrittenInConstructorAnalyzer : DiagnosticA
     /// </remarks>
     private static bool IsUnguarded(AssignmentExpressionSyntax assignment, string name, SyntaxNode scanRoot)
     {
-        for (SyntaxNode? node = assignment; node is not null; node = node.Parent)
+        // The assignment was found inside the scanned body, so walking up always reaches it.
+        for (SyntaxNode node = assignment; node != scanRoot; node = node.Parent!)
         {
-            if (node == scanRoot)
-            {
-                return true;
-            }
-
             if (node is IfStatementSyntax { Condition: { } condition } && IdentifierReferences.MentionsName(condition, name))
             {
                 return false;

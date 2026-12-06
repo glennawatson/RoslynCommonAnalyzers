@@ -52,6 +52,7 @@ public class ThrowGuardPatternsTests
     /// <returns>The assertion task.</returns>
     [Test]
     [Arguments("string.IsNullOrEmpty(x)", "ArgumentException()", "IsNullOrEmpty")]
+    [Arguments("@string.IsNullOrEmpty(x)", "ArgumentException()", "IsNullOrEmpty")]
     [Arguments("String.IsNullOrWhiteSpace(x)", "ArgumentNullException()", "IsNullOrWhiteSpace")]
     [Arguments("System.String.IsNullOrEmpty(x)", "System.ArgumentException()", "IsNullOrEmpty")]
     [Arguments("int.IsNullOrEmpty(x)", "ArgumentException()", null)]

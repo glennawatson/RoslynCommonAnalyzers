@@ -22,6 +22,8 @@ public class Sst2402StaticFieldWrittenInConstructorAnalyzerCoverageTests
                 public static int Y;
                 [System.ThreadStatic]
                 public static int T;
+                [System.Obsolete]
+                public static int Z;
                 public int Inst;
                 public int[] Items = new int[1];
 
@@ -36,11 +38,27 @@ public class Sst2402StaticFieldWrittenInConstructorAnalyzerCoverageTests
                     if (flag)
                     {
                         {|SST2402:Y|} = 1;
+                        {|SST2402:Z|} = 2;
                     }
                 }
             }
             """;
         var test = new VerifyStaticWrite.Test { ReferenceAssemblies = AnalyzerFrameworks.Net90, TestCode = Source };
+        await test.RunAsync(CancellationToken.None);
+    }
+
+    /// <summary>Verifies an orphan method outside a type declaration is ignored under error recovery.</summary>
+    /// <returns>The assertion task.</returns>
+    [Test]
+    public async Task OrphanNamespaceMethodIsIgnoredAsync()
+    {
+        const string Source = """
+            namespace N
+            {
+                void Orphan() { }
+            }
+            """;
+        var test = new VerifyStaticWrite.Test { ReferenceAssemblies = AnalyzerFrameworks.Net90, CompilerDiagnostics = Microsoft.CodeAnalysis.Testing.CompilerDiagnostics.None, TestCode = Source };
         await test.RunAsync(CancellationToken.None);
     }
 }

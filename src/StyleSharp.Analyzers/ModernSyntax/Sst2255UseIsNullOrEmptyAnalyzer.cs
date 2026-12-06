@@ -36,8 +36,7 @@ public sealed class Sst2255UseIsNullOrEmptyAnalyzer : DiagnosticAnalyzer
     {
         context.EnableConcurrentExecution();
         context.ConfigureGeneratedCodeAnalysis(GeneratedCodeAnalysisFlags.None);
-        context.RegisterSyntaxNodeAction(Analyze, SyntaxKind.LogicalOrExpression);
-        context.RegisterSyntaxNodeAction(Analyze, SyntaxKind.LogicalAndExpression);
+        context.RegisterSyntaxNodeAction(Analyze, SyntaxKind.LogicalOrExpression, SyntaxKind.LogicalAndExpression);
     }
 
     /// <summary>Matches the disjunction/conjunction and returns the tested value and whether it is the negated form.</summary>

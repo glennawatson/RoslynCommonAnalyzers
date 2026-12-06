@@ -65,7 +65,8 @@ public sealed class Sst1483VirtualCallInConstructorAnalyzer : DiagnosticAnalyzer
 
         // The syntactic check above reads one declaration; 'sealed' may sit on a different partial half of the
         // same type. The driver has already handed us the constructor's symbol, so confirming costs no bind.
-        if (context.ContainingSymbol?.ContainingType is not { IsSealed: false } containingType)
+        var containingType = context.ContainingSymbol!.ContainingType;
+        if (containingType.IsSealed)
         {
             return;
         }
@@ -264,8 +265,7 @@ public sealed class Sst1483VirtualCallInConstructorAnalyzer : DiagnosticAnalyzer
         {
             IMethodSymbol => IsInvoked(name),
             IPropertySymbol => true,
-            IEventSymbol @event => IsSubscription(name) && !IsBackingFieldAccess(@event, containingType),
-            _ => false,
+            _ => IsSubscription(name) && !IsBackingFieldAccess((IEventSymbol)symbol, containingType),
         };
 
     /// <summary>Returns whether a name is the target of a call rather than a method group.</summary>

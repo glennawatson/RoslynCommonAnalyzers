@@ -58,6 +58,12 @@ public sealed class Sst2450DebugAssertSideEffectAnalyzer : DiagnosticAnalyzer
             SyntaxKind.InvocationExpression);
     }
 
+    /// <summary>Returns whether a method name is one of the <c>Try*</c> mutating operations.</summary>
+    /// <param name="name">The method name.</param>
+    /// <returns><see langword="true"/> for the concurrent and try-mutate members.</returns>
+    internal static bool IsTryMutatingMemberName(string name) =>
+        name is "TryAdd" or "TryRemove" or "TryTake" or "TryPop" or "TryPush" or "TryDequeue" or "TryUpdate";
+
     /// <summary>Reports one Debug.Assert whose condition has a side effect.</summary>
     /// <param name="context">The syntax node context.</param>
     /// <param name="debugType">The lazily resolved <c>System.Diagnostics.Debug</c> type.</param>
@@ -173,12 +179,6 @@ public sealed class Sst2450DebugAssertSideEffectAnalyzer : DiagnosticAnalyzer
     /// <returns><see langword="true"/> for <c>Add</c>, <c>Remove</c>, <c>Pop</c>, <c>Dequeue</c>, or <c>MoveNext</c>.</returns>
     private static bool IsMutatingMemberName(string name) =>
         name is "Add" or "Remove" or "Pop" or "Dequeue" or "MoveNext";
-
-    /// <summary>Returns whether a method name is one of the <c>Try*</c> mutating operations.</summary>
-    /// <param name="name">The method name.</param>
-    /// <returns><see langword="true"/> for the concurrent and try-mutate members.</returns>
-    private static bool IsTryMutatingMemberName(string name) =>
-        name is "TryAdd" or "TryRemove" or "TryTake" or "TryPop" or "TryPush" or "TryDequeue" or "TryUpdate";
 
     /// <summary>Describes a side-effecting node for the diagnostic message.</summary>
     /// <param name="node">The offending node.</param>

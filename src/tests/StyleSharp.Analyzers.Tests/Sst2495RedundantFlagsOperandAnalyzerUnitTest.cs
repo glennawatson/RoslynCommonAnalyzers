@@ -189,4 +189,20 @@ public class Sst2495RedundantFlagsOperandAnalyzerUnitTest
                 public F M(F other) => F.A | other;
             }
             """);
+
+    /// <summary>Verifies a constant that is not an integral value has no bit pattern.</summary>
+    /// <param name="value">The constant value.</param>
+    /// <returns>A task that represents the asynchronous test operation.</returns>
+    [Test]
+    [Arguments("text")]
+    [Arguments(1.5)]
+    [Arguments(null)]
+    public async Task NonIntegralConstantHasNoBitsAsync(object? value)
+    {
+        using (Assert.Multiple())
+        {
+            await Assert.That(Sst2495RedundantFlagsOperandAnalyzer.TryGetBits(value, out var bits)).IsFalse();
+            await Assert.That(bits).IsEqualTo(0UL);
+        }
+    }
 }

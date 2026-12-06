@@ -146,7 +146,7 @@ internal static class ThrowGuardPatterns
         operand = null;
         switch (condition)
         {
-            case IsPatternExpressionSyntax { Pattern: ConstantPatternSyntax { Expression: { } constant } } pattern when constant.IsKind(SyntaxKind.NullLiteralExpression):
+            case IsPatternExpressionSyntax { Pattern: ConstantPatternSyntax constant } pattern when constant.Expression.IsKind(SyntaxKind.NullLiteralExpression):
             {
                 operand = pattern.Expression;
                 return true;
@@ -195,7 +195,7 @@ internal static class ThrowGuardPatterns
     private static bool IsStringReceiver(ExpressionSyntax receiver) => receiver switch
     {
         PredefinedTypeSyntax predefined => predefined.Keyword.IsKind(SyntaxKind.StringKeyword),
-        IdentifierNameSyntax identifier => identifier.Identifier.Text is "string" or "String",
+        IdentifierNameSyntax identifier => identifier.Identifier.ValueText is "string" or "String",
         MemberAccessExpressionSyntax qualified => qualified.Name.Identifier.Text is "String",
         _ => false
     };

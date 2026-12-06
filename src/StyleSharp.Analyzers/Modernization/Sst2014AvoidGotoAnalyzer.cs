@@ -79,7 +79,8 @@ public sealed class Sst2014AvoidGotoAnalyzer : DiagnosticAnalyzer
     /// <returns>The enclosing loop, or <see langword="null"/> when the jump is not inside one.</returns>
     private static SyntaxNode? EnclosingLoop(GotoStatementSyntax statement)
     {
-        for (var current = statement.Parent; current is not null; current = current.Parent)
+        // Every GotoStatementSyntax sits inside a MemberDeclarationSyntax (including GlobalStatementSyntax).
+        for (var current = statement.Parent!;; current = current.Parent!)
         {
             if (current is ForStatementSyntax
                 or ForEachStatementSyntax
@@ -95,7 +96,5 @@ public sealed class Sst2014AvoidGotoAnalyzer : DiagnosticAnalyzer
                 return null;
             }
         }
-
-        return null;
     }
 }

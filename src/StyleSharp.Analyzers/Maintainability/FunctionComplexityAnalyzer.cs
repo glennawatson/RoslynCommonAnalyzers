@@ -395,18 +395,6 @@ public sealed class FunctionComplexityAnalyzer : DiagnosticAnalyzer
             VisitNestedComplexity(node, static (counter, current) => counter.VisitGotoStatementCore(current));
 
         /// <inheritdoc/>
-        public override void VisitSimpleLambdaExpression(SimpleLambdaExpressionSyntax node) =>
-            VisitWithNesting(node, static (counter, current) => counter.VisitSimpleLambdaExpressionCore(current));
-
-        /// <inheritdoc/>
-        public override void VisitParenthesizedLambdaExpression(ParenthesizedLambdaExpressionSyntax node) =>
-            VisitWithNesting(node, static (counter, current) => counter.VisitParenthesizedLambdaExpressionCore(current));
-
-        /// <inheritdoc/>
-        public override void VisitAnonymousMethodExpression(AnonymousMethodExpressionSyntax node) =>
-            VisitWithNesting(node, static (counter, current) => counter.VisitAnonymousMethodExpressionCore(current));
-
-        /// <inheritdoc/>
         public override void VisitInvocationExpression(InvocationExpressionSyntax node)
         {
             if (_methodName is not null
@@ -451,12 +439,7 @@ public sealed class FunctionComplexityAnalyzer : DiagnosticAnalyzer
         /// <inheritdoc/>
         public override void VisitBinaryPattern(BinaryPatternSyntax node)
         {
-            if (!node.IsKind(SyntaxKind.AndPattern) && !node.IsKind(SyntaxKind.OrPattern))
-            {
-                base.VisitBinaryPattern(node);
-                return;
-            }
-
+            // BinaryPatternSyntax only carries AndPattern and OrPattern in C#.
             AddBranch();
             if (!IsSameBinaryPattern(node.Left, node.Kind()))
             {
@@ -570,21 +553,6 @@ public sealed class FunctionComplexityAnalyzer : DiagnosticAnalyzer
         /// <param name="node">The goto statement.</param>
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         private void VisitGotoStatementCore(GotoStatementSyntax node) => base.VisitGotoStatement(node);
-
-        /// <summary>Visits a simple lambda with the current nesting state.</summary>
-        /// <param name="node">The lambda expression.</param>
-        [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        private void VisitSimpleLambdaExpressionCore(SimpleLambdaExpressionSyntax node) => base.VisitSimpleLambdaExpression(node);
-
-        /// <summary>Visits a parenthesized lambda with the current nesting state.</summary>
-        /// <param name="node">The lambda expression.</param>
-        [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        private void VisitParenthesizedLambdaExpressionCore(ParenthesizedLambdaExpressionSyntax node) => base.VisitParenthesizedLambdaExpression(node);
-
-        /// <summary>Visits an anonymous method with the current nesting state.</summary>
-        /// <param name="node">The anonymous method.</param>
-        [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        private void VisitAnonymousMethodExpressionCore(AnonymousMethodExpressionSyntax node) => base.VisitAnonymousMethodExpression(node);
 
         /// <summary>Adds one direct-branch point.</summary>
         private void AddBranch() => BranchingComplexity++;

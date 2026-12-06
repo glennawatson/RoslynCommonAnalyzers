@@ -232,24 +232,21 @@ public sealed class Sst1471MagicNumberAnalyzer : DiagnosticAnalyzer
     /// <param name="parsed">The token's parsed value.</param>
     /// <param name="negated">Whether a unary minus applies.</param>
     /// <param name="value">The converted value.</param>
-    /// <returns><see langword="true"/> when the value is an integral or decimal number.</returns>
+    /// <returns><see langword="true"/>, since every non-real numeric literal converts.</returns>
+    /// <remarks>
+    /// A numeric literal token's value is int, uint, long, ulong, float, double or decimal, and the real types are
+    /// handled by the caller, so decimal is the only type left for the last arm.
+    /// </remarks>
     private static bool TryConvertIntegral(object? parsed, bool negated, out decimal value)
     {
-        decimal? converted = parsed switch
+        var result = parsed switch
         {
             int number => number,
             long number => number,
             uint number => number,
             ulong number => number,
-            decimal number => number,
-            _ => null,
+            _ => (decimal)parsed!,
         };
-
-        if (converted is not { } result)
-        {
-            value = 0M;
-            return false;
-        }
 
         value = negated ? -result : result;
         return true;
@@ -282,7 +279,7 @@ public sealed class Sst1471MagicNumberAnalyzer : DiagnosticAnalyzer
         // `new byte[16]`, `stackalloc char[32]` — the literal is a buffer length.
         ArrayRankSpecifierSyntax => true,
 
-        EqualsValueClauseSyntax initializer => IsNamedStorageInitializer(initializer, node),
+        EqualsValueClauseSyntax initializer => IsNamedStorageInitializer(initializer),
         ExpressionElementSyntax or InitializerExpressionSyntax => IsNamedStorageCollectionElement(node),
         BinaryExpressionSyntax binary => IsShiftDistance(binary, node) || IsCardinalityComparison(binary, node),
         AssignmentExpressionSyntax assignment => IsShiftAssignmentDistance(assignment, node),
@@ -336,15 +333,13 @@ public sealed class Sst1471MagicNumberAnalyzer : DiagnosticAnalyzer
 
     /// <summary>Returns whether the literal is the whole initializer of a named field, local or property.</summary>
     /// <param name="initializer">The initializer clause.</param>
-    /// <param name="node">The unwrapped literal.</param>
     /// <returns><see langword="true"/> when the declaration's identifier names the value.</returns>
     /// <remarks>
     /// Only a bare literal qualifies. <c>var timeout = 500;</c> names the number; <c>var task = Delay(500);</c>
     /// names the task, and leaves 500 unexplained.
     /// </remarks>
-    private static bool IsNamedStorageInitializer(EqualsValueClauseSyntax initializer, ExpressionSyntax node) =>
-        ReferenceEquals(initializer.Value, node)
-            && initializer.Parent is VariableDeclaratorSyntax or PropertyDeclarationSyntax;
+    private static bool IsNamedStorageInitializer(EqualsValueClauseSyntax initializer) =>
+        initializer.Parent is VariableDeclaratorSyntax or PropertyDeclarationSyntax;
 
     /// <summary>Returns whether the literal is the distance of a shift operator.</summary>
     /// <param name="binary">The binary expression.</param>

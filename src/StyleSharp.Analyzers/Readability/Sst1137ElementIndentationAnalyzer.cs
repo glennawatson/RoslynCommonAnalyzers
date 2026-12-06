@@ -85,9 +85,9 @@ public sealed class Sst1137ElementIndentationAnalyzer : DiagnosticAnalyzer
                 break;
             }
 
-            case NamespaceDeclarationSyntax @namespace:
+            default:
             {
-                foreach (var element in @namespace.Members)
+                foreach (var element in ((NamespaceDeclarationSyntax)context.Node).Members)
                 {
                     ProcessElement(context, text, element, ref reference);
                 }

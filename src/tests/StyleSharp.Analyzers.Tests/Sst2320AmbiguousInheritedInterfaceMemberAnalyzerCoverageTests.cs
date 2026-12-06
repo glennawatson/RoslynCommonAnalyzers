@@ -30,7 +30,12 @@ public class Sst2320AmbiguousInheritedInterfaceMemberAnalyzerCoverageTests
                 event EventHandler Changed;
             }
 
-            public interface {|SST2320:ICombined|} : IFirst, ISecond
+            public interface IThird
+            {
+                event EventHandler Changed;
+            }
+
+            public interface {|SST2320:ICombined|} : IFirst, ISecond, IThird
             {
             }
             """);

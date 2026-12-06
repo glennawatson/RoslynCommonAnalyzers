@@ -12,6 +12,41 @@ namespace PerformanceSharp.Analyzers.Tests;
 /// <summary>Coverage tests for the rejection paths of <see cref="Psh1220RedundantLengthArgumentAnalyzer"/>.</summary>
 public class Psh1220RedundantLengthArgumentAnalyzerCoverageTests
 {
+    /// <summary>Verifies a length read through another member is left alone.</summary>
+    /// <returns>A task that represents the asynchronous test operation.</returns>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    [Test]
+    public Task OtherMemberAsLengthIsSilentAsync() =>
+        VerifyAsync(
+            """
+            public static class Holder
+            {
+                public static int Value = 1;
+            }
+
+            public class C
+            {
+                public string M(string text) => text.Substring(0, Holder.Value);
+            }
+            """);
+
+    /// <summary>Verifies a <c>Length</c> that does not resolve, as on an <c>ArraySegment</c>, is left alone.</summary>
+    /// <returns>A task that represents the asynchronous test operation.</returns>
+    [Test]
+    public async Task UnresolvedLengthIsSilentAsync()
+    {
+        const string Source = """
+            using System;
+
+            public class C
+            {
+                public ReadOnlySpan<char> M(ArraySegment<char> segment) => segment.AsSpan(0, segment.Length);
+            }
+            """;
+        var test = new Verify.Test { ReferenceAssemblies = AnalyzerFrameworks.Net90, TestCode = Source, CompilerDiagnostics = Microsoft.CodeAnalysis.Testing.CompilerDiagnostics.None };
+        await test.RunAsync(CancellationToken.None);
+    }
+
     /// <summary>Verifies a slice whose parameters are not two ints is left alone.</summary>
     /// <returns>A task that represents the asynchronous test operation.</returns>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]

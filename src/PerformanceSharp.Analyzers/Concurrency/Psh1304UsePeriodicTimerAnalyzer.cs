@@ -114,17 +114,10 @@ public sealed class Psh1304UsePeriodicTimerAnalyzer : DiagnosticAnalyzer
     /// </remarks>
     private static bool LoopIsBounded(StatementSyntax loopBody)
     {
-        var condition = loopBody.Parent switch
-        {
-            WhileStatementSyntax loop => loop.Condition,
-            DoStatementSyntax loop => loop.Condition,
-            _ => null
-        };
-
-        if (condition is null)
-        {
-            return false;
-        }
+        // TryGetPacedLoopBody only returns the body of a while or do loop.
+        var condition = loopBody.Parent is WhileStatementSyntax whileLoop
+            ? whileLoop.Condition
+            : ((DoStatementSyntax)loopBody.Parent!).Condition;
 
         if (IsRelational(condition))
         {

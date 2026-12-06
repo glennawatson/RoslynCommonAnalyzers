@@ -90,13 +90,8 @@ public sealed class Sst1220NamedArgumentOrderCodeFixProvider : CodeFixProvider
                 return null;
             }
 
-            var position = Sst1220NamedArgumentOrderAnalyzer.ParameterPosition(method, name);
-            if (position < 0)
-            {
-                return null;
-            }
-
-            positions[i] = position;
+            // The call bound to this method, so every argument name is one of its parameters.
+            positions[i] = Sst1220NamedArgumentOrderAnalyzer.ParameterPosition(method, name);
             order[i] = i;
         }
 

@@ -3,6 +3,7 @@
 // See the LICENSE file in the project root for full license information.
 
 using System.Runtime.CompilerServices;
+using Microsoft.CodeAnalysis.Testing;
 using Verify = StyleSharp.Analyzers.Tests.CSharpAnalyzerVerifier<StyleSharp.Analyzers.Sst1461UnusedParameterAnalyzer>;
 
 namespace StyleSharp.Analyzers.Tests;
@@ -49,4 +50,23 @@ public class Sst1461UnusedParameterAnalyzerCoverageTests
                 }
             }
             """);
+
+    /// <summary>Verifies an orphan method outside a type declaration still reports its unread parameter without crashing.</summary>
+    /// <returns>A task representing the asynchronous operation.</returns>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    [Test]
+    public Task MethodOutsideTypeDeclarationReportsUnreadParameterAsync() =>
+        new Verify.Test
+        {
+            CompilerDiagnostics = CompilerDiagnostics.None,
+            TestCode = """
+                namespace Sample
+                {
+                    private void Orphan(int {|SST1461:unused|})
+                    {
+                        System.Console.WriteLine();
+                    }
+                }
+                """,
+        }.RunAsync(CancellationToken.None);
 }

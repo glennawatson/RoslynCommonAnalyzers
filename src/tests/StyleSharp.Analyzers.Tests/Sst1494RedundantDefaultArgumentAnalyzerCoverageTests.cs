@@ -2,7 +2,12 @@
 // Glenn Watson and Contributors licenses this file to you under the MIT license.
 // See the LICENSE file in the project root for full license information.
 
+using System.Linq;
 using System.Runtime.CompilerServices;
+using Microsoft.CodeAnalysis;
+using Microsoft.CodeAnalysis.CSharp;
+using Microsoft.CodeAnalysis.CSharp.Syntax;
+using Microsoft.CodeAnalysis.Testing;
 using RoslynCommon.Analyzers.Tests;
 using Verify = StyleSharp.Analyzers.Tests.CSharpAnalyzerVerifier<StyleSharp.Analyzers.Sst1494RedundantDefaultArgumentAnalyzer>;
 
@@ -57,9 +62,18 @@ public class Sst1494RedundantDefaultArgumentAnalyzerCoverageTests
     [Test]
     public Task NullDefaultIsReportedAndNonConstantIsCleanAsync() =>
         Verify.VerifyAnalyzerAsync("""
+            [System.AttributeUsage(System.AttributeTargets.Parameter)]
+            public sealed class MarkerAttribute : System.Attribute
+            {
+            }
+
             public class C
             {
                 public void Nullable(int x, object value = null)
+                {
+                }
+
+                public void Text(int x, [Marker] string value = "fallback")
                 {
                 }
 
@@ -70,6 +84,9 @@ public class Sst1494RedundantDefaultArgumentAnalyzerCoverageTests
                 public void Run(int variable)
                 {
                     Nullable(1, {|SST1494:null|});
+                    Nullable(1, "kept");
+                    Text(1, null);
+                    Text(1, {|SST1494:"fallback"|});
                     Number(1, variable);
                 }
             }
@@ -115,4 +132,65 @@ public class Sst1494RedundantDefaultArgumentAnalyzerCoverageTests
                 public Expression<Func<int>> Tree() => () => Defaulted(1, 0);
             }
             """);
+
+    /// <summary>Verifies assembly-level calls and speculative-omission fallback shapes are handled.</summary>
+    /// <returns>A task representing the asynchronous operation.</returns>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    [Test]
+    public async Task AssemblyAttributeCallAndOmissionFallbackShapesAreHandledAsync()
+    {
+        await new Verify.Test
+        {
+            CompilerDiagnostics = CompilerDiagnostics.None,
+            TestCode = """
+                [assembly: System.Reflection.AssemblyDescription(Helper.Format({|SST1494:0|}))]
+
+                public static class Helper
+                {
+                    public static string Format(int value = 0) => value.ToString();
+                }
+                """,
+        }.RunAsync(CancellationToken.None);
+
+        var tree = CSharpSyntaxTree.ParseText(
+            """
+            public sealed class Box
+            {
+                public Box(int value = 0)
+                {
+                }
+
+                public void Probe()
+                {
+                    Box box = new(0);
+                    Missing(0);
+                    _ = box;
+                }
+            }
+            """);
+        var compilation = CSharpCompilation.Create(
+            "OmissionProbe",
+            [tree],
+            [MetadataReference.CreateFromFile(typeof(object).Assembly.Location)],
+            new(OutputKind.DynamicallyLinkedLibrary));
+        var model = compilation.GetSemanticModel(tree);
+        var root = await tree.GetRootAsync(CancellationToken.None);
+        var implicitNew = root.DescendantNodes().OfType<ImplicitObjectCreationExpressionSyntax>().Single();
+        var missingCall = root.DescendantNodes().OfType<InvocationExpressionSyntax>().Single();
+
+        await Assert.That(
+            Sst1494RedundantDefaultArgumentAnalyzer.OmissionKeepsTheSameTarget(
+                model,
+                implicitNew,
+                implicitNew.ArgumentList!,
+                0,
+                CancellationToken.None)).IsFalse();
+        await Assert.That(
+            Sst1494RedundantDefaultArgumentAnalyzer.OmissionKeepsTheSameTarget(
+                model,
+                missingCall,
+                missingCall.ArgumentList,
+                0,
+                CancellationToken.None)).IsFalse();
+    }
 }

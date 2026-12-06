@@ -4,6 +4,7 @@
 
 using System.Composition.Hosting;
 using Microsoft.CodeAnalysis;
+using Microsoft.CodeAnalysis.CSharp;
 using Microsoft.CodeAnalysis.CodeActions;
 using Microsoft.CodeAnalysis.CodeFixes;
 using Microsoft.CodeAnalysis.Editing;
@@ -47,5 +48,34 @@ public class Sst2011RecordInstantsInUtcCodeFixProviderTests
         BatchEditRegistration.Register<Sst2011RecordInstantsInUtcCodeFixProvider>(editor, diagnostic, CancellationToken.None);
         var expectedSource = $"class C {{ object M() => {expected ?? expression}; }} class DateTime {{ {members} }}";
         await Assert.That(editor.GetChangedRoot().ToFullString()).IsEqualTo(expectedSource);
+    }
+
+    /// <summary>Verifies clock property lookup rejects missing, non-property, non-public, indexed, and mismatched-staticness members.</summary>
+    /// <returns>A task representing the asynchronous test.</returns>
+    [Test]
+    public async Task GetClockPropertyTypeRejectsNonMatchingShapesAsync()
+    {
+        const string Source = """
+            public class FakeClock
+            {
+                public static int UtcNow => 1;
+                public int InstanceProp => 2;
+                private static int Hidden => 3;
+                public static int Field;
+                public int this[int index] => index;
+            }
+            """;
+        var compilation = CSharpCompilation.Create(
+            nameof(GetClockPropertyTypeRejectsNonMatchingShapesAsync),
+            [CSharpSyntaxTree.ParseText(Source)],
+            [RuntimeMetadataReferences.CoreLibrary]);
+        var type = compilation.GetTypeByMetadataName("FakeClock")!;
+
+        await Assert.That(Sst2011RecordInstantsInUtcCodeFixProvider.GetClockPropertyType(type, "Missing", isStatic: true)).IsNull();
+        await Assert.That(Sst2011RecordInstantsInUtcCodeFixProvider.GetClockPropertyType(type, "Field", isStatic: true)).IsNull();
+        await Assert.That(Sst2011RecordInstantsInUtcCodeFixProvider.GetClockPropertyType(type, "Hidden", isStatic: true)).IsNull();
+        await Assert.That(Sst2011RecordInstantsInUtcCodeFixProvider.GetClockPropertyType(type, "this[]", isStatic: false)).IsNull();
+        await Assert.That(Sst2011RecordInstantsInUtcCodeFixProvider.GetClockPropertyType(type, "InstanceProp", isStatic: true)).IsNull();
+        await Assert.That(Sst2011RecordInstantsInUtcCodeFixProvider.GetClockPropertyType(type, "UtcNow", isStatic: true)).IsNotNull();
     }
 }

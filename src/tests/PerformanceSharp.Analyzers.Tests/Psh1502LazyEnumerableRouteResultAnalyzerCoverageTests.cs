@@ -11,24 +11,27 @@ namespace PerformanceSharp.Analyzers.Tests;
 /// <summary>Coverage tests for the routing-namespace check in <see cref="Psh1502LazyEnumerableRouteResultAnalyzer"/>.</summary>
 public class Psh1502LazyEnumerableRouteResultAnalyzerCoverageTests
 {
-    /// <summary>Verifies a <c>Microsoft.*.Builder</c> namespace that is not the ASP.NET Core one is ignored.</summary>
+    /// <summary>Verifies a <c>Builder</c> namespace that is not the ASP.NET Core one is ignored.</summary>
+    /// <param name="routesNamespace">The namespace declaring the lookalike <c>MapGet</c>.</param>
     /// <returns>A task that represents the asynchronous test operation.</returns>
     [Test]
-    public async Task MicrosoftBuilderNamespaceOutsideAspNetCoreIsIgnoredAsync()
+    [Arguments("Microsoft.Other.Builder")]
+    [Arguments("Outer.Microsoft.AspNetCore.Builder")]
+    public async Task BuilderNamespaceOutsideAspNetCoreIsIgnoredAsync(string routesNamespace)
     {
         var test = new Verify.Test
         {
             ReferenceAssemblies = AnalyzerFrameworks.Net90,
-            TestCode = """
+            TestCode = $$"""
                        using System.Collections.Generic;
                        using System.Linq;
 
                        class C
                        {
-                           void M(List<int> items) => Microsoft.Other.Builder.Routes.MapGet("/", () => items.Where(w => w > 0));
+                           void M(List<int> items) => {{routesNamespace}}.Routes.MapGet("/", () => items.Where(w => w > 0));
                        }
 
-                       namespace Microsoft.Other.Builder
+                       namespace {{routesNamespace}}
                        {
                            static class Routes
                            {

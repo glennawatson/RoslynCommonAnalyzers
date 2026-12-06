@@ -61,7 +61,7 @@ public sealed class Sst1463NameofLiteralAnalyzer : DiagnosticAnalyzer
     /// <returns>Whether the parameter names a property written by the framework JSON writer.</returns>
     private static bool IsJsonWriterPropertyName(IParameterSymbol parameter) =>
         parameter.Name == "propertyName"
-        && parameter.ContainingSymbol?.ContainingType is
+        && parameter.ContainingSymbol.ContainingType is
         {
             MetadataName: "Utf8JsonWriter",
             ContainingType: null,

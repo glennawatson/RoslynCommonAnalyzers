@@ -9,8 +9,9 @@ namespace PerformanceSharp.Analyzers;
 /// visibly bounded by one (PSH1009). Recognized bounds keep the rule false-positive-averse: a
 /// constant or const/static-readonly-field length, a source-declared static getter that only returns
 /// a constant, a <c>Math.Min</c>/<c>Math.Clamp</c> length, a
-/// surrounding conditional expression whose condition compares against a constant, or an
-/// enclosing <c>if</c> whose condition does. Anything that looks bounded is trusted; only a raw
+/// surrounding conditional expression whose condition compares against a constant, an
+/// enclosing <c>if</c> whose condition does, or an earlier <c>if</c> in an enclosing block that
+/// cannot fall through and is taken whenever the same length is above a constant. Anything that looks bounded is trusted; only a raw
 /// data-driven length with no constant in sight is reported.
 /// </summary>
 [DiagnosticAnalyzer(LanguageNames.CSharp)]
@@ -44,7 +45,7 @@ public sealed class Psh1009UnboundedStackallocAnalyzer : DiagnosticAnalyzer
         }
 
         var size = arrayType.RankSpecifiers[0].Sizes[0];
-        if (IsBoundedSize(context, size) || IsGuarded(context, stackallocExpression))
+        if (IsBoundedSize(context, size) || IsGuarded(context, stackallocExpression, size))
         {
             return;
         }
@@ -173,11 +174,12 @@ public sealed class Psh1009UnboundedStackallocAnalyzer : DiagnosticAnalyzer
             : null;
     }
 
-    /// <summary>Returns whether a surrounding conditional or if statement compares against a constant.</summary>
+    /// <summary>Returns whether a surrounding conditional or if statement, or a preceding early exit, bounds the stackalloc.</summary>
     /// <param name="context">The syntax node analysis context.</param>
     /// <param name="stackallocExpression">The stackalloc expression.</param>
-    /// <returns><see langword="true"/> when a constant guard encloses the stackalloc.</returns>
-    private static bool IsGuarded(in SyntaxNodeAnalysisContext context, StackAllocArrayCreationExpressionSyntax stackallocExpression)
+    /// <param name="size">The length expression.</param>
+    /// <returns><see langword="true"/> when a constant guard encloses or precedes the stackalloc.</returns>
+    private static bool IsGuarded(in SyntaxNodeAnalysisContext context, StackAllocArrayCreationExpressionSyntax stackallocExpression, ExpressionSyntax size)
     {
         for (SyntaxNode? current = stackallocExpression; current is not null; current = current.Parent)
         {
@@ -189,6 +191,8 @@ public sealed class Psh1009UnboundedStackallocAnalyzer : DiagnosticAnalyzer
                 case IfStatementSyntax ifStatement when ifStatement.Condition != current
                     && ConditionComparesConstant(context, ifStatement.Condition):
                     return true;
+                case BlockSyntax block when HasPrecedingUpperBoundExit(context, block, current, size):
+                    return true;
                 case MemberDeclarationSyntax or AnonymousFunctionExpressionSyntax or LocalFunctionStatementSyntax:
                     return false;
                 default:
@@ -198,6 +202,93 @@ public sealed class Psh1009UnboundedStackallocAnalyzer : DiagnosticAnalyzer
 
         return false;
     }
+
+    /// <summary>Returns whether an earlier statement in the block leaves when the length is above a constant.</summary>
+    /// <param name="context">The syntax node analysis context.</param>
+    /// <param name="block">The block holding the statement that contains the stackalloc.</param>
+    /// <param name="statement">The statement that contains the stackalloc.</param>
+    /// <param name="size">The length expression.</param>
+    /// <returns><see langword="true"/> for a preceding <c>if (size &gt; C) return;</c> shaped guard.</returns>
+    private static bool HasPrecedingUpperBoundExit(in SyntaxNodeAnalysisContext context, BlockSyntax block, SyntaxNode statement, ExpressionSyntax size)
+    {
+        if (statement is LabeledStatementSyntax)
+        {
+            return false;
+        }
+
+        var statements = block.Statements;
+
+        // The ancestor immediately below a block is one of its statements.
+        for (var index = statements.IndexOf((StatementSyntax)statement) - 1; index >= 0; index--)
+        {
+            // A jump can reach this label without going through any guard before it.
+            if (statements[index] is LabeledStatementSyntax)
+            {
+                return false;
+            }
+
+            // Only a branch that cannot fall through keeps oversized lengths away from the statements after it.
+            if (statements[index] is IfStatementSyntax { Else: null } guard
+                && AlwaysExits(guard.Statement)
+                && RejectsAboveConstant(context, guard.Condition, size))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /// <summary>Returns whether a statement always leaves the enclosing block.</summary>
+    /// <param name="statement">The if statement's body.</param>
+    /// <returns><see langword="true"/> when the statement, or the last statement of its block, is a jump.</returns>
+    private static bool AlwaysExits(StatementSyntax statement)
+    {
+        while (statement is BlockSyntax { Statements.Count: > 0 } block)
+        {
+            statement = block.Statements[block.Statements.Count - 1];
+        }
+
+        return statement is ReturnStatementSyntax
+            or ThrowStatementSyntax
+            or BreakStatementSyntax
+            or ContinueStatementSyntax
+            or GotoStatementSyntax
+            or YieldStatementSyntax { RawKind: (int)SyntaxKind.YieldBreakStatement };
+    }
+
+    /// <summary>Returns whether a condition is true whenever the length is above a constant.</summary>
+    /// <param name="context">The syntax node analysis context.</param>
+    /// <param name="condition">The early-exit condition.</param>
+    /// <param name="size">The length expression.</param>
+    /// <returns><see langword="true"/> for <c>size &gt; C</c>, <c>C &lt; size</c>, <c>size is &gt; C</c>, and <c>||</c>/<c>or</c> combinations holding one.</returns>
+    private static bool RejectsAboveConstant(in SyntaxNodeAnalysisContext context, ExpressionSyntax condition, ExpressionSyntax size) =>
+        condition switch
+        {
+            BinaryExpressionSyntax { RawKind: (int)SyntaxKind.LogicalOrExpression } either
+                => RejectsAboveConstant(context, either.Left, size) || RejectsAboveConstant(context, either.Right, size),
+            BinaryExpressionSyntax { RawKind: (int)SyntaxKind.GreaterThanExpression or (int)SyntaxKind.GreaterThanOrEqualExpression } above
+                => SyntaxFactory.AreEquivalent(above.Left, size, topLevel: false) && context.SemanticModel.GetConstantValue(above.Right, context.CancellationToken).HasValue,
+            BinaryExpressionSyntax { RawKind: (int)SyntaxKind.LessThanExpression or (int)SyntaxKind.LessThanOrEqualExpression } below
+                => SyntaxFactory.AreEquivalent(below.Right, size, topLevel: false) && context.SemanticModel.GetConstantValue(below.Left, context.CancellationToken).HasValue,
+            IsPatternExpressionSyntax pattern => SyntaxFactory.AreEquivalent(pattern.Expression, size, topLevel: false) && PatternRejectsAbove(pattern.Pattern),
+            ParenthesizedExpressionSyntax parenthesized => RejectsAboveConstant(context, parenthesized.Expression, size),
+            _ => false,
+        };
+
+    /// <summary>Returns whether a pattern matches every value above some constant.</summary>
+    /// <param name="pattern">The pattern to inspect.</param>
+    /// <returns><see langword="true"/> for <c>&gt; C</c>, <c>&gt;= C</c>, <c>not &lt;= C</c>, <c>not &lt; C</c>, and <c>or</c> combinations holding one.</returns>
+    private static bool PatternRejectsAbove(PatternSyntax pattern) =>
+        pattern switch
+        {
+            RelationalPatternSyntax relational => relational.OperatorToken.RawKind is (int)SyntaxKind.GreaterThanToken or (int)SyntaxKind.GreaterThanEqualsToken,
+            BinaryPatternSyntax { RawKind: (int)SyntaxKind.OrPattern } either => PatternRejectsAbove(either.Left) || PatternRejectsAbove(either.Right),
+            UnaryPatternSyntax { Pattern: RelationalPatternSyntax negated }
+                => negated.OperatorToken.RawKind is (int)SyntaxKind.LessThanToken or (int)SyntaxKind.LessThanEqualsToken,
+            ParenthesizedPatternSyntax parenthesized => PatternRejectsAbove(parenthesized.Pattern),
+            _ => false,
+        };
 
     /// <summary>Returns whether a condition contains a comparison against a compile-time constant.</summary>
     /// <param name="context">The syntax node analysis context.</param>

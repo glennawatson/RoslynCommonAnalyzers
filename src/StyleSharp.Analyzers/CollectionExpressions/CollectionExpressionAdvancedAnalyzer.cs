@@ -37,8 +37,8 @@ public sealed class CollectionExpressionAdvancedAnalyzer : DiagnosticAnalyzer
     /// <param name="context">The syntax context.</param>
     private static void AnalyzeStackalloc(in SyntaxNodeAnalysisContext context)
     {
-        if (context.Node is not ExpressionSyntax expression
-            || !CollectionExpressionHelper.IsLanguageSupported(expression)
+        var expression = (ExpressionSyntax)context.Node;
+        if (!CollectionExpressionHelper.IsLanguageSupported(expression)
             || !CollectionExpressionAdvancedAnalysis.TryGetStackallocInitializer(expression, out var initializer)
             || initializer.Expressions.Count == 0
             || !CollectionExpressionHelper.TryGetConvertedTypeWithExplicitTarget(context, expression, out var target)
@@ -78,16 +78,14 @@ public sealed class CollectionExpressionAdvancedAnalyzer : DiagnosticAnalyzer
         var local = (LocalDeclarationStatementSyntax)context.Node;
         if (!CollectionExpressionHelper.IsLanguageSupported(local)
             || !CollectionExpressionAdvancedAnalysis.TryGetBuilderSequence(local, out _, out var returnStatement)
-            || local.Declaration.Variables[0].Initializer?.Value is not InvocationExpressionSyntax builderCreation
             || !CollectionExpressionAdvancedAnalysis.HasCollectionBuilderAttribute(context.Compilation)
-            || context.SemanticModel.GetSymbolInfo(builderCreation, context.CancellationToken).Symbol is not IMethodSymbol)
+            || context.SemanticModel.GetSymbolInfo(local.Declaration.Variables[0].Initializer!.Value, context.CancellationToken).Symbol is not IMethodSymbol)
         {
             return;
         }
 
-        var converted = returnStatement.Expression is null
-            ? null
-            : context.SemanticModel.GetTypeInfo(returnStatement.Expression, context.CancellationToken).ConvertedType;
+        // TryGetBuilderSequence only accepts a return carrying the terminal builder conversion call.
+        var converted = context.SemanticModel.GetTypeInfo(returnStatement.Expression!, context.CancellationToken).ConvertedType;
         if (!CollectionExpressionAdvancedAnalysis.IsCollectionExpressionTarget(converted))
         {
             return;

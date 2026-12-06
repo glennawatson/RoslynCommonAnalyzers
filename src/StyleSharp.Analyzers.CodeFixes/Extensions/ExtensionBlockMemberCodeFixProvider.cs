@@ -244,13 +244,14 @@ public sealed class ExtensionBlockMemberCodeFixProvider : CodeFixProvider
     /// <param name="block">The block that already declares this receiver.</param>
     /// <param name="method">The classic extension method being moved.</param>
     /// <param name="member">The method rewritten as a block member.</param>
-    /// <returns>The rewritten class, or <see langword="null"/> when either node is no longer a member.</returns>
+    /// <returns>The rewritten class.</returns>
     /// <remarks>
     /// Both edits are made to the member list in one step. Doing them as two tree rewrites would leave the
     /// second one holding a node from a tree that no longer exists, and it also keeps the blank line that
-    /// separated the two members visible after the first is gone.
+    /// separated the two members visible after the first is gone. The method and the block were both found
+    /// among the class's own members, so both indexes are in range.
     /// </remarks>
-    private static ClassDeclarationSyntax? MergeIntoBlock(
+    private static ClassDeclarationSyntax MergeIntoBlock(
         ClassDeclarationSyntax containingClass,
         TypeDeclarationSyntax block,
         MethodDeclarationSyntax method,
@@ -259,10 +260,6 @@ public sealed class ExtensionBlockMemberCodeFixProvider : CodeFixProvider
         var members = containingClass.Members;
         var methodIndex = members.IndexOf(method);
         var blockIndex = members.IndexOf(block);
-        if (methodIndex < 0 || blockIndex < 0)
-        {
-            return null;
-        }
 
         // The member keeps the position it held relative to the block, so a batch that converts the later
         // method first still leaves the block's members in the order they were declared.
@@ -521,7 +518,8 @@ public sealed class ExtensionBlockMemberCodeFixProvider : CodeFixProvider
         string receiverName,
         string receiverModifiers,
         in TypeParameterSplit split) =>
-        block.ParameterList?.Parameters is { Count: 1 } parameters
+        // The C# parser always attaches a parameter list to an extension block declaration.
+        block.ParameterList!.Parameters is { Count: 1 } parameters
             && parameters[0].Identifier.ValueText == receiverName
             && ReceiverModifierText(parameters[0].Modifiers) == receiverModifiers
             && ExtensionBlockHelper.ReceiverTypeText(block) == receiverText
@@ -619,23 +617,16 @@ public sealed class ExtensionBlockMemberCodeFixProvider : CodeFixProvider
         var placed = new List<TypeParameterConstraintClauseSyntax>(clauses.Count);
         for (var index = 0; index < clauses.Count; index++)
         {
+            // The parser gives every clause at least one constraint, inserting a missing one when none was typed.
             var clause = clauses[index].NormalizeWhitespace();
             var constraints = clause.Constraints;
-            var colon = clause.ColonToken;
-            if (constraints.Count == 0)
-            {
-                colon = colon.WithTrailingTrivia(SyntaxFactory.ElasticMarker);
-            }
-            else
-            {
-                var last = constraints[constraints.Count - 1];
-                constraints = constraints.Replace(last, last.WithTrailingTrivia(SyntaxFactory.ElasticMarker));
-            }
+            var last = constraints[constraints.Count - 1];
+            constraints = constraints.Replace(last, last.WithTrailingTrivia(SyntaxFactory.ElasticMarker));
 
             placed.Add(clause.Update(
                 clause.WhereKeyword.WithLeadingTrivia(SyntaxFactory.ElasticSpace),
                 clause.Name,
-                colon,
+                clause.ColonToken,
                 constraints));
         }
 

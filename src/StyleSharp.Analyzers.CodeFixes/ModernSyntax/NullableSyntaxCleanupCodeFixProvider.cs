@@ -35,17 +35,15 @@ public sealed class NullableSyntaxCleanupCodeFixProvider : CodeFixProvider
     /// <param name="diagnostic">The diagnostic to fix.</param>
     /// <param name="cancellationToken">A token that cancels the operation.</param>
     /// <returns>The updated document.</returns>
+    /// <remarks>The provider only fixes SST2209, SST2210 and SST2211; the last two both remove a directive.</remarks>
     internal static async Task<Document> ApplyAsync(
         Document document,
         SyntaxNode root,
         Diagnostic diagnostic,
         CancellationToken cancellationToken) =>
-        diagnostic.Id switch
-        {
-            "SST2209" => ApplyNullForgiving(document, root, diagnostic),
-            "SST2210" or "SST2211" => await RemoveDirectiveAsync(document, diagnostic, cancellationToken).ConfigureAwait(false),
-            _ => document
-        };
+        diagnostic.Id == ModernSyntaxRules.RemoveUnneededNullForgiving.Id
+            ? ApplyNullForgiving(document, root, diagnostic)
+            : await RemoveDirectiveAsync(document, diagnostic, cancellationToken).ConfigureAwait(false);
 
     /// <summary>Removes a null-forgiving postfix operator.</summary>
     /// <param name="document">The document being fixed.</param>

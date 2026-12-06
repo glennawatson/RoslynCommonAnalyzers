@@ -73,10 +73,9 @@ public sealed class Sst2421ReadonlyGenericFieldWriteAnalyzer : DiagnosticAnalyze
 
     /// <summary>Returns whether a method call could mutate the receiver.</summary>
     /// <param name="method">The resolved method.</param>
-    /// <returns><see langword="true"/> for a non-readonly, non-static instance method that is not an object member.</returns>
+    /// <returns><see langword="true"/> for a method that is not a base object, value-type, or enum member.</returns>
     private static bool Mutates(IMethodSymbol method) =>
-        method is { IsStatic: false, IsReadOnly: false }
-            && method.ContainingType?.SpecialType is not (SpecialType.System_Object or SpecialType.System_ValueType or SpecialType.System_Enum);
+        method.ContainingType.SpecialType is not (SpecialType.System_Object or SpecialType.System_ValueType or SpecialType.System_Enum);
 
     /// <summary>Returns whether a receiver is a readonly field of an unconstrained type parameter.</summary>
     /// <param name="context">The syntax node context.</param>
@@ -86,7 +85,7 @@ public sealed class Sst2421ReadonlyGenericFieldWriteAnalyzer : DiagnosticAnalyze
     private static bool TryGetReadonlyGenericField(in SyntaxNodeAnalysisContext context, ExpressionSyntax receiver, out string name)
     {
         name = string.Empty;
-        if (receiver is not IdentifierNameSyntax and not MemberAccessExpressionSyntax { Expression: ThisExpressionSyntax })
+        if (receiver is not (IdentifierNameSyntax or MemberAccessExpressionSyntax { Expression: ThisExpressionSyntax }))
         {
             return false;
         }

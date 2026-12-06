@@ -151,7 +151,8 @@ public sealed class Sst2464EqualityOperatorOnMutableClassAnalyzer : DiagnosticAn
         var arguments = invocation.ArgumentList.Arguments;
         return arguments.Count == 2
             && ArgumentsNameBothParameters(arguments[0].Expression, arguments[1].Expression, left, right)
-            && model.GetSymbolInfo(invocation, cancellationToken).Symbol is IMethodSymbol { Name: "ReferenceEquals", ContainingType.SpecialType: SpecialType.System_Object };
+            && model.GetSymbolInfo(invocation, cancellationToken).Symbol is IMethodSymbol { Name: "ReferenceEquals" } method
+            && method.ContainingType.SpecialType == SpecialType.System_Object;
     }
 
     /// <summary>Returns whether two expressions are the two operand identifiers, in either order.</summary>

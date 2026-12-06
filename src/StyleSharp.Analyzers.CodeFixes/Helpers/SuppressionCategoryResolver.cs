@@ -19,7 +19,7 @@ internal static class SuppressionCategoryResolver
     private const string DefaultCategory = "Usage";
 
     /// <summary>The diagnostic-id-to-category map, built once from the analyzer assembly.</summary>
-    private static readonly Dictionary<string, string> Categories = BuildCategoryMap();
+    private static readonly Dictionary<string, string> Categories = BuildCategoryMap(typeof(Sst1426PragmaWarningDisableAnalyzer).Assembly);
 
     /// <summary>Returns the category for a diagnostic id, or a neutral default when it is unknown.</summary>
     /// <param name="ruleId">The diagnostic id being suppressed.</param>
@@ -27,37 +27,45 @@ internal static class SuppressionCategoryResolver
     internal static string Resolve(string ruleId) =>
         Categories.TryGetValue(ruleId, out var category) ? category : DefaultCategory;
 
-    /// <summary>Builds the id-to-category map from every <see cref="DiagnosticDescriptor"/> in the analyzer assembly.</summary>
+    /// <summary>Builds the id-to-category map from every <see cref="DiagnosticDescriptor"/> in an assembly.</summary>
+    /// <param name="assembly">The assembly declaring the descriptors.</param>
     /// <returns>The id-to-category map.</returns>
-    private static Dictionary<string, string> BuildCategoryMap()
+    internal static Dictionary<string, string> BuildCategoryMap(Assembly assembly)
     {
         var map = new Dictionary<string, string>(StringComparer.Ordinal);
-        try
+        foreach (var type in LoadableTypes(assembly))
         {
-            var assembly = typeof(Sst1426PragmaWarningDisableAnalyzer).Assembly;
-            foreach (var type in assembly.GetTypes())
+            // Skip each gap a failed load left behind. An open generic type's static fields cannot be read, and
+            // the compiler-generated delegate caches in generic methods are such types; none holds a descriptor.
+            if (type is null || type.ContainsGenericParameters)
             {
-                // An open generic type's static fields cannot be read; compiler-generated delegate caches in
-                // generic methods are such types, and none of them holds a descriptor.
-                if (type.ContainsGenericParameters)
-                {
-                    continue;
-                }
+                continue;
+            }
 
-                foreach (var field in type.GetFields(BindingFlags.Public | BindingFlags.Static))
+            foreach (var field in type.GetFields(BindingFlags.Public | BindingFlags.Static))
+            {
+                if (field.GetValue(null) is DiagnosticDescriptor descriptor)
                 {
-                    if (field.GetValue(null) is DiagnosticDescriptor descriptor)
-                    {
-                        map[descriptor.Id] = descriptor.Category;
-                    }
+                    map[descriptor.Id] = descriptor.Category;
                 }
             }
         }
-        catch (ReflectionTypeLoadException)
-        {
-            // Best effort: unresolved ids fall back to the default category.
-        }
 
         return map;
+    }
+
+    /// <summary>Returns the assembly's types, keeping the ones that loaded when some of them cannot.</summary>
+    /// <param name="assembly">The assembly to read.</param>
+    /// <returns>The types, with <see langword="null"/> in place of each one that failed to load.</returns>
+    private static Type?[] LoadableTypes(Assembly assembly)
+    {
+        try
+        {
+            return assembly.GetTypes();
+        }
+        catch (ReflectionTypeLoadException exception)
+        {
+            return exception.Types;
+        }
     }
 }

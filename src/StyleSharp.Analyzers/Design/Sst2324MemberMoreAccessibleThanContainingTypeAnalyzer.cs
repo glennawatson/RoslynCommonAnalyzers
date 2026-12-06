@@ -271,11 +271,13 @@ public sealed class Sst2324MemberMoreAccessibleThanContainingTypeAnalyzer : Diag
     };
 
     /// <summary>Returns the C# keyword spelling of a caller-set mask for the diagnostic message.</summary>
-    /// <param name="reach">The caller-set mask, always one produced by <see cref="AccessibilityReach"/> or their intersection.</param>
+    /// <param name="reach">
+    /// The caller-set mask, always one produced by <see cref="AccessibilityReach"/> or their intersection, and never
+    /// the full reach: a public container caps nothing, so it never reaches a report.
+    /// </param>
     /// <returns>The keyword text naming the container's effective accessibility.</returns>
     private static string ReachKeyword(int reach) => reach switch
     {
-        FullReach => "public",
         SameAssemblyDerived | OtherAssemblyDerived | SameAssemblyOther => "protected internal",
         SameAssemblyDerived | SameAssemblyOther => "internal",
         SameAssemblyDerived | OtherAssemblyDerived => "protected",
@@ -404,8 +406,9 @@ public sealed class Sst2324MemberMoreAccessibleThanContainingTypeAnalyzer : Diag
     /// </remarks>
     private static bool IsReferencedOutsideDeclaringType(ISymbol member, CancellationToken cancellationToken)
     {
+        // The member came from a type's member list, so it always has a containing type.
         var declaringType = member.ContainingType;
-        if (declaringType?.ContainingType is not { } enclosing)
+        if (declaringType.ContainingType is not { } enclosing)
         {
             return false;
         }
@@ -476,43 +479,28 @@ public sealed class Sst2324MemberMoreAccessibleThanContainingTypeAnalyzer : Diag
     private static bool IsAny(SyntaxNode node, SyntaxNode[] nodes) =>
         ListScan.Any(nodes, node, ReferenceEquals);
 
-    /// <summary>Returns the location of the member's access-modifier keyword, or <see langword="null"/> when it has none.</summary>
+    /// <summary>Returns the location of the member's access-modifier keyword.</summary>
     /// <param name="member">The member whose modifier is wanted.</param>
     /// <param name="cancellationToken">The cancellation token.</param>
-    /// <returns>The modifier keyword's location, or <see langword="null"/>.</returns>
-    private static Location? AccessModifierLocation(ISymbol member, CancellationToken cancellationToken)
+    /// <returns>The modifier keyword's location.</returns>
+    /// <remarks>
+    /// Only called for an authored method, event or nested type declared wider than private. Without an access
+    /// keyword each of those defaults to private, so the first declaration always carries one.
+    /// </remarks>
+    private static Location AccessModifierLocation(ISymbol member, CancellationToken cancellationToken)
     {
-        var references = member.DeclaringSyntaxReferences;
-        for (var i = 0; i < references.Length; i++)
+        var node = member.DeclaringSyntaxReferences[0].GetSyntax(cancellationToken);
+
+        // A field-like event points at its declarator; the modifiers sit on the event declaration two nodes up.
+        var declaration = (MemberDeclarationSyntax)(node is VariableDeclaratorSyntax variable ? variable.Parent!.Parent! : node);
+        var modifiers = declaration.Modifiers;
+        var index = 0;
+        while (modifiers[index].Kind() is not (SyntaxKind.PublicKeyword or SyntaxKind.PrivateKeyword or SyntaxKind.ProtectedKeyword or SyntaxKind.InternalKeyword))
         {
-            var node = references[i].GetSyntax(cancellationToken);
-
-            // A field or field-like event points at its declarator; the modifiers sit on the enclosing
-            // field/event declaration two nodes up.
-            if (node is VariableDeclaratorSyntax variable)
-            {
-                node = variable.Parent?.Parent;
-            }
-
-            if (node is not MemberDeclarationSyntax declaration)
-            {
-                continue;
-            }
-
-            var modifiers = declaration.Modifiers;
-            for (var j = 0; j < modifiers.Count; j++)
-            {
-                if (modifiers[j].Kind() is SyntaxKind.PublicKeyword
-                    or SyntaxKind.PrivateKeyword
-                    or SyntaxKind.ProtectedKeyword
-                    or SyntaxKind.InternalKeyword)
-                {
-                    return modifiers[j].GetLocation();
-                }
-            }
+            index++;
         }
 
-        return null;
+        return modifiers[index].GetLocation();
     }
 
     /// <summary>Identifies names to find and declaring subtrees whose references are excluded.</summary>

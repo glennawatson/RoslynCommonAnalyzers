@@ -61,6 +61,177 @@ public class UnboundedStackallocAnalyzerUnitTest
             """);
     }
 
+    /// <summary>Verifies a preceding early exit bounds the allocation only when it rejects the same length above a constant.</summary>
+    /// <param name="guard">The statement before the allocation.</param>
+    /// <param name="bounded">Whether the guard bounds the allocation.</param>
+    /// <returns>A task representing the asynchronous test.</returns>
+    [Test]
+    [Arguments("if (value.Length is < Minimum or > Maximum) { return 0; }", true)]
+    [Arguments("if (value.Length > Maximum) { return 0; }", true)]
+    [Arguments("if (value.Length >= 21) return 0;", true)]
+    [Arguments("if (Maximum < value.Length) throw new ArgumentException();", true)]
+    [Arguments("if (enabled || value.Length > Maximum) { Log(); return 0; }", true)]
+    [Arguments("if (value.Length is not <= Maximum) return 0;", true)]
+    [Arguments("if ((value.Length > Maximum)) { return 0; }", true)]
+    [Arguments("if (value.Length > Maximum || enabled) { return 0; }", true)]
+    [Arguments("if (value.Length is > Maximum or < Minimum) { return 0; }", true)]
+    [Arguments("if (value.Length is (> Maximum)) { return 0; }", true)]
+    [Arguments("if (value.Length > Maximum) { goto End; }", true)]
+    [Arguments("if (value.Length is not < 21) { { return 0; } }", true)]
+    [Arguments("if (value.Length > Maximum) { { } }", false)]
+    [Arguments("if (other.Length is > Maximum) { return 0; }", false)]
+    [Arguments("if (value.Length is not > Maximum) { return 0; }", false)]
+    [Arguments("if (value.Length is not 5) { return 0; }", false)]
+    [Arguments("if (value.Length is int) { return 0; }", false)]
+    [Arguments("if (value.Length > Maximum == enabled) { return 0; }", false)]
+    [Arguments("if (value.Length < Minimum) { return 0; }", false)]
+    [Arguments("if (value.Length is < Minimum) { return 0; }", false)]
+    [Arguments("if (value.Length > limit) { return 0; }", false)]
+    [Arguments("if (other.Length > Maximum) { return 0; }", false)]
+    [Arguments("if (enabled && value.Length > Maximum) { return 0; }", false)]
+    [Arguments("if (value.Length > Maximum) { Log(); }", false)]
+    [Arguments("if (value.Length > Maximum) { return 0; } else { Log(); }", false)]
+    [Arguments("if (value.Length > Maximum) { }", false)]
+    [Arguments("Log();", false)]
+    public Task PrecedingEarlyExitGuardsUseTheirBoundHeuristicAsync(string guard, bool bounded)
+    {
+        var allocation = bounded ? "stackalloc byte[value.Length]" : "{|PSH1009:stackalloc byte[value.Length]|}";
+        return VerifyNet90Async($$"""
+            using System;
+            class C
+            {
+                const int Minimum = 3;
+                const int Maximum = 20;
+                static void Log() { }
+                int M(ReadOnlySpan<char> value, ReadOnlySpan<char> other, int limit, bool enabled)
+                {
+                    {{guard}}
+                    Span<byte> buffer = {{allocation}};
+                    return buffer.Length;
+                End:
+                    return -1;
+                }
+            }
+            """);
+    }
+
+    /// <summary>Verifies a jump to a label before the allocation does not count as an early exit.</summary>
+    /// <param name="statement">The statement following the label.</param>
+    /// <returns>A task representing the asynchronous test.</returns>
+    [Test]
+    [Arguments("")]
+    [Arguments("Console.WriteLine(length);")]
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    public Task JumpPastGuardDoesNotBoundAllocationAsync(string statement) =>
+        VerifyNet90Async($$"""
+            using System;
+            class C
+            {
+                int M(int length)
+                {
+                    if (length > 20) { goto Allocate; }
+                Allocate:
+                    {{statement}}
+                    return ({|PSH1009:stackalloc byte[length]|}).Length;
+                }
+            }
+            """);
+
+    /// <summary>Verifies an early exit bounds allocations in nested blocks and loops after it, but not allocations before it.</summary>
+    /// <returns>A task representing the asynchronous test.</returns>
+    [Test]
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    public Task PrecedingEarlyExitGuardCoversLaterNestedStatementsOnlyAsync() =>
+        VerifyNet90Async(
+            """
+            using System;
+            class C
+            {
+                int M(int length, int count)
+                {
+                    Span<byte> before = {|PSH1009:stackalloc byte[length]|};
+                    var total = before.Length;
+                    for (var i = 0; i < count; i++)
+                    {
+                        if (length > 64)
+                        {
+                            continue;
+                        }
+
+                        Span<byte> buffer = stackalloc byte[length];
+                        total += buffer.Length;
+                    }
+
+                    if (length > 32) { return total; }
+                    {
+                        Span<byte> nested = stackalloc byte[length];
+                        total += nested.Length;
+                    }
+
+                    return total;
+                }
+            }
+            """);
+
+    /// <summary>Verifies <c>break</c> and <c>yield break</c> early exits bound the allocations after them.</summary>
+    /// <returns>A task representing the asynchronous test.</returns>
+    [Test]
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    public Task BreakAndYieldBreakEarlyExitsBoundLaterAllocationsAsync() =>
+        VerifyNet90Async(
+            """
+            using System;
+            using System.Collections.Generic;
+            class C
+            {
+                int Loop(int length)
+                {
+                    var total = 0;
+                    while (total < 10)
+                    {
+                        if (length > 64) { break; }
+                        Span<byte> buffer = stackalloc byte[length];
+                        total += buffer.Length;
+                    }
+
+                    return total;
+                }
+
+                IEnumerable<int> Iterate(int length)
+                {
+                    if (length > 64) { yield break; }
+                    int size;
+                    {
+                        Span<byte> buffer = stackalloc byte[length];
+                        size = buffer.Length;
+                    }
+
+                    yield return size;
+                }
+
+                static int Measure(int length)
+                {
+                    if (length > 64) throw new ArgumentOutOfRangeException(nameof(length));
+                    Span<byte> buffer = stackalloc byte[length];
+                    return buffer.Length;
+                }
+            }
+            """);
+
+    /// <summary>Verifies a stackalloc outside any member, in an assembly attribute argument, is still reported.</summary>
+    /// <returns>A task representing the asynchronous test.</returns>
+    [Test]
+    public Task AllocationInAssemblyAttributeIsReportedAsync()
+    {
+        var test = new Verify.Test
+        {
+            ReferenceAssemblies = AnalyzerFrameworks.Net90,
+            CompilerDiagnostics = CompilerDiagnostics.None,
+            TestCode = "[assembly: System.Obsolete({|PSH1009:stackalloc byte[length]|})]",
+        };
+        return test.RunAsync(CancellationToken.None);
+    }
+
     /// <summary>Verifies size expressions distinguish constants and trusted calls from mutable lengths.</summary>
     /// <param name="size">The allocation size expression.</param>
     /// <param name="bounded">Whether the current rule treats the expression as bounded.</param>

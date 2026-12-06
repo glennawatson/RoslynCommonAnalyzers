@@ -625,6 +625,13 @@ internal static class ModernSyntaxRules
         "Use TimeSpan.Zero for a zero duration",
         "A TimeSpan factory with a single zero argument produces the same duration regardless of the unit.");
 
+    /// <summary>SST2294: A counted for loop spreads its stop test and counter step across its header and body.</summary>
+    public static readonly DiagnosticDescriptor KeepForCounterInHeader = Create(
+        "SST2294",
+        "Keep a for loop's counter in its header",
+        "Keep the stop test and update for '{0}' in the 'for' header",
+        "A counted for loop is easier to read when its header both tests and advances the counter it declares.");
+
     /// <summary>The SST2287 rule description.</summary>
     private const string UseForOverWhileDescription =
         "A variable declared immediately above a while loop, tested by its condition, stepped by the loop's last "

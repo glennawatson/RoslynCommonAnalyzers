@@ -106,12 +106,16 @@ public sealed class Psh1307VolatileInterlockedFieldAnalyzer : DiagnosticAnalyzer
     /// <remarks>The node comes from a scan of the type, so the walk always reaches a type declaration.</remarks>
     private static bool IsDirectlyInType(SyntaxNode node, TypeDeclarationSyntax type)
     {
-        for (var current = node.Parent!;; current = current.Parent!)
+        var current = node.Parent!;
+
+        while (true)
         {
             if (current is TypeDeclarationSyntax found)
             {
                 return found == type;
             }
+
+            current = current.Parent!;
         }
     }
 

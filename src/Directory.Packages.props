@@ -6,7 +6,7 @@
   </PropertyGroup>
 
   <PropertyGroup Label="Shared Version Variables">
-    <SharpAnalyzersVersion>5.3.1</SharpAnalyzersVersion>
+    <SharpAnalyzersVersion>5.5.0</SharpAnalyzersVersion>
   </PropertyGroup>
 
   <ItemGroup Label="Roslyn">

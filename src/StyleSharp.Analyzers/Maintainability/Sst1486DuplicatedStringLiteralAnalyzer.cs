@@ -251,7 +251,9 @@ public sealed class Sst1486DuplicatedStringLiteralAnalyzer : DiagnosticAnalyzer
             // A literal always sits inside an attribute, a statement or a member (a global statement counts as one),
             // and each of those ends the walk, so it never climbs past the root.
             SyntaxNode previous = literal;
-            for (var current = literal.Parent!;; current = current.Parent!)
+            var current = literal.Parent!;
+
+            while (true)
             {
                 switch (current)
                 {
@@ -276,6 +278,7 @@ public sealed class Sst1486DuplicatedStringLiteralAnalyzer : DiagnosticAnalyzer
                 }
 
                 previous = current;
+                current = current.Parent!;
             }
         }
 

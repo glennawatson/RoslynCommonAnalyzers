@@ -212,12 +212,16 @@ public sealed class Ses1004GuidAsSecretAnalyzer : DiagnosticAnalyzer
         // A call that bound cleanly names only parameters it has, so the search always finds one.
         if (argument.NameColon is { Name.Identifier.ValueText: var name })
         {
-            for (var i = 0;; i++)
+            var i = 0;
+
+            while (true)
             {
                 if (parameters[i].Name == name)
                 {
                     return parameters[i];
                 }
+
+                i++;
             }
         }
 

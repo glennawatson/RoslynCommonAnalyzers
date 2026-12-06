@@ -196,13 +196,17 @@ public sealed class Psh1223UseCompositeFormatCodeFixProvider : CodeFixProvider
 
         // Only one existing name can collide with each candidate, so the type's finite member names run
         // out after at most that many candidates and the loop always returns from inside.
-        for (var suffix = FirstNumberedSuffix;; suffix++)
+        var suffix = FirstNumberedSuffix;
+
+        while (true)
         {
             var candidate = baseName + suffix.ToString(System.Globalization.CultureInfo.InvariantCulture);
             if (!existing.Contains(candidate))
             {
                 return candidate;
             }
+
+            suffix++;
         }
     }
 

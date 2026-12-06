@@ -80,7 +80,9 @@ public sealed class Sst2014AvoidGotoAnalyzer : DiagnosticAnalyzer
     private static SyntaxNode? EnclosingLoop(GotoStatementSyntax statement)
     {
         // Every GotoStatementSyntax sits inside a MemberDeclarationSyntax (including GlobalStatementSyntax).
-        for (var current = statement.Parent!;; current = current.Parent!)
+        var current = statement.Parent!;
+
+        while (true)
         {
             if (current is ForStatementSyntax
                 or ForEachStatementSyntax
@@ -95,6 +97,8 @@ public sealed class Sst2014AvoidGotoAnalyzer : DiagnosticAnalyzer
             {
                 return null;
             }
+
+            current = current.Parent!;
         }
     }
 }

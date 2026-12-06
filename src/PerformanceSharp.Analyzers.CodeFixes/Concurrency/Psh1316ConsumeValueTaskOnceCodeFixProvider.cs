@@ -86,7 +86,9 @@ public sealed class Psh1316ConsumeValueTaskOnceCodeFixProvider : CodeFixProvider
     {
         // The identifier binds to a local, so it sits under a member (a global statement for top-level code), a
         // lambda or a local function, and the walk returns there before it can run off the root.
-        for (var current = node.Parent!;; current = current.Parent!)
+        var current = node.Parent!;
+
+        while (true)
         {
             if (LoopBody(current) is { } body)
             {
@@ -97,6 +99,8 @@ public sealed class Psh1316ConsumeValueTaskOnceCodeFixProvider : CodeFixProvider
             {
                 return null;
             }
+
+            current = current.Parent!;
         }
     }
 

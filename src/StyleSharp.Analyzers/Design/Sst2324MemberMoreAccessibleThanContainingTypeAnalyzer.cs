@@ -482,25 +482,27 @@ public sealed class Sst2324MemberMoreAccessibleThanContainingTypeAnalyzer : Diag
     /// <summary>Returns the location of the member's access-modifier keyword.</summary>
     /// <param name="member">The member whose modifier is wanted.</param>
     /// <param name="cancellationToken">The cancellation token.</param>
-    /// <returns>The modifier keyword's location.</returns>
-    /// <remarks>
-    /// Only called for an authored method, event or nested type declared wider than private. Without an access
-    /// keyword each of those defaults to private, so the first declaration always carries one.
-    /// </remarks>
-    private static Location AccessModifierLocation(ISymbol member, CancellationToken cancellationToken)
+    /// <returns>The modifier keyword's location, or <see langword="null"/> if none was written.</returns>
+    private static Location? AccessModifierLocation(ISymbol member, CancellationToken cancellationToken)
     {
-        var node = member.DeclaringSyntaxReferences[0].GetSyntax(cancellationToken);
-
-        // A field-like event points at its declarator; the modifiers sit on the event declaration two nodes up.
-        var declaration = (MemberDeclarationSyntax)(node is VariableDeclaratorSyntax variable ? variable.Parent!.Parent! : node);
-        var modifiers = declaration.Modifiers;
-        var index = 0;
-        while (modifiers[index].Kind() is not (SyntaxKind.PublicKeyword or SyntaxKind.PrivateKeyword or SyntaxKind.ProtectedKeyword or SyntaxKind.InternalKeyword))
+        // A partial type may specify its accessibility on a later declaration.
+        foreach (var reference in member.DeclaringSyntaxReferences)
         {
-            index++;
+            var node = reference.GetSyntax(cancellationToken);
+
+            // A field-like event points at its declarator; the modifiers sit on the event declaration two nodes up.
+            var declaration = (MemberDeclarationSyntax)(node is VariableDeclaratorSyntax variable ? variable.Parent!.Parent! : node);
+            foreach (var modifier in declaration.Modifiers)
+            {
+                if (modifier.Kind() is SyntaxKind.PublicKeyword or SyntaxKind.PrivateKeyword or SyntaxKind.ProtectedKeyword or SyntaxKind.InternalKeyword)
+                {
+                    return modifier.GetLocation();
+                }
+            }
         }
 
-        return modifiers[index].GetLocation();
+        // Roslyn represents an extension block as a public nested type even though no modifier is written.
+        return null;
     }
 
     /// <summary>Identifies names to find and declaring subtrees whose references are excluded.</summary>

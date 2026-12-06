@@ -56,7 +56,7 @@ public sealed class Sst2101ExplicitCollectionExpressionAnalyzer : DiagnosticAnal
             || initializer!.Expressions.Count == 0
             || HasComplexElement(initializer)
             || !HasAcceptedTarget(context, expression, targets)
-            || ChangesOverloadResolution(context, expression, initializer!))
+            || ChangesOverloadResolution(context, expression, initializer))
         {
             return;
         }

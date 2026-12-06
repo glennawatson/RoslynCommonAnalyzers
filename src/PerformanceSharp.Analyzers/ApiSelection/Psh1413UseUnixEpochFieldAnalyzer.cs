@@ -137,7 +137,8 @@ public sealed class Psh1413UseUnixEpochFieldAnalyzer : DiagnosticAnalyzer
             return;
         }
 
-        var arguments = creation.ArgumentList!.Arguments;
+        var argumentList = creation.ArgumentList!;
+        var arguments = argumentList.Arguments;
         for (var i = 0; i < arguments.Count; i++)
         {
             if (arguments[i].NameColon is not null)
@@ -157,7 +158,7 @@ public sealed class Psh1413UseUnixEpochFieldAnalyzer : DiagnosticAnalyzer
         var model = context.SemanticModel;
         if (model.GetSymbolInfo(creation, context.CancellationToken).Symbol is not IMethodSymbol { MethodKind: MethodKind.Constructor } constructor
             || GetEpochTypeName(constructor.ContainingType, dateTime, dateTimeOffset) is not { } typeName
-            || !IsEpochArgumentList(model, constructor, creation.ArgumentList!, context.CancellationToken))
+            || !IsEpochArgumentList(model, constructor, argumentList, context.CancellationToken))
         {
             return;
         }

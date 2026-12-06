@@ -255,12 +255,16 @@ public sealed class Psh1415UseConcreteTypeAnalyzer : DiagnosticAnalyzer
     /// <remarks>A local declaration always sits under a member, a global statement for top-level code, so the walk always returns.</remarks>
     private static SyntaxNode FindScope(SyntaxNode node)
     {
-        for (var current = node.Parent!;; current = current.Parent!)
+        var current = node.Parent!;
+
+        while (true)
         {
             if (current is MemberDeclarationSyntax or AnonymousFunctionExpressionSyntax or LocalFunctionStatementSyntax)
             {
                 return current;
             }
+
+            current = current.Parent!;
         }
     }
 

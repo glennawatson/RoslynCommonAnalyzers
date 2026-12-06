@@ -339,7 +339,7 @@ public sealed class Sst1445UnnecessaryUsingDirectiveAnalyzer : DiagnosticAnalyze
                 }
 
                 var directive = _entries[i].Directive;
-                var display = _entries[i].AliasName ?? directive.NamespaceOrType!.ToString();
+                var display = _entries[i].AliasName ?? directive.NamespaceOrType.ToString();
                 context.ReportDiagnostic(DiagnosticHelper.Create(
                     MaintainabilityRules.UnnecessaryUsingDirective,
                     directive.SyntaxTree,
@@ -435,11 +435,8 @@ public sealed class Sst1445UnnecessaryUsingDirectiveAnalyzer : DiagnosticAnalyze
                 return true;
             }
 
-            // Roslyn's parser always populates NamespaceOrType on a UsingDirectiveSyntax.
             cancellationToken.ThrowIfCancellationRequested();
-            var target = directive.NamespaceOrType!;
-
-            var symbol = model.GetSymbolInfo(target, cancellationToken).Symbol;
+            var symbol = model.GetSymbolInfo(directive.NamespaceOrType, cancellationToken).Symbol;
             if (!directive.StaticKeyword.IsKind(SyntaxKind.None))
             {
                 if (symbol is not INamedTypeSymbol type)

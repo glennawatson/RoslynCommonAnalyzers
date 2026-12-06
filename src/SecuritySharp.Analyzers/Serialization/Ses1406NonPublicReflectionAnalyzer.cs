@@ -146,7 +146,7 @@ public sealed class Ses1406NonPublicReflectionAnalyzer : DiagnosticAnalyzer
             // a null constant as zero, so a matched BindingFlags argument never needs a separate null guard.
             var constant = model.GetConstantValue(argument.Value.Syntax, cancellationToken);
             if (constant.HasValue
-                && (Convert.ToInt64(constant.Value, CultureInfo.InvariantCulture) & GetNonPublicBit(bindingFlagsType!)) != 0)
+                && (Convert.ToInt64(constant.Value, CultureInfo.InvariantCulture) & GetNonPublicBit(bindingFlagsType)) != 0)
             {
                 return true;
             }

@@ -43,7 +43,9 @@ public sealed class ExceptionHandlingAnalyzer : DiagnosticAnalyzer
     {
         // A statement always sits inside a member, and a global statement counts as one, so the walk always
         // stops at a boundary before it could climb past the root.
-        for (var node = throwStatement.Parent!;; node = node.Parent!)
+        var node = throwStatement.Parent!;
+
+        while (true)
         {
             switch (node)
             {
@@ -54,6 +56,7 @@ public sealed class ExceptionHandlingAnalyzer : DiagnosticAnalyzer
                 case AnonymousFunctionExpressionSyntax or LocalFunctionStatementSyntax or MemberDeclarationSyntax:
                     return null;
             }
+            node = node.Parent!;
         }
     }
 

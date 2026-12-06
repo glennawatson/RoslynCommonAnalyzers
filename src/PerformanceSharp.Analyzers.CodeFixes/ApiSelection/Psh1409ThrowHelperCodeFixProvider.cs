@@ -102,7 +102,9 @@ public sealed class Psh1409ThrowHelperCodeFixProvider : CodeFixProvider
     private static bool IsStaticContext(IfStatementSyntax ifStatement)
     {
         // Every statement sits under a type or the compilation unit, and both return below, so the walk never runs off the root.
-        for (var current = ifStatement.Parent!;; current = current.Parent!)
+        var current = ifStatement.Parent!;
+
+        while (true)
         {
             switch (current)
             {
@@ -116,9 +118,9 @@ public sealed class Psh1409ThrowHelperCodeFixProvider : CodeFixProvider
                     return property.Modifiers.Any(SyntaxKind.StaticKeyword);
                 case BaseTypeDeclarationSyntax or CompilationUnitSyntax:
                     return true;
-                default:
-                    continue;
             }
+
+            current = current.Parent!;
         }
     }
 

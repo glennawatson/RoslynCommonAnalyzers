@@ -225,7 +225,9 @@ public sealed class Psh1316ConsumeValueTaskOnceAnalyzer : DiagnosticAnalyzer
     /// <remarks>A statement always sits under a member or a global statement, so the walk always stops at one of the checks.</remarks>
     private static SyntaxNode? NearestEnclosingLoop(SyntaxNode node)
     {
-        for (var current = node.Parent!;; current = current.Parent!)
+        var current = node.Parent!;
+
+        while (true)
         {
             if (current is ForStatementSyntax or ForEachStatementSyntax or WhileStatementSyntax or DoStatementSyntax)
             {
@@ -236,6 +238,8 @@ public sealed class Psh1316ConsumeValueTaskOnceAnalyzer : DiagnosticAnalyzer
             {
                 return null;
             }
+
+            current = current.Parent!;
         }
     }
 

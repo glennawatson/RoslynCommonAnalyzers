@@ -413,7 +413,9 @@ public sealed class Sst1484ShadowedDeclarationAnalyzer : DiagnosticAnalyzer
     private static bool IsInStaticContext(SyntaxNode declaration)
     {
         // TryGetShadowedMember already found an enclosing TypeDeclarationSyntax, so the climb always stops there.
-        for (var current = declaration.Parent!;; current = current.Parent!)
+        var current = declaration.Parent!;
+
+        while (true)
         {
             switch (current)
             {
@@ -446,6 +448,7 @@ public sealed class Sst1484ShadowedDeclarationAnalyzer : DiagnosticAnalyzer
                 case TypeDeclarationSyntax:
                     return false;
             }
+            current = current.Parent!;
         }
     }
 

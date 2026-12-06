@@ -13,6 +13,37 @@ namespace StyleSharp.Analyzers.Tests;
 /// <summary>Unit tests for SST2324 (a member declared more accessible than its containing type).</summary>
 public class Sst2324MemberMoreAccessibleThanContainingTypeAnalyzerUnitTest
 {
+    /// <summary>Verifies a generic extension block is not reported as a nested type with an accessibility modifier.</summary>
+    /// <returns>A task representing the asynchronous test.</returns>
+    [Test]
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    public Task GenericExtensionBlockHasNoModifierToNarrowAsync() => Verify.VerifyAnalyzerAsync(
+        """
+        internal static class Extensions
+        {
+            extension<T>(T value)
+            {
+                internal T Identity() => value;
+            }
+        }
+        """);
+
+    /// <summary>Verifies accessibility is reported on the partial declaration that specifies it.</summary>
+    /// <returns>A task representing the asynchronous test.</returns>
+    [Test]
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    public Task FindsModifierOnLaterPartialDeclarationAsync() => Verify.VerifyAnalyzerAsync(
+        """
+        internal partial class Outer
+        {
+            partial class Nested { }
+        }
+        internal partial class Outer
+        {
+            {|SST2324:public|} partial class Nested { }
+        }
+        """);
+
     /// <summary>Verifies invalid top-level accessibility does not prevent a wider source member from being examined.</summary>
     /// <returns>A task representing the asynchronous operation.</returns>
     [Test]

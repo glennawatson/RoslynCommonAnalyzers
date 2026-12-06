@@ -138,7 +138,9 @@ internal static class CompletionGuard
     /// <remarks>A block's only child nodes are its statements, so the walk always reaches <paramref name="child"/>.</remarks>
     private static bool PrecedingStatementsProve(SyntaxList<StatementSyntax> statements, SyntaxNode child, ExpressionSyntax target)
     {
-        for (var i = 0;; i++)
+        var i = 0;
+
+        while (true)
         {
             var statement = statements[i];
             if (statement == child)
@@ -150,6 +152,8 @@ internal static class CompletionGuard
             {
                 return true;
             }
+
+            i++;
         }
     }
 

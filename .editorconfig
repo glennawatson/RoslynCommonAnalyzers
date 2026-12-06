@@ -1385,7 +1385,7 @@ dotnet_diagnostic.SST2290.severity = suggestion # Test a nullable value with a n
 dotnet_diagnostic.SST2291.severity = suggestion # Match a character span against a string pattern
 dotnet_diagnostic.SST2292.severity = suggestion # Use TimeSpan.Zero for a zero duration
 dotnet_diagnostic.SST2293.severity = suggestion # Use the direct operating-system check
-dotnet_diagnostic.SST2294.severity = warning # Keep the stop test and counter update in the for header
+dotnet_diagnostic.SST2294.severity = error # Keep the stop test and counter update in the for header
 # Design
 dotnet_diagnostic.SST2300.severity = error # A class implements IDisposable but builds only half of the disposal pattern
 dotnet_diagnostic.SST2301.severity = error # A class implementing IEquatable<T> for itself can still be derived from

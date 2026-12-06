@@ -156,14 +156,13 @@
     <PackageReference Include="PublicApiSharp.Analyzers" PrivateAssets="all" />
   </ItemGroup>
 
-  <!-- A project referencing the package it produces is a restore cycle, so it skips its own. -->
+  <!-- The package projects own the public IDs and cannot reference themselves. Analyzer projects use distinct IDs and can dogfood their published package. -->
   <PropertyGroup>
     <SelfAnalyze Condition="'$(SelfAnalyze)' == ''">true</SelfAnalyze>
-    <OwnPackageId Condition="$(MSBuildProjectName.EndsWith('.Analyzers')) Or $(MSBuildProjectName.EndsWith('.Analyzers.Packages'))">$(MSBuildProjectName.Replace('.Packages', ''))</OwnPackageId>
+    <OwnPackageId Condition="$(MSBuildProjectName.EndsWith('.Analyzers.Packages'))">$(MSBuildProjectName.Replace('.Packages', ''))</OwnPackageId>
   </PropertyGroup>
 
   <ItemGroup Condition="'$(SelfAnalyze)' == 'true'">
-    <PackageReference Include="StyleSharp.Analyzers" PrivateAssets="all" Condition="'$(OwnPackageId)' != 'StyleSharp.Analyzers'" />
     <PackageReference Include="PerformanceSharp.Analyzers" PrivateAssets="all" Condition="'$(OwnPackageId)' != 'PerformanceSharp.Analyzers'" />
     <PackageReference Include="SecuritySharp.Analyzers" PrivateAssets="all" Condition="'$(OwnPackageId)' != 'SecuritySharp.Analyzers'" />
   </ItemGroup>

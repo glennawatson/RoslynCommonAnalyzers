@@ -1,5 +1,13 @@
 <Project>
 
+  <!-- Build the compiler's StyleSharp slot first so the other projects run the analyzer from this checkout. -->
+  <ItemGroup Condition="'$(SelfAnalyze)' == 'true' And '$(MSBuildProjectName)' != 'StyleSharp.Analyzers.Roslyn512'">
+    <ProjectReference Include="$(MSBuildThisFileDirectory)StyleSharp.Analyzers.Roslyn512/StyleSharp.Analyzers.Roslyn512.csproj"
+                      ReferenceOutputAssembly="false"
+                      OutputItemType="Analyzer"
+                      PrivateAssets="all" />
+  </ItemGroup>
+
   <!-- Fuzz tests run on net11.0 only. -->
   <Target Name="ExcludeFuzzTestsFromSecondaryTargetFramework"
           BeforeTargets="CoreCompile"

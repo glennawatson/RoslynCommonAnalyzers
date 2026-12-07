@@ -7,6 +7,12 @@ using System.Text;
 
 using Microsoft.CodeAnalysis.Formatting;
 
+#if ROSLYN_5_OR_GREATER
+using ParsedExtensionBlockSyntax = Microsoft.CodeAnalysis.CSharp.Syntax.ExtensionBlockDeclarationSyntax;
+#else
+using ParsedExtensionBlockSyntax = Microsoft.CodeAnalysis.CSharp.Syntax.TypeDeclarationSyntax;
+#endif
+
 namespace StyleSharp.Analyzers;
 
 /// <summary>Moves a classic <c>this</c>-parameter extension method into an <c>extension(Receiver) { … }</c> block (SST1703, SST1705).</summary>
@@ -148,32 +154,30 @@ public sealed class ExtensionBlockMemberCodeFixProvider : CodeFixProvider
     /// <param name="trailing">The block's trailing trivia.</param>
     /// <returns>The populated block.</returns>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    private static TypeDeclarationSyntax IntroduceBlock(
-        TypeDeclarationSyntax block,
+    private static ParsedExtensionBlockSyntax IntroduceBlock(
+        ParsedExtensionBlockSyntax block,
         MethodDeclarationSyntax member,
         in SyntaxTriviaList leading,
-        in SyntaxTriviaList trailing) =>
+        in SyntaxTriviaList trailing)
+    {
 #if ROSLYN_5_OR_GREATER
-        block is ExtensionBlockDeclarationSyntax extension
-            ? extension.Update(
-                extension.AttributeLists,
-                extension.Modifiers,
-                extension.Keyword.WithLeadingTrivia(leading),
-                extension.TypeParameterList,
-                extension.ParameterList,
-                extension.ConstraintClauses,
-                extension.OpenBraceToken,
-                extension.Members.Add(member),
-                extension.CloseBraceToken.WithTrailingTrivia(trailing),
-                extension.SemicolonToken)
-            : block.AddMembers(member)
-                .WithLeadingTrivia(leading)
-                .WithTrailingTrivia(trailing);
+        return block.Update(
+            block.AttributeLists,
+            block.Modifiers,
+            block.Keyword.WithLeadingTrivia(leading),
+            block.TypeParameterList,
+            block.ParameterList,
+            block.ConstraintClauses,
+            block.OpenBraceToken,
+            block.Members.Add(member),
+            block.CloseBraceToken.WithTrailingTrivia(trailing),
+            block.SemicolonToken);
 #else
-        block.AddMembers(member)
+        return block.AddMembers(member)
             .WithLeadingTrivia(leading)
             .WithTrailingTrivia(trailing);
 #endif
+    }
 
     /// <summary>Builds the documentation the opened block carries.</summary>
     /// <param name="receiverType">The receiver type the block extends.</param>
@@ -566,7 +570,7 @@ public sealed class ExtensionBlockMemberCodeFixProvider : CodeFixProvider
     /// constraints are attached afterwards rather than written into the text, so that the formatter rather
     /// than this decides where they sit: a line break written into the text it leaves at column zero.
     /// </remarks>
-    private static TypeDeclarationSyntax? ParseExtensionBlock(
+    private static ParsedExtensionBlockSyntax? ParseExtensionBlock(
         TypeSyntax receiverType,
         string receiverName,
         string receiverModifiers,
@@ -576,8 +580,10 @@ public sealed class ExtensionBlockMemberCodeFixProvider : CodeFixProvider
         var typeParameters = RenderTypeParameters(split.BlockTypeParameters);
         var parsed = SyntaxFactory.ParseMemberDeclaration(
             $"extension{typeParameters}({prefix}{receiverType} {receiverName})\n{{\n}}\n");
-        if (parsed is not TypeDeclarationSyntax block
+        if (parsed is not ParsedExtensionBlockSyntax block
+#if !ROSLYN_5_OR_GREATER
             || !ExtensionBlockHelper.IsExtensionBlock(block)
+#endif
             || parsed.ContainsDiagnostics)
         {
             return null;
@@ -591,19 +597,17 @@ public sealed class ExtensionBlockMemberCodeFixProvider : CodeFixProvider
         var parameterList = block.ParameterList!.WithCloseParenToken(block.ParameterList.CloseParenToken.WithTrailingTrivia(SyntaxFactory.ElasticMarker));
         var constraints = Elastic(split.BlockConstraints);
 #if ROSLYN_5_OR_GREATER
-        return block is ExtensionBlockDeclarationSyntax extension
-            ? extension.Update(
-                extension.AttributeLists,
-                extension.Modifiers,
-                extension.Keyword,
-                extension.TypeParameterList,
-                parameterList,
-                constraints,
-                extension.OpenBraceToken,
-                extension.Members,
-                extension.CloseBraceToken,
-                extension.SemicolonToken)
-            : block.WithParameterList(parameterList).WithConstraintClauses(constraints);
+        return block.Update(
+            block.AttributeLists,
+            block.Modifiers,
+            block.Keyword,
+            block.TypeParameterList,
+            parameterList,
+            constraints,
+            block.OpenBraceToken,
+            block.Members,
+            block.CloseBraceToken,
+            block.SemicolonToken);
 #else
         return block.WithParameterList(parameterList).WithConstraintClauses(constraints);
 #endif

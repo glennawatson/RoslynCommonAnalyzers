@@ -2,6 +2,8 @@
 // Glenn Watson and Contributors licenses this file to you under the MIT license.
 // See the LICENSE file in the project root for full license information.
 
+using Microsoft.CodeAnalysis.Operations;
+
 namespace PerformanceSharp.Analyzers;
 
 /// <summary>
@@ -267,14 +269,83 @@ public sealed class Psh1009UnboundedStackallocAnalyzer : DiagnosticAnalyzer
         {
             BinaryExpressionSyntax { RawKind: (int)SyntaxKind.LogicalOrExpression } either
                 => RejectsAboveConstant(context, either.Left, size) || RejectsAboveConstant(context, either.Right, size),
-            BinaryExpressionSyntax { RawKind: (int)SyntaxKind.GreaterThanExpression or (int)SyntaxKind.GreaterThanOrEqualExpression } above
-                => SyntaxFactory.AreEquivalent(above.Left, size, topLevel: false) && context.SemanticModel.GetConstantValue(above.Right, context.CancellationToken).HasValue,
-            BinaryExpressionSyntax { RawKind: (int)SyntaxKind.LessThanExpression or (int)SyntaxKind.LessThanOrEqualExpression } below
-                => SyntaxFactory.AreEquivalent(below.Right, size, topLevel: false) && context.SemanticModel.GetConstantValue(below.Left, context.CancellationToken).HasValue,
+            BinaryExpressionSyntax { RawKind: (int)SyntaxKind.GreaterThanExpression or (int)SyntaxKind.GreaterThanOrEqualExpression
+                or (int)SyntaxKind.LessThanExpression or (int)SyntaxKind.LessThanOrEqualExpression } comparison
+                => ComparisonRejectsAboveConstant(context, comparison, size),
             IsPatternExpressionSyntax pattern => SyntaxFactory.AreEquivalent(pattern.Expression, size, topLevel: false) && PatternRejectsAbove(pattern.Pattern),
             ParenthesizedExpressionSyntax parenthesized => RejectsAboveConstant(context, parenthesized.Expression, size),
             _ => false,
         };
+
+    /// <summary>Recognizes upper-bound comparisons on the length itself or on its unsigned representation.</summary>
+    /// <param name="context">The syntax node analysis context.</param>
+    /// <param name="comparison">The early-exit comparison.</param>
+    /// <param name="size">The stack allocation length.</param>
+    /// <returns>True when the comparison rejects the specified length above an upper bound.</returns>
+    private static bool ComparisonRejectsAboveConstant(in SyntaxNodeAnalysisContext context, BinaryExpressionSyntax comparison, ExpressionSyntax size)
+    {
+        var reversed = comparison.Kind() is SyntaxKind.LessThanExpression or SyntaxKind.LessThanOrEqualExpression;
+        var operand = reversed ? comparison.Right : comparison.Left;
+        var bound = reversed ? comparison.Left : comparison.Right;
+        if (SyntaxFactory.AreEquivalent(operand, size, topLevel: false))
+        {
+            return context.SemanticModel.GetConstantValue(bound, context.CancellationToken).HasValue;
+        }
+
+        operand = ExpressionShapes.WalkDownParentheses(operand);
+        if (operand is CheckedExpressionSyntax overflowContext)
+        {
+            operand = ExpressionShapes.WalkDownParentheses(overflowContext.Expression);
+        }
+
+        return operand is CastExpressionSyntax cast
+            && SyntaxFactory.AreEquivalent(ExpressionShapes.WalkDownParentheses(cast.Expression), ExpressionShapes.WalkDownParentheses(size), topLevel: false)
+            && UnsignedComparisonRejectsAboveConstant(context, comparison, reversed);
+    }
+
+    /// <summary>Checks that the cast preserves all nonnegative lengths and the comparison rejects oversized ones.</summary>
+    /// <param name="context">The syntax node analysis context.</param>
+    /// <param name="comparison">The early-exit comparison.</param>
+    /// <param name="reversed">Whether the cast is on the right.</param>
+    /// <returns>True when the unsigned comparison bounds the length.</returns>
+    private static bool UnsignedComparisonRejectsAboveConstant(in SyntaxNodeAnalysisContext context, BinaryExpressionSyntax comparison, bool reversed)
+    {
+        if (context.SemanticModel.GetOperation(comparison, context.CancellationToken) is not IBinaryOperation { OperatorMethod: null } operation)
+        {
+            return false;
+        }
+
+        var comparedLength = reversed ? operation.RightOperand : operation.LeftOperand;
+        if (comparedLength is IConversionOperation { IsImplicit: true } promotion)
+        {
+            comparedLength = promotion.Operand;
+        }
+
+        if (comparedLength is not IConversionOperation { OperatorMethod: null, Type.SpecialType: SpecialType.System_UInt32, Operand.Type.SpecialType: SpecialType.System_Int32 })
+        {
+            return false;
+        }
+
+        var comparedBound = reversed ? operation.LeftOperand : operation.RightOperand;
+        return IsUnsignedUpperBound(comparison.Kind(), comparedBound.ConstantValue.Value);
+    }
+
+    /// <summary>Checks whether an unsigned comparison excludes any nonnegative lengths.</summary>
+    /// <param name="comparisonKind">The comparison operator.</param>
+    /// <param name="constant">The constant after numeric promotion, or null for a nonconstant expression.</param>
+    /// <returns>True for a nonnegative integral bound that excludes the largest signed length.</returns>
+    private static bool IsUnsignedUpperBound(SyntaxKind comparisonKind, object? constant)
+    {
+        // A larger constant can reject negative lengths without limiting positive ones.
+        var largestBound = comparisonKind is SyntaxKind.GreaterThanExpression or SyntaxKind.LessThanExpression ? int.MaxValue - 1 : int.MaxValue;
+        return constant switch
+        {
+            uint value => value <= (uint)largestBound,
+            long value => value >= 0 && value <= largestBound,
+            ulong value => value <= (ulong)largestBound,
+            _ => false,
+        };
+    }
 
     /// <summary>Returns whether a pattern matches every value above some constant.</summary>
     /// <param name="pattern">The pattern to inspect.</param>

@@ -192,6 +192,35 @@ public class ModernSyntaxReadabilityAnalysisTests
         await Assert.That(ModernSyntaxReadabilityAnalysis.TryGetTupleSwapCandidate(local, CreateModel(tree), CancellationToken.None, out _, out _)).IsEqualTo(expected);
     }
 
+#if ROSLYN_5_9_OR_GREATER
+    /// <summary>Checks that only type parameters that cannot be ref-like can use a tuple to swap values.</summary>
+    /// <param name="constraint">The constraint on the swapped type parameter.</param>
+    /// <param name="expected">Whether a tuple can hold values of the type parameter.</param>
+    /// <param name="cancellationToken">The token that cancels the test.</param>
+    /// <returns>The assertion task.</returns>
+    [Test]
+    [Arguments("", true)]
+    [Arguments("where T : allows ref struct", false)]
+    public async Task GenericSwapRequiresTupleCompatibleTypeAsync(string constraint, bool expected, CancellationToken cancellationToken)
+    {
+        var tree = CSharpSyntaxTree.ParseText(
+            $$"""
+                class C
+                {
+                    void M<T>(T left, T right) {{constraint}}
+                    {
+                        var temporary = left;
+                        left = right;
+                        right = temporary;
+                    }
+                }
+                """,
+            cancellationToken: cancellationToken);
+        var local = (await tree.GetRootAsync(cancellationToken)).DescendantNodes().OfType<LocalDeclarationStatementSyntax>().First();
+        await Assert.That(ModernSyntaxReadabilityAnalysis.TryGetTupleSwapCandidate(local, CreateModel(tree), cancellationToken, out _, out _)).IsEqualTo(expected);
+    }
+#endif
+
     /// <summary>Checks similar encoding calls do not pass the exact UTF-8 binding check.</summary>
     /// <param name="expression">The candidate invocation.</param>
     /// <param name="expected">Whether it is the supported framework call.</param>

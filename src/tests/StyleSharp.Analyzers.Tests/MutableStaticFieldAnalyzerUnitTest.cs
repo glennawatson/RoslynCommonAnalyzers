@@ -170,11 +170,11 @@ public class MutableStaticFieldAnalyzerUnitTest
         await test.RunAsync(CancellationToken.None);
     }
 
-    /// <summary>Verifies constants, private fields, and per-thread state are not shared mutable state.</summary>
+    /// <summary>Verifies constants, private fields, and per-thread state are ignored, but unrelated attributes do not exempt fields.</summary>
     /// <returns>A task that represents the asynchronous test operation.</returns>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     [Test]
-    public Task ConstantsPrivateFieldsAndThreadStaticAreCleanAsync() =>
+    public Task ConstantsPrivateFieldsAndThreadStaticAreExemptAsync() =>
         VerifyMutableStatic.VerifyAnalyzerAsync(
             """
             using System;
@@ -187,6 +187,12 @@ public class MutableStaticFieldAnalyzerUnitTest
 
                 [ThreadStatic]
                 public static int Current;
+
+                [ThreadStaticAttribute]
+                public static int Previous;
+
+                [Obsolete]
+                public static int {|SST1499:Shared|};
 
                 public int Next() => ++_counter + Current;
             }

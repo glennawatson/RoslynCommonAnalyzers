@@ -115,6 +115,81 @@ public class UnboundedStackallocAnalyzerUnitTest
             """);
     }
 
+    /// <summary>Verifies that an unsigned comparison bounds a signed length only when oversized values cannot reach the allocation.</summary>
+    /// <param name="guard">The statement before the allocation.</param>
+    /// <param name="bounded">Whether the guard bounds the allocation.</param>
+    /// <param name="cancellationToken">The token that cancels verification.</param>
+    /// <returns>A task representing the asynchronous test.</returns>
+    [Test]
+    [Arguments("if ((uint)length > MaxSize) { throw new ArgumentOutOfRangeException(nameof(length)); }", true)]
+    [Arguments("if (128u < unchecked((uint)(length))) return 0;", true)]
+    [Arguments("if ((UInt32)length >= 129L) return 0;", true)]
+    [Arguments("if (129UL <= ((uint)length)) return 0;", true)]
+    [Arguments("if (enabled || (uint)length > MaxSize) return 0;", true)]
+    [Arguments("if ((uint)other > MaxSize) return 0;", false)]
+    [Arguments("if ((uint)length > MaxSize) Console.WriteLine(length);", false)]
+    [Arguments("if (enabled && (uint)length > MaxSize) return 0;", false)]
+    [Arguments("if ((uint)length > other) return 0;", false)]
+    [Arguments("if ((uint)length < MaxSize) return 0;", false)]
+    [Arguments("if ((ushort)length > MaxSize) return 0;", false)]
+    [Arguments("if ((uint)length > -1L) return 0;", false)]
+    [Arguments("if ((uint)length > int.MaxValue) return 0;", false)]
+    [Arguments("if ((uint)length >= 0x8000_0000u) return 0;", false)]
+    public async Task PrecedingUnsignedRangeGuardBoundsSameLengthAsync(string guard, bool bounded, CancellationToken cancellationToken)
+    {
+        var allocation = bounded ? "stackalloc byte[length]" : "{|PSH1009:stackalloc byte[length]|}";
+        var test = new Verify.Test
+        {
+            ReferenceAssemblies = AnalyzerFrameworks.Net90,
+            TestCode = $$"""
+                using System;
+                class C
+                {
+                    static int M(int length, int other, bool enabled)
+                    {
+                        const int MaxSize = 128;
+                        {{guard}}
+                        Span<byte> buffer = {{allocation}};
+                        return buffer.Length;
+                    }
+                }
+                """,
+        };
+        await test.RunAsync(cancellationToken);
+    }
+
+    /// <summary>Verifies that an overloaded comparison cannot stand in for a numeric upper bound.</summary>
+    /// <param name="cancellationToken">The token that cancels verification.</param>
+    /// <returns>A task representing the asynchronous test.</returns>
+    [Test]
+    public async Task PrecedingUnsignedGuardWithOverloadedComparisonIsReportedAsync(CancellationToken cancellationToken)
+    {
+        var test = new Verify.Test
+        {
+            ReferenceAssemblies = AnalyzerFrameworks.Net90,
+            TestCode = """
+                using System;
+
+                class C
+                {
+                    readonly struct Limit
+                    {
+                        public static bool operator >(uint length, Limit limit) => false;
+                        public static bool operator <(uint length, Limit limit) => false;
+                    }
+
+                    int M(int length, Limit limit)
+                    {
+                        if ((uint)length > limit) return 0;
+                        Span<byte> buffer = {|PSH1009:stackalloc byte[length]|};
+                        return buffer.Length;
+                    }
+                }
+                """,
+        };
+        await test.RunAsync(cancellationToken);
+    }
+
     /// <summary>Verifies a jump to a label before the allocation does not count as an early exit.</summary>
     /// <param name="statement">The statement following the label.</param>
     /// <returns>A task representing the asynchronous test.</returns>

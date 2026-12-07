@@ -244,6 +244,141 @@ public class ReadonlyMutableStructFieldAnalyzerUnitTest
             }
             """);
 
+    /// <summary>Verifies a writable <c>readonly ref</c> field is clean, because its members run on the referenced value.</summary>
+    /// <param name="declaration">The ref struct declaration line.</param>
+    /// <param name="accessibility">The field's accessibility.</param>
+    /// <returns>A task representing the asynchronous operation.</returns>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    [Test]
+    [Arguments("internal readonly ref struct CounterView", "private")]
+    [Arguments("internal readonly ref struct CounterView", "internal")]
+    [Arguments("internal ref struct CounterView", "private")]
+    [Arguments("internal ref struct CounterView", "public")]
+    public Task WritableReadonlyRefFieldIsCleanAsync(string declaration, string accessibility) =>
+        VerifyReadonlyMutableStructField.VerifyAnalyzerAsync(
+            $$"""
+            internal struct Counter
+            {
+                internal int Count { readonly get; private set; }
+
+                internal void Increment() => Count++;
+            }
+
+            {{declaration}}
+            {
+                {{accessibility}} readonly ref Counter _counter;
+
+                internal CounterView(ref Counter counter) => _counter = ref counter;
+
+                internal void Increment() => _counter.Increment();
+
+                internal Counter Copy() => _counter;
+            }
+            """);
+
+    /// <summary>Verifies the case from issue 193: a primary constructor feeding a writable ref field in a readonly ref struct.</summary>
+    /// <returns>A task representing the asynchronous operation.</returns>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    [Test]
+    public Task ReadonlyRefStructPrimaryConstructorRefFieldIsCleanAsync() =>
+        VerifyReadonlyMutableStructField.VerifyAnalyzerAsync(
+            """
+            internal struct Counter
+            {
+                internal int Count { readonly get; private set; }
+
+                internal void Increment() => Count++;
+            }
+
+            internal readonly ref struct CounterView(ref Counter counter)
+            {
+                private readonly ref Counter _counter = ref counter;
+
+                internal void Increment() => _counter.Increment();
+            }
+            """);
+
+    /// <summary>Verifies each writable ref declarator in one declaration is clean while a value field beside it is still judged.</summary>
+    /// <returns>A task representing the asynchronous operation.</returns>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    [Test]
+    public Task SeveralWritableRefDeclaratorsAreCleanAsync() =>
+        VerifyReadonlyMutableStructField.VerifyAnalyzerAsync(
+            """
+            internal struct Counter
+            {
+                public int Field;
+
+                internal void Increment() => Field++;
+            }
+
+            internal ref struct Pair
+            {
+                private readonly Counter {|SST1456:_value|};
+                private readonly ref Counter _first, _second;
+
+                internal void Increment()
+                {
+                    _first.Increment();
+                    _second.Increment();
+                    _value.Increment();
+                }
+            }
+            """);
+
+    /// <summary>Verifies a <c>readonly ref readonly</c> field still reports when a mutating call copies the referenced value.</summary>
+    /// <param name="accessibility">The field's accessibility.</param>
+    /// <returns>A task representing the asynchronous operation.</returns>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    [Test]
+    [Arguments("private")]
+    [Arguments("internal")]
+    public Task ReadonlyRefReadonlyFieldWithCopyingUseIsReportedAsync(string accessibility) =>
+        VerifyReadonlyMutableStructField.VerifyAnalyzerAsync(
+            $$"""
+            internal struct Counter
+            {
+                public int Field;
+
+                internal void Increment() => Field++;
+            }
+
+            internal readonly ref struct CounterView
+            {
+                {{accessibility}} readonly ref readonly Counter {|SST1456:_counter|};
+
+                internal CounterView(ref Counter counter) => _counter = ref counter;
+
+                internal void Increment() => _counter.Increment();
+            }
+            """);
+
+    /// <summary>Verifies a private <c>readonly ref readonly</c> field used only through readonly members is clean.</summary>
+    /// <returns>A task representing the asynchronous operation.</returns>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    [Test]
+    public Task ReadonlyRefReadonlyFieldWithReadonlyUseIsCleanAsync() =>
+        VerifyReadonlyMutableStructField.VerifyAnalyzerAsync(
+            """
+            internal struct Counter
+            {
+                public int Field;
+
+                internal readonly int Peek() => Field;
+
+                internal void Increment() => Field++;
+            }
+
+            internal readonly ref struct CounterView
+            {
+                private readonly ref readonly Counter _counter;
+
+                internal CounterView(ref Counter counter) => _counter = ref counter;
+
+                internal int Value => _counter.Peek() + _counter.Field;
+            }
+            """);
+
     /// <summary>Verifies readonly structs and framework structs are clean.</summary>
     /// <returns>A task representing the asynchronous operation.</returns>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]

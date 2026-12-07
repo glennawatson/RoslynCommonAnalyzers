@@ -508,6 +508,48 @@ public class MaintainabilityRulesSst1400ToSst1499Members2FuzzTests
         }
         """,
         """
+        private struct Tally#
+        {
+            internal int Count;
+
+            internal readonly int Peek() => Count;
+
+            internal void Increment() => Count++;
+        }
+
+        private readonly ref struct TallyView#(ref Tally# tally)
+        {
+            private readonly ref Tally# _tally = ref tally;
+
+            internal void Increment() => _tally.Increment();
+
+            internal Tally# Snapshot() => _tally;
+        }
+
+        private ref struct TallyPair#
+        {
+            internal readonly ref Tally# First, Second;
+            private readonly ref readonly Tally# _copied;
+            private readonly ref readonly Tally# _peeked;
+
+            internal TallyPair#(ref Tally# first, ref Tally# second)
+            {
+                First = ref first;
+                Second = ref second;
+                _copied = ref first;
+                _peeked = ref second;
+            }
+
+            internal int Touch()
+            {
+                First.Increment();
+                Second.Increment();
+                _copied.Increment();
+                return _peeked.Peek();
+            }
+        }
+        """,
+        """
         public class StaticWithProtectedMember#
         {
             protected static int Shared#;

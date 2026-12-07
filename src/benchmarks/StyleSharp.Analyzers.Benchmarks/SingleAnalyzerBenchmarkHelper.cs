@@ -51,6 +51,14 @@ internal static class SingleAnalyzerBenchmarkHelper
     internal static Task<int> RunCompilerBaselineAsync(SingleAnalyzerBenchmarkState state) =>
         AnalyzerBenchmarkRunner.GetDiagnosticCountAsync(state.ViolatingScenario, BaselineAnalyzers);
 
+    /// <summary>Runs the clean scenario with an analyzer that reports nothing.</summary>
+    /// <param name="state">The prepared benchmark state.</param>
+    /// <returns>The number of diagnostics produced, always zero.</returns>
+    /// <remarks>Subtract this from the clean result to get the rule's own cost on code it does not report.</remarks>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    internal static Task<int> RunCleanCompilerBaselineAsync(SingleAnalyzerBenchmarkState state) =>
+        AnalyzerBenchmarkRunner.GetDiagnosticCountAsync(state.CleanScenario, BaselineAnalyzers);
+
     /// <summary>Enables every descriptor once during setup, including rules disabled by default.</summary>
     /// <param name="scenario">The prepared input and analyzer configuration.</param>
     /// <param name="analyzer">The analyzer whose descriptors must execute.</param>

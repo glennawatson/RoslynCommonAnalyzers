@@ -7,8 +7,8 @@ using System.Runtime.CompilerServices;
 namespace StyleSharp.Analyzers;
 
 /// <summary>
-/// Reports readonly fields whose type is a mutable source-defined struct (SST1456), unless the field is
-/// private and every use of it is visibly copy-free.
+/// Reports readonly fields whose type is a mutable source-defined struct (SST1456), unless the field is a
+/// writable <c>readonly ref</c>, or is private and every use of it is visibly copy-free.
 /// </summary>
 [DiagnosticAnalyzer(LanguageNames.CSharp)]
 public sealed class Sst1456ReadonlyMutableStructFieldAnalyzer : DiagnosticAnalyzer
@@ -66,7 +66,8 @@ public sealed class Sst1456ReadonlyMutableStructFieldAnalyzer : DiagnosticAnalyz
         {
             if (members[i] is not FieldDeclarationSyntax field
                 || !ModifierListHelper.Contains(field.Modifiers, SyntaxKind.ReadOnlyKeyword)
-                || field.Declaration.Variables.Count == 0)
+                || field.Declaration.Variables.Count == 0
+                || IsWritableRef(field.Declaration.Type))
             {
                 continue;
             }
@@ -81,6 +82,16 @@ public sealed class Sst1456ReadonlyMutableStructFieldAnalyzer : DiagnosticAnalyz
 
         return state;
     }
+
+    /// <summary>Returns whether a field's type is a writable reference, <c>ref T</c> rather than <c>ref readonly T</c>.</summary>
+    /// <param name="type">The field declaration's type syntax.</param>
+    /// <returns><see langword="true"/> for <c>ref T</c>.</returns>
+    /// <remarks>
+    /// On such a field, <c>readonly</c> only stops the reference being rebound. Members run on the referenced value
+    /// itself, so nothing is copied.
+    /// </remarks>
+    private static bool IsWritableRef(TypeSyntax type) =>
+        type is RefTypeSyntax refType && refType.ReadOnlyKeyword.IsKind(SyntaxKind.None);
 
     /// <summary>Finds the field a declarator declares among the type's members of that name.</summary>
     /// <param name="type">The type declaring the field.</param>
@@ -142,7 +153,9 @@ public sealed class Sst1456ReadonlyMutableStructFieldAnalyzer : DiagnosticAnalyz
         var count = 0;
         for (var i = index; i < members.Count; i++)
         {
-            if (members[i] is FieldDeclarationSyntax field && ModifierListHelper.Contains(field.Modifiers, SyntaxKind.ReadOnlyKeyword))
+            if (members[i] is FieldDeclarationSyntax field
+                && ModifierListHelper.Contains(field.Modifiers, SyntaxKind.ReadOnlyKeyword)
+                && !IsWritableRef(field.Declaration.Type))
             {
                 count += field.Declaration.Variables.Count;
             }

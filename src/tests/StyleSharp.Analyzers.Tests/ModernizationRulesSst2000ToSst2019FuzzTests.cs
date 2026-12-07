@@ -46,6 +46,32 @@ public class ModernizationRulesSst2000ToSst2019FuzzTests
         }
         """,
         """
+        public void CheckRefLike#<T>(T value)
+            where T : allows ref struct
+        {
+            if (value is null)
+            {
+                throw new ArgumentNullException(nameof(value));
+            }
+        }
+
+        public void CheckRefLikeWriter#<T>(T value)
+            where T : System.Buffers.IBufferWriter<byte>, allows ref struct
+        {
+            if (value == null) throw new ArgumentNullException(nameof(value));
+        }
+
+        public void CheckBoxable#<T>(T value)
+        {
+            if (value is null) throw new ArgumentNullException(nameof(value));
+        }
+
+        public void CheckNullableValue#(int? value)
+        {
+            if (value == null) throw new ArgumentNullException(nameof(value));
+        }
+        """,
+        """
         public void CheckEqualsNull#(string value)
         {
             if (value == null) throw new ArgumentNullException(nameof(value));

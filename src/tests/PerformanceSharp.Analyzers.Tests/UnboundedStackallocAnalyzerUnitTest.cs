@@ -315,7 +315,8 @@ public class UnboundedStackallocAnalyzerUnitTest
     [Arguments("Math.Clamp(length, 0, 32)", true)]
     [Arguments("Math.Max(length, 32)", false)]
     [Arguments("Min(length)", false)]
-    [Arguments("C.Min(length)", true)]
+    [Arguments("C.Min(length)", false)]
+    [Arguments("C.Clamp(length, 0, 32)", false)]
     [Arguments("Mutable", false)]
     [Arguments("_readonly", false)]
     [Arguments("Limit", true)]
@@ -330,10 +331,94 @@ public class UnboundedStackallocAnalyzerUnitTest
                 readonly int _readonly;
                 const int Limit = 32;
                 static int Min(int value) => value;
+                static int Clamp(int value, int min, int max) => value;
                 int M(int length) { Span<byte> buffer = {{allocation}}; return buffer.Length; }
             }
             """);
     }
+
+    /// <summary>Verifies a <c>Min</c> or <c>Clamp</c> length counts as bounded only when a bounded value caps it.</summary>
+    /// <param name="size">The allocation size expression.</param>
+    /// <param name="bounded">Whether the expression caps the length.</param>
+    /// <returns>A task representing the asynchronous test.</returns>
+    [Test]
+    [Arguments("Math.Min(length, 256)", true)]
+    [Arguments("Math.Min(256, length)", true)]
+    [Arguments("Math.Min(length, budget)", false)]
+    [Arguments("Math.Min(budget, length)", false)]
+    [Arguments("Math.Min(length, Limit)", true)]
+    [Arguments("Math.Min(length, Shared)", true)]
+    [Arguments("Math.Min(length, Math.Min(budget, 64))", true)]
+    [Arguments("Math.Min(length, Math.Min(budget, length))", false)]
+    [Arguments("Math.Min(val2: 256, val1: length)", true)]
+    [Arguments("Math.Min(val2: budget, val1: length)", false)]
+    [Arguments("Math.Clamp(length, 0, 256)", true)]
+    [Arguments("Math.Clamp(length, 0, budget)", false)]
+    [Arguments("Math.Clamp(length, 256, budget)", false)]
+    [Arguments("Math.Clamp(max: 256, min: 0, value: length)", true)]
+    [Arguments("Math.Clamp(max: budget, min: 0, value: length)", false)]
+    [Arguments("int.Min(length, 256)", true)]
+    [Arguments("int.Min(length, budget)", false)]
+    [Arguments("int.Clamp(length, 0, 256)", true)]
+    [Arguments("int.Clamp(length, 0, budget)", false)]
+    [Arguments("ushort.Min((ushort)length, (ushort)256)", true)]
+    [Arguments("ushort.Min((ushort)length, (ushort)budget)", false)]
+    public Task MinAndClampNeedABoundedLimitAsync(string size, bool bounded)
+    {
+        var allocation = bounded ? $"stackalloc byte[{size}]" : $"{{|PSH1009:stackalloc byte[{size}]|}}";
+        return VerifyNet90Async($$"""
+            using System;
+            class C
+            {
+                const int Limit = 32;
+                static readonly int Shared = 64;
+                int CountBytes(int length, int budget) { Span<byte> buffer = {{allocation}}; return buffer.Length; }
+            }
+            """);
+    }
+
+    /// <summary>Verifies the shapes from the issue: a direct length and a runtime cap are reported, a constant cap is clean.</summary>
+    /// <returns>A task representing the asynchronous test.</returns>
+    [Test]
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    public Task RuntimeBoundIsReportedBesideConstantBoundAsync() =>
+        VerifyNet90Async("""
+            using System;
+            class C
+            {
+                static int CountBytes(int length, int budget)
+                {
+                    Span<byte> direct = {|PSH1009:stackalloc byte[length]|};
+                    Span<byte> runtimeBound = {|PSH1009:stackalloc byte[Math.Min(length, budget)]|};
+                    Span<byte> constantBound = stackalloc byte[Math.Min(length, 256)];
+                    Span<byte> runtimeClamp = {|PSH1009:stackalloc byte[Math.Clamp(length, 0, budget)]|};
+                    Span<byte> constantClamp = stackalloc byte[Math.Clamp(length, 0, 256)];
+                    return direct.Length + runtimeBound.Length + constantBound.Length + runtimeClamp.Length + constantClamp.Length;
+                }
+            }
+            """);
+
+    /// <summary>Verifies a separate constant guard still bounds a <c>Min</c> length that has no constant operand.</summary>
+    /// <returns>A task representing the asynchronous test.</returns>
+    [Test]
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    public Task GuardedRuntimeMinIsCleanAsync() =>
+        VerifyNet90Async("""
+            using System;
+            class C
+            {
+                static int CountBytes(int length, int budget)
+                {
+                    if (Math.Min(length, budget) > 256)
+                    {
+                        return 0;
+                    }
+
+                    Span<byte> buffer = stackalloc byte[Math.Min(length, budget)];
+                    return buffer.Length;
+                }
+            }
+            """);
 
     /// <summary>Verifies inferred array sizes and implicit stack allocations need no bound.</summary>
     /// <returns>A task representing the asynchronous test.</returns>

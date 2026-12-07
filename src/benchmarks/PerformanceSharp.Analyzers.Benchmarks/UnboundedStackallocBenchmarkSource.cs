@@ -49,6 +49,13 @@ internal static class UnboundedStackallocBenchmarkSource
                    Span<byte> buffer = stackalloc byte[HashLength];
                    return buffer.Length;
                }
+
+               public int Capped(int length)
+               {
+                   Span<byte> min = stackalloc byte[Math.Min(length, 256)];
+                   Span<byte> clamp = stackalloc byte[Math.Clamp(length, 0, 256)];
+                   return min.Length + clamp.Length;
+               }
            }
            """;
 
@@ -63,6 +70,13 @@ internal static class UnboundedStackallocBenchmarkSource
                {
                    Span<byte> buffer = stackalloc byte[length];
                    return buffer.Length;
+               }
+
+               public int RuntimeCapped(int length, int budget)
+               {
+                   Span<byte> min = stackalloc byte[Math.Min(length, budget)];
+                   Span<byte> clamp = stackalloc byte[Math.Clamp(length, 0, budget)];
+                   return min.Length + clamp.Length;
                }
            }
            """;

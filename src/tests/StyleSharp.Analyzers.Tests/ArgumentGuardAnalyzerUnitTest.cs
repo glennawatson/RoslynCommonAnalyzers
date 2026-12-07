@@ -50,6 +50,80 @@ public class ArgumentGuardAnalyzerUnitTest
         await VerifyNet80Async(Source, FixedSource);
     }
 
+    /// <summary>Verifies a null guard on a value that cannot be boxed to <see cref="object"/> is not reported, since <c>ThrowIfNull</c> would not compile.</summary>
+    /// <param name="constraint">The constraint clause on the guarded type parameter.</param>
+    /// <returns>A task that represents the asynchronous test operation.</returns>
+    [Test]
+    [Arguments("where T : allows ref struct")]
+    [Arguments("where T : System.Buffers.IBufferWriter<byte>, allows ref struct")]
+    public async Task RefStructTypeParameterGuardIsCleanAsync(string constraint)
+    {
+        var test = new VerifyGuard.Test
+        {
+            ReferenceAssemblies = AnalyzerFrameworks.Net90,
+            TestCode = $$"""
+                using System;
+
+                public static class C
+                {
+                    public static void Check<T>(T value)
+                        {{constraint}}
+                    {
+                        if (value is null)
+                        {
+                            throw new ArgumentNullException(nameof(value));
+                        }
+
+                        if (value == null) throw new ArgumentNullException(nameof(value));
+                    }
+                }
+                """,
+        };
+
+        await test.RunAsync(CancellationToken.None);
+    }
+
+    /// <summary>Verifies a null guard on values that box to <see cref="object"/> is still reported and rewritten.</summary>
+    /// <param name="parameter">The guarded parameter's declaration and the type parameter list it needs.</param>
+    /// <returns>A task that represents the asynchronous test operation.</returns>
+    [Test]
+    [Arguments("<T>(T value)")]
+    [Arguments("<T>(T value) where T : class")]
+    [Arguments("<T>(T value) where T : IDisposable")]
+    [Arguments("(int? value)")]
+    [Arguments("(string value)")]
+    public async Task BoxableGuardIsReportedAsync(string parameter)
+    {
+        var test = new VerifyGuard.Test
+        {
+            ReferenceAssemblies = AnalyzerFrameworks.Net90,
+            TestCode = $$"""
+                using System;
+
+                public static class C
+                {
+                    public static void Check{{parameter}}
+                    {
+                        {|SST2000:if (value is null) throw new ArgumentNullException(nameof(value));|}
+                    }
+                }
+                """,
+            FixedCode = $$"""
+                using System;
+
+                public static class C
+                {
+                    public static void Check{{parameter}}
+                    {
+                        ArgumentNullException.ThrowIfNull(value);
+                    }
+                }
+                """,
+        };
+
+        await test.RunAsync(CancellationToken.None);
+    }
+
     /// <summary>Verifies an <c>== null</c> guard with a block body is reported and rewritten.</summary>
     /// <returns>A task that represents the asynchronous test operation.</returns>
     [Test]

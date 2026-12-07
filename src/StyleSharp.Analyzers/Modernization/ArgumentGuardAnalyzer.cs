@@ -2,6 +2,8 @@
 // Glenn Watson and Contributors licenses this file to you under the MIT license.
 // See the LICENSE file in the project root for full license information.
 
+using System.Runtime.CompilerServices;
+
 namespace StyleSharp.Analyzers;
 
 /// <summary>
@@ -154,6 +156,11 @@ public sealed class ArgumentGuardAnalyzer : DiagnosticAnalyzer
 
         if (ThrowGuardPatterns.TryMatchArgumentNull(ifStatement, out var nullChecked) && helpers.Get().ThrowIfNull)
         {
+            if (!ConvertsToObject(context, nullChecked!))
+            {
+                return;
+            }
+
             context.ReportDiagnostic(Diagnostic.Create(ModernizationRules.UseThrowIfNull, ifStatement.GetLocation(), nullChecked!.ToString()));
             return;
         }
@@ -188,6 +195,15 @@ public sealed class ArgumentGuardAnalyzer : DiagnosticAnalyzer
 
         ReportStringGuard(context, ifStatement, helpers.Get(), guardMethod!, stringChecked!);
     }
+
+    /// <summary>Returns whether a null-checked value can be passed to <c>ArgumentNullException.ThrowIfNull(object?)</c>.</summary>
+    /// <param name="context">The syntax node analysis context.</param>
+    /// <param name="nullChecked">The expression the guard compares with <see langword="null"/>.</param>
+    /// <returns><see langword="false"/> when the value cannot be boxed, such as a type parameter that allows ref structs.</returns>
+    /// <remarks>The host compiler classifies the conversion, so this also holds on Roslyn versions older than <c>allows ref struct</c>.</remarks>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    private static bool ConvertsToObject(in SyntaxNodeAnalysisContext context, ExpressionSyntax nullChecked) =>
+        context.SemanticModel.ClassifyConversion(nullChecked, context.SemanticModel.Compilation.GetSpecialType(SpecialType.System_Object)).IsImplicit;
 
     /// <summary>Reports SST2001/SST2002 for a matched string guard when its helper is available.</summary>
     /// <param name="context">The syntax node analysis context.</param>

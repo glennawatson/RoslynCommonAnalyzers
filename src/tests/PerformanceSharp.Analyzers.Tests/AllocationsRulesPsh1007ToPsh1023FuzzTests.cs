@@ -46,6 +46,19 @@ public class AllocationsRulesPsh1007ToPsh1023FuzzTests
             return buffer.Length;
         }
 
+        public int MinAndClampBounds#(int length, int budget)
+        {
+            Span<byte> runtimeMin = stackalloc byte[Math.Min(length, budget)];
+            Span<byte> constantMin = stackalloc byte[Math.Min(256, length)];
+            Span<byte> namedMin = stackalloc byte[Math.Min(val2: budget, val1: length)];
+            Span<byte> nestedMin = stackalloc byte[Math.Min(length, Math.Min(budget, 64))];
+            Span<byte> runtimeClamp = stackalloc byte[Math.Clamp(length, 0, budget)];
+            Span<byte> constantClamp = stackalloc byte[int.Clamp(length, 0, 256)];
+            Span<byte> typedMin = stackalloc byte[int.Min(length, budget)];
+            return runtimeMin.Length + constantMin.Length + namedMin.Length + nestedMin.Length
+                + runtimeClamp.Length + constantClamp.Length + typedMin.Length;
+        }
+
         public int UnsignedGuardCanFallThrough#(int length, bool reject)
         {
             if (reject && (uint)length > 128) return 0;

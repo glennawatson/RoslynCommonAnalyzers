@@ -10,7 +10,7 @@ namespace PerformanceSharp.Analyzers;
 /// Flags <c>stackalloc</c> expressions whose length is neither a compile-time constant nor
 /// visibly bounded by one (PSH1009). Recognized bounds keep the rule false-positive-averse: a
 /// constant or const/static-readonly-field length, a source-declared static getter that only returns
-/// a constant, a <c>Math.Min</c>/<c>Math.Clamp</c> length, a
+/// a constant, a <c>Math.Min</c> length with a bounded operand, a <c>Math.Clamp</c> length with a bounded upper limit, a
 /// surrounding conditional expression whose condition compares against a constant, an
 /// enclosing <c>if</c> whose condition does, or an earlier <c>if</c> in an enclosing block that
 /// cannot fall through and is taken whenever the same length is above a constant. Anything that looks bounded is trusted; only a raw
@@ -61,7 +61,7 @@ public sealed class Psh1009UnboundedStackallocAnalyzer : DiagnosticAnalyzer
     /// <summary>Returns whether the length expression itself carries a bound.</summary>
     /// <param name="context">The syntax node analysis context.</param>
     /// <param name="size">The length expression.</param>
-    /// <returns><see langword="true"/> for constants, const or static readonly fields, and Min/Clamp results.</returns>
+    /// <returns><see langword="true"/> for constants, const or static readonly fields, and Min/Clamp results capped by one of those.</returns>
     private static bool IsBoundedSize(in SyntaxNodeAnalysisContext context, ExpressionSyntax size)
     {
         if (context.SemanticModel.GetConstantValue(size, context.CancellationToken).HasValue)
@@ -69,19 +69,73 @@ public sealed class Psh1009UnboundedStackallocAnalyzer : DiagnosticAnalyzer
             return true;
         }
 
-        if (size is InvocationExpressionSyntax { Expression: MemberAccessExpressionSyntax sizeCall }
-            && sizeCall.Name.Identifier.ValueText is "Min" or "Clamp")
+        return size is InvocationExpressionSyntax { Expression: MemberAccessExpressionSyntax { Name.Identifier.ValueText: "Min" or "Clamp" } } invocation
+            ? IsConstantCappedMinOrClamp(context, invocation)
+            : context.SemanticModel.GetSymbolInfo(size, context.CancellationToken).Symbol switch
+            {
+                IFieldSymbol { IsStatic: true, IsReadOnly: true } => true,
+                IPropertySymbol property => IsConstantReturningStaticGetter(context, property),
+                _ => false,
+            };
+    }
+
+    /// <summary>Returns whether a <c>Min</c> or <c>Clamp</c> call caps its result at a bounded value.</summary>
+    /// <param name="context">The syntax node analysis context.</param>
+    /// <param name="invocation">The call that computes the length.</param>
+    /// <returns>
+    /// <see langword="true"/> for <c>Math.Min</c> or an integer type's <c>Min</c> with a bounded operand, and for
+    /// <c>Math.Clamp</c> or an integer type's <c>Clamp</c> with a bounded upper limit.
+    /// </returns>
+    private static bool IsConstantCappedMinOrClamp(in SyntaxNodeAnalysisContext context, InvocationExpressionSyntax invocation)
+    {
+        if (context.SemanticModel.GetSymbolInfo(invocation, context.CancellationToken).Symbol is not IMethodSymbol { IsStatic: true } method
+            || !IsMathOrIntegerType(method.ContainingType))
         {
-            return true;
+            return false;
         }
 
-        return context.SemanticModel.GetSymbolInfo(size, context.CancellationToken).Symbol switch
-        {
-            IFieldSymbol { IsStatic: true, IsReadOnly: true } => true,
-            IPropertySymbol property => IsConstantReturningStaticGetter(context, property),
-            _ => false,
-        };
+        // The call's syntax already named Min or Clamp, so the bound method is one of the two. These types only
+        // declare Min(a, b) and Clamp(value, min, max).
+        var parameters = method.Parameters;
+        return method.Name == "Min"
+            ? IsBoundedArgument(context, invocation.ArgumentList, parameters[0]) || IsBoundedArgument(context, invocation.ArgumentList, parameters[1])
+            : IsBoundedArgument(context, invocation.ArgumentList, parameters[2]);
     }
+
+    /// <summary>Returns whether the argument passed for one parameter is itself a bounded length.</summary>
+    /// <param name="context">The syntax node analysis context.</param>
+    /// <param name="arguments">The call's arguments.</param>
+    /// <param name="parameter">The parameter whose argument to check.</param>
+    /// <returns><see langword="true"/> when that argument is bounded as a length would be.</returns>
+    private static bool IsBoundedArgument(in SyntaxNodeAnalysisContext context, ArgumentListSyntax arguments, IParameterSymbol parameter)
+    {
+        // The call bound to a method with no optional parameters, so every parameter has exactly one argument.
+        var list = arguments.Arguments;
+        var i = 0;
+        while (!IsArgumentFor(list[i], i, parameter))
+        {
+            i++;
+        }
+
+        return IsBoundedSize(context, list[i].Expression);
+    }
+
+    /// <summary>Returns whether an argument is the one passed for a parameter.</summary>
+    /// <param name="argument">The argument.</param>
+    /// <param name="position">The argument's position in the call.</param>
+    /// <param name="parameter">The parameter.</param>
+    /// <returns><see langword="true"/> for a named argument with the parameter's name, or an unnamed one at its position.</returns>
+    private static bool IsArgumentFor(ArgumentSyntax argument, int position, IParameterSymbol parameter) =>
+        argument.NameColon is { } nameColon
+            ? nameColon.Name.Identifier.ValueText == parameter.Name
+            : position == parameter.Ordinal;
+
+    /// <summary>Returns whether a type is <c>System.Math</c> or a built-in integer type, whose <c>Min</c> and <c>Clamp</c> keep their usual meaning.</summary>
+    /// <param name="type">The type declaring the called method.</param>
+    /// <returns><see langword="true"/> for <c>System.Math</c> and the built-in integer types.</returns>
+    private static bool IsMathOrIntegerType(INamedTypeSymbol type) =>
+        type.SpecialType is >= SpecialType.System_SByte and <= SpecialType.System_UInt64
+            || type is { Name: "Math", ContainingNamespace: { Name: "System", ContainingNamespace.IsGlobalNamespace: true } };
 
     /// <summary>Returns whether a property is a source-declared static getter that only returns a compile-time constant.</summary>
     /// <param name="context">The syntax node analysis context.</param>

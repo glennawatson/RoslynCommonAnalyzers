@@ -28,6 +28,53 @@ public class RegexInjectionAnalyzerUnitTest
             }
             """);
 
+    /// <summary>Verifies a non-constant pattern passed to a target-typed <c>new(...)</c> that creates a <c>Regex</c> is reported.</summary>
+    /// <returns>A task that represents the asynchronous test operation.</returns>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    [Test]
+    public Task NonConstantTargetTypedPatternReportedAsync() =>
+        VerifyNet90Async(
+            """
+            using System;
+            using System.Text.RegularExpressions;
+            using Pattern = System.Text.RegularExpressions.Regex;
+
+            public class C
+            {
+                private readonly Pattern _aliased;
+
+                public C(string userPattern) => _aliased = new({|SES1303:userPattern|});
+
+                public Regex Glob(string glob) =>
+                    new({|SES1303:$"^{Regex.Escape(glob)}$"|}, RegexOptions.IgnoreCase, TimeSpan.FromSeconds(1));
+
+                public Regex Named(string userPattern) => new(options: RegexOptions.None, pattern: {|SES1303:userPattern|});
+            }
+            """);
+
+    /// <summary>Verifies constant target-typed patterns and target-typed creations of other types are clean.</summary>
+    /// <returns>A task that represents the asynchronous test operation.</returns>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    [Test]
+    public Task TargetTypedConstantOrNonRegexIsCleanAsync() =>
+        VerifyNet90Async(
+            """
+            using System;
+            using System.Collections.Generic;
+            using System.Text;
+            using System.Text.RegularExpressions;
+
+            public class C
+            {
+                private const string Letters = "^[a-z]+$";
+
+                public Regex Constant() => new(Letters, RegexOptions.None, TimeSpan.FromSeconds(1));
+                public StringBuilder Builder(string text) => new(text);
+                public List<string> Items(int count) => new(count);
+                public string Repeated() => new('a', 3);
+            }
+            """);
+
     /// <summary>Verifies a concatenated data-derived constructor pattern is reported.</summary>
     /// <returns>A task that represents the asynchronous test operation.</returns>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]

@@ -6,7 +6,7 @@ namespace SecuritySharp.Analyzers;
 
 /// <summary>
 /// Recognizes a <c>new Regex(pattern, ...)</c> construction and a static <c>Regex.Method(input, pattern, ...)</c>
-/// call, shared by the rules that inspect a regex pattern argument (SES1303, SES1509): free syntax gates first,
+/// call, shared by the rules that inspect a regex call (SES1303, SES1509, SES1516): free syntax gates first,
 /// then binding checks against the resolved <c>Regex</c> type.
 /// </summary>
 internal static class RegexCallSyntax
@@ -32,6 +32,30 @@ internal static class RegexCallSyntax
 
         argumentList = null;
         return false;
+    }
+
+    /// <summary>
+    /// Returns the arguments of a target-typed <c>new(...)</c> that could still be a <c>Regex</c> construction, before any
+    /// binding. The written type of a target-typed creation is elsewhere, so this rejects only what syntax alone rules out:
+    /// no arguments, a first argument that can never convert to the <c>string</c> pattern, or a written target type that
+    /// cannot be <c>Regex</c>.
+    /// </summary>
+    /// <param name="creation">The target-typed creation.</param>
+    /// <param name="argumentList">The creation's arguments, when it stays a candidate.</param>
+    /// <returns><see langword="true"/> when the creation must be bound to decide whether it is a <c>Regex</c>.</returns>
+    internal static bool TryGetTargetTypedCreationArguments(ImplicitObjectCreationExpressionSyntax creation, [NotNullWhen(true)] out ArgumentListSyntax? argumentList)
+    {
+        var arguments = creation.ArgumentList;
+        if (arguments.Arguments.Count == 0
+            || CannotBeRegexPattern(arguments.Arguments[0].Expression)
+            || TargetIsNamedNonRegexType(creation))
+        {
+            argumentList = null;
+            return false;
+        }
+
+        argumentList = arguments;
+        return true;
     }
 
     /// <summary>Returns the member name of a <c>receiver.Method(input, pattern, ...)</c> call, before any binding.</summary>
@@ -63,14 +87,14 @@ internal static class RegexCallSyntax
 
     /// <summary>Returns whether a construction binds to a constructor of the resolved <c>Regex</c> type.</summary>
     /// <param name="model">The semantic model.</param>
-    /// <param name="creation">The object creation.</param>
+    /// <param name="creation">The explicit or target-typed object creation.</param>
     /// <param name="regexType">The compilation's <c>Regex</c> type.</param>
     /// <param name="cancellationToken">A token that cancels the operation.</param>
     /// <param name="constructor">The bound constructor, when it belongs to <paramref name="regexType"/>.</param>
     /// <returns><see langword="true"/> for a <c>Regex</c> constructor.</returns>
     internal static bool TryBindConstructor(
         SemanticModel model,
-        ObjectCreationExpressionSyntax creation,
+        BaseObjectCreationExpressionSyntax creation,
         INamedTypeSymbol regexType,
         CancellationToken cancellationToken,
         [NotNullWhen(true)] out IMethodSymbol? constructor)
@@ -109,5 +133,46 @@ internal static class RegexCallSyntax
 
         method = null;
         return false;
+    }
+
+    /// <summary>Returns whether a target-typed <c>new(...)</c> first argument can never convert to the <c>string</c> pattern.</summary>
+    /// <param name="expression">The first argument expression.</param>
+    /// <returns><see langword="true"/> for a numeric, character, or Boolean literal.</returns>
+    private static bool CannotBeRegexPattern(ExpressionSyntax expression) =>
+        expression.RawKind is (int)SyntaxKind.NumericLiteralExpression
+            or (int)SyntaxKind.CharacterLiteralExpression
+            or (int)SyntaxKind.TrueLiteralExpression
+            or (int)SyntaxKind.FalseLiteralExpression;
+
+    /// <summary>
+    /// Returns whether a target-typed <c>new(...)</c> initializes a declaration or arrow body whose written type cannot be
+    /// <c>Regex</c>: a generic, predefined, array, or tuple type, or a qualified name ending in another identifier. A bare
+    /// identifier other than <c>Regex</c> is still bound, because a using alias can name <c>Regex</c> differently.
+    /// </summary>
+    /// <param name="creation">The target-typed creation.</param>
+    /// <returns><see langword="true"/> when the written target type rules out <c>Regex</c>.</returns>
+    private static bool TargetIsNamedNonRegexType(ImplicitObjectCreationExpressionSyntax creation)
+    {
+        var type = creation.Parent switch
+        {
+            EqualsValueClauseSyntax { Parent: VariableDeclaratorSyntax { Parent: VariableDeclarationSyntax declaration } } => declaration.Type,
+            EqualsValueClauseSyntax { Parent: PropertyDeclarationSyntax property } => property.Type,
+            ArrowExpressionClauseSyntax { Parent: MethodDeclarationSyntax method } => method.ReturnType,
+            ArrowExpressionClauseSyntax { Parent: PropertyDeclarationSyntax property } => property.Type,
+            _ => null,
+        };
+
+        if (type is NullableTypeSyntax nullable)
+        {
+            type = nullable.ElementType;
+        }
+
+        return type switch
+        {
+            null or IdentifierNameSyntax => false,
+            QualifiedNameSyntax qualified => qualified.Right is not IdentifierNameSyntax { Identifier.ValueText: RegexTypeName },
+            AliasQualifiedNameSyntax aliasQualified => aliasQualified.Name is not IdentifierNameSyntax { Identifier.ValueText: RegexTypeName },
+            _ => true,
+        };
     }
 }

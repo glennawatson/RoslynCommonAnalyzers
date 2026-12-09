@@ -82,6 +82,7 @@ dotnet_diagnostic.SES1512.severity = warning # Sensitive framework diagnostics m
 dotnet_diagnostic.SES1513.severity = warning # An authorization result must be checked, not discarded
 dotnet_diagnostic.SES1514.severity = warning # OpenID Connect PKCE, state, and nonce protections must not be disabled
 dotnet_diagnostic.SES1515.severity = warning # A Content-Security-Policy value disables its own protection
+dotnet_diagnostic.SES1516.severity = warning # A regular expression must not run on the backtracking engine without a match timeout
 
 # Ai
 dotnet_diagnostic.SES1601.severity = warning # An LLM system prompt must be a constant, trusted template

@@ -11,13 +11,17 @@ using Microsoft.CodeAnalysis.Testing;
 using RoslynCommon.Analyzers.Tests;
 
 using AnalyzeRegex = SecuritySharp.Analyzers.Tests.CSharpAnalyzerVerifier<
-    SecuritySharp.Analyzers.Ses1509BacktrackingRegexWithoutTimeoutAnalyzer>;
+    SecuritySharp.Analyzers.RegexMatchTimeoutAnalyzer>;
 
 namespace SecuritySharp.Analyzers.Tests;
 
 /// <summary>Unit tests for SES1509 (a backtracking-prone regex must not run with no match timeout).</summary>
+/// <remarks>SES1516 shares the analyzer and covers every other untimed regex, so these tests turn it off.</remarks>
 public class BacktrackingRegexWithoutTimeoutAnalyzerUnitTest
 {
+    /// <summary>The id of the sibling rule reported by the same analyzer.</summary>
+    private const string RegexWithoutMatchTimeoutId = "SES1516";
+
     /// <summary>Cached primitive references for framework-surface tests with minimal regex stubs.</summary>
     private static readonly ImmutableArray<MetadataReference> PrimitiveReferences = [RuntimeMetadataReferences.CoreLibrary];
 
@@ -141,7 +145,8 @@ public class BacktrackingRegexWithoutTimeoutAnalyzerUnitTest
                               }
                               """;
 
-        var test = new AnalyzeRegex.Test { ReferenceAssemblies = ReferenceAssemblies.NetFramework.Net472.Default, TestCode = Source };
+        var test = new AnalyzeRegex.Test { ReferenceAssemblies = AnalyzerFrameworks.Net472, TestCode = Source };
+        test.DisabledDiagnostics.Add(RegexWithoutMatchTimeoutId);
 
         await test.RunAsync(CancellationToken.None);
     }
@@ -438,6 +443,7 @@ public class BacktrackingRegexWithoutTimeoutAnalyzerUnitTest
                        }
                        """,
         };
+        test.DisabledDiagnostics.Add(RegexWithoutMatchTimeoutId);
         await test.RunAsync(CancellationToken.None);
     }
 
@@ -489,7 +495,7 @@ public class BacktrackingRegexWithoutTimeoutAnalyzerUnitTest
     {
         var tree = CSharpSyntaxTree.ParseText($"using System.Text.RegularExpressions; namespace System.Text.RegularExpressions {{ {declarations} }} {use}");
         var compilation = CSharpCompilation.Create("RegexSurface", [tree], PrimitiveReferences, new(OutputKind.DynamicallyLinkedLibrary));
-        var diagnostics = await compilation.WithAnalyzers([new Ses1509BacktrackingRegexWithoutTimeoutAnalyzer()]).GetAnalyzerDiagnosticsAsync();
+        var diagnostics = await compilation.WithAnalyzers([new RegexMatchTimeoutAnalyzer()]).GetAnalyzerDiagnosticsAsync();
         await TUnit.Assertions.Assert.That(diagnostics).IsEmpty();
     }
 
@@ -498,7 +504,8 @@ public class BacktrackingRegexWithoutTimeoutAnalyzerUnitTest
     /// <returns>A task that represents the asynchronous test operation.</returns>
     private static async Task VerifyNet90Async(string source)
     {
-        var test = new AnalyzeRegex.Test { ReferenceAssemblies = ReferenceAssemblies.Net.Net90, TestCode = source };
+        var test = new AnalyzeRegex.Test { ReferenceAssemblies = AnalyzerFrameworks.Net90, TestCode = source };
+        test.DisabledDiagnostics.Add(RegexWithoutMatchTimeoutId);
 
         await test.RunAsync(CancellationToken.None);
     }

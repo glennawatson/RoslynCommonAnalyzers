@@ -11,7 +11,7 @@ namespace SecuritySharp.Analyzers.Tests;
 /// <remarks>
 /// The fuzz compilation references only the .NET platform, so the ASP.NET Core types most of these rules look for
 /// are absent. The snippets use look-alike types with the same member names, which exercises the early exits and
-/// the shapes the rules must ignore. SES1509 works on the regular expression types in the platform and fires for real.
+/// the shapes the rules must ignore. SES1509 and SES1516 work on the regular expression types in the platform and fire for real.
 /// </remarks>
 public class WebHardeningRulesSes1504ToSes1513FuzzTests
 {
@@ -21,7 +21,7 @@ public class WebHardeningRulesSes1504ToSes1513FuzzTests
             typeof(Ses1504SameSiteNoneWithoutSecureAnalyzer),
             typeof(Ses1505RequestBodySizeLimitRemovalAnalyzer),
             typeof(Ses1507ConflictingAnonymousAuthorizationAnalyzer),
-            typeof(Ses1509BacktrackingRegexWithoutTimeoutAnalyzer),
+            typeof(RegexMatchTimeoutAnalyzer),
             typeof(Ses1510NonConstantControllerRedirectAnalyzer),
             typeof(Ses1511ForwardedHeadersTrustBoundaryRemovalAnalyzer),
             typeof(Ses1512SensitiveFrameworkDiagnosticsAnalyzer),
@@ -200,6 +200,20 @@ public class WebHardeningRulesSes1504ToSes1513FuzzTests
         public bool StaticSafe#(string input) => System.Text.RegularExpressions.Regex.IsMatch(input, "a+");
 
         public bool StaticDynamic#(string input, string pattern) => System.Text.RegularExpressions.Regex.IsMatch(input, pattern);
+
+        public int EnumerateSimple#(string input)
+        {
+            var count = 0;
+            foreach (var match in System.Text.RegularExpressions.Regex.EnumerateMatches(input, @"\d+"))
+            {
+                count += match.Length;
+            }
+
+            return count;
+        }
+
+        public System.Text.RegularExpressions.Regex Glob#(string glob) =>
+            new($"^{System.Text.RegularExpressions.Regex.Escape(glob)}$", System.Text.RegularExpressions.RegexOptions.IgnoreCase);
         """,
         """
         public abstract class ControllerBase#

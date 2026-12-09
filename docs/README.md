@@ -1071,6 +1071,7 @@ hardening, `SES16xx` AI input trust boundaries.
 | [SES1513](rules/SES1513.md) | An `IAuthorizationService.AuthorizeAsync` call discards its `AuthorizationResult` (a bare await or `_ =`), so nothing reads `Succeeded` and the guarded operation runs whether or not authorization passed (CWE-863). |
 | [SES1514](rules/SES1514.md) | OpenID Connect protocol protections are disabled — `UsePkce`, `RequireState`, `RequireStateValidation`, or `RequireNonce` set to false — weakening the authorization-code flow against CSRF and replay (CWE-352/294). |
 | [SES1515](rules/SES1515.md) | A Content Security Policy permits unrestricted inline scripts or styles, JavaScript string evaluation, or arbitrary resource hosts through an effective directive. Reports identify the specific permission and distinguish report-only policies. |
+| [SES1516](rules/SES1516.md) | A regular expression is compiled or run on the backtracking engine with no match timeout: `new Regex(...)` (including target-typed `new(...)`), a static `Regex` call such as `IsMatch` or `Replace`, or `[GeneratedRegex]`. Input you do not control can make a match run for as long as it likes and hold the thread (CWE-1333). Pass a timeout or use `RegexOptions.NonBacktracking`. |
 
 ## Ai
 

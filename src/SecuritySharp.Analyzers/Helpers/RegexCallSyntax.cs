@@ -6,7 +6,7 @@ namespace SecuritySharp.Analyzers;
 
 /// <summary>
 /// Recognizes a <c>new Regex(pattern, ...)</c> construction and a static <c>Regex.Method(input, pattern, ...)</c>
-/// call, shared by the rules that inspect a regex pattern argument (SES1303, SES1509): free syntax gates first,
+/// call, shared by the rules that inspect a regex call (SES1303, SES1509, SES1516): free syntax gates first,
 /// then binding checks against the resolved <c>Regex</c> type.
 /// </summary>
 internal static class RegexCallSyntax

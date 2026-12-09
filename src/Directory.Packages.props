@@ -50,7 +50,7 @@
     </When>
     <Otherwise>
       <ItemGroup>
-        <PackageVersion Include="System.Security.Cryptography.Pkcs" Version="10.0.15" />
+        <PackageVersion Include="System.Security.Cryptography.Pkcs" Version="10.0.16" />
       </ItemGroup>
     </Otherwise>
   </Choose>

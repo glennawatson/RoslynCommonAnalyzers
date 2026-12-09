@@ -53,9 +53,6 @@ public sealed class RegexMatchTimeoutAnalyzer : DiagnosticAnalyzer
     /// <summary>The member name of <c>RegexOptions.NonBacktracking</c>, matched before binding.</summary>
     private const string NonBacktrackingName = "NonBacktracking";
 
-    /// <summary>The simple name a target-typed creation's written type must have to stay a candidate.</summary>
-    private const string RegexTypeName = "Regex";
-
     /// <summary>The ordinal of <c>matchTimeoutMilliseconds</c> in <c>GeneratedRegex(pattern, options, matchTimeoutMilliseconds, ...)</c>.</summary>
     private const int TimedAttributeTimeoutOrdinal = 2;
 
@@ -147,23 +144,20 @@ public sealed class RegexMatchTimeoutAnalyzer : DiagnosticAnalyzer
     {
         arguments = default;
         callSpan = default;
+        ArgumentListSyntax? argumentList;
         if (node is ObjectCreationExpressionSyntax creation)
         {
-            if (!RegexCallSyntax.TryGetCreationArguments(creation, out var argumentList))
+            if (!RegexCallSyntax.TryGetCreationArguments(creation, out argumentList))
             {
                 return false;
             }
 
-            arguments = argumentList.Arguments;
             callSpan = TextSpan.FromBounds(creation.NewKeyword.SpanStart, creation.Type.Span.End);
         }
         else
         {
             var implicitCreation = (ImplicitObjectCreationExpressionSyntax)node;
-            arguments = implicitCreation.ArgumentList.Arguments;
-            if (arguments.Count == 0
-                || CannotBeRegexPattern(arguments[0].Expression)
-                || TargetIsNamedNonRegexType(implicitCreation))
+            if (!RegexCallSyntax.TryGetTargetTypedCreationArguments(implicitCreation, out argumentList))
             {
                 return false;
             }
@@ -171,6 +165,7 @@ public sealed class RegexMatchTimeoutAnalyzer : DiagnosticAnalyzer
             callSpan = implicitCreation.NewKeyword.Span;
         }
 
+        arguments = argumentList.Arguments;
         return arguments.Count <= MaxUntimedConstructorArguments
             && !SelectsNonBacktrackingSyntactically(arguments);
     }
@@ -357,47 +352,6 @@ public sealed class RegexMatchTimeoutAnalyzer : DiagnosticAnalyzer
         }
 
         return false;
-    }
-
-    /// <summary>Returns whether a target-typed <c>new(...)</c> first argument can never convert to the <c>string</c> pattern.</summary>
-    /// <param name="expression">The first argument expression.</param>
-    /// <returns><see langword="true"/> for a numeric, character, or Boolean literal.</returns>
-    private static bool CannotBeRegexPattern(ExpressionSyntax expression) =>
-        expression.RawKind is (int)SyntaxKind.NumericLiteralExpression
-            or (int)SyntaxKind.CharacterLiteralExpression
-            or (int)SyntaxKind.TrueLiteralExpression
-            or (int)SyntaxKind.FalseLiteralExpression;
-
-    /// <summary>
-    /// Returns whether a target-typed <c>new(...)</c> initializes a declaration or arrow body whose written type cannot be
-    /// <c>Regex</c>: a generic, predefined, array, or tuple type, or a qualified name ending in another identifier. A bare
-    /// identifier other than <c>Regex</c> is still bound, because a using alias can name <c>Regex</c> differently.
-    /// </summary>
-    /// <param name="creation">The target-typed creation.</param>
-    /// <returns><see langword="true"/> when the written target type rules out <c>Regex</c>.</returns>
-    private static bool TargetIsNamedNonRegexType(ImplicitObjectCreationExpressionSyntax creation)
-    {
-        var type = creation.Parent switch
-        {
-            EqualsValueClauseSyntax { Parent: VariableDeclaratorSyntax { Parent: VariableDeclarationSyntax declaration } } => declaration.Type,
-            EqualsValueClauseSyntax { Parent: PropertyDeclarationSyntax property } => property.Type,
-            ArrowExpressionClauseSyntax { Parent: MethodDeclarationSyntax method } => method.ReturnType,
-            ArrowExpressionClauseSyntax { Parent: PropertyDeclarationSyntax property } => property.Type,
-            _ => null,
-        };
-
-        if (type is NullableTypeSyntax nullable)
-        {
-            type = nullable.ElementType;
-        }
-
-        return type switch
-        {
-            null or IdentifierNameSyntax => false,
-            QualifiedNameSyntax qualified => qualified.Right is not IdentifierNameSyntax { Identifier.ValueText: RegexTypeName },
-            AliasQualifiedNameSyntax aliasQualified => aliasQualified.Name is not IdentifierNameSyntax { Identifier.ValueText: RegexTypeName },
-            _ => true,
-        };
     }
 
     /// <summary>Returns whether the bound member's containing type declares a same-named overload that takes a match timeout.</summary>

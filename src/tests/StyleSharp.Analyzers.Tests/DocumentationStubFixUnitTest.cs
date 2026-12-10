@@ -70,6 +70,34 @@ public class DocumentationStubFixUnitTest
         await Verify.VerifyCodeFixAsync(Source, FixedSource);
     }
 
+    /// <summary>Verifies returns documentation stays inside a block comment.</summary>
+    /// <returns>A task representing the asynchronous test.</returns>
+    [Test]
+    public async Task BlockCommentReturnsStayInsideCommentAsync()
+    {
+        const string Source = """
+            /// <summary>A container.</summary>
+            public class C
+            {
+                /** <summary>
+                 * Gets a value.
+                 * </summary> */
+                public int {|SST1615:M|}() => 1;
+            }
+            """;
+        const string FixedSource = """
+            /// <summary>A container.</summary>
+            public class C
+            {
+                /** <summary>
+                 * Gets a value.
+                 * </summary> {|SST1616:<returns></returns>|} */
+                public int M() => 1;
+            }
+            """;
+        await Verify.VerifyCodeFixAsync(Source, FixedSource);
+    }
+
     /// <summary>Verifies the generated task description is nonempty and precedes remarks.</summary>
     /// <param name="returnType">The non-generic task type.</param>
     /// <returns>A task representing the asynchronous test.</returns>

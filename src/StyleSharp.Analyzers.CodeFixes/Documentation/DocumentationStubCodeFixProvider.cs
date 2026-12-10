@@ -116,9 +116,21 @@ public sealed class DocumentationStubCodeFixProvider : CodeFixProvider
         }
 
         var change = documentation.IsKind(SyntaxKind.MultiLineDocumentationCommentTrivia)
-            ? new TextChange(new(documentation.EndOfComment.SpanStart, 0), element)
+            ? GetBlockReturnsChange(documentation, text, element)
             : new TextChange(new(member.GetFirstToken().SpanStart, 0), $"/// {element}{newLine}{Indent(member)}");
-        return document.WithText(text.WithChanges(change));
+        return change is { } edit ? document.WithText(text.WithChanges(edit)) : document;
+    }
+
+    /// <summary>Places a returns element inside the closing delimiter of a block comment.</summary>
+    /// <param name="documentation">The existing block comment.</param>
+    /// <param name="text">The document text.</param>
+    /// <param name="element">The returns element text.</param>
+    /// <returns>The insertion, or null when there is no closing delimiter.</returns>
+    private static TextChange? GetBlockReturnsChange(DocumentationCommentTriviaSyntax documentation, SourceText text, string element)
+    {
+        var span = documentation.FullSpan;
+        var closingDelimiter = text.ToString(span).LastIndexOf("*/", StringComparison.Ordinal);
+        return closingDelimiter >= 0 ? new TextChange(new(span.Start + closingDelimiter, 0), $"{element} ") : null;
     }
 
     /// <summary>Returns whether the member's documentation already carries the element about to be inserted.</summary>

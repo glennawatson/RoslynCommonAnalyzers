@@ -97,4 +97,41 @@ public class Sst1464UnwrapElseAfterJumpCodeFixProviderTests
         BatchEditRegistration.Register<Sst1464UnwrapElseAfterJumpCodeFixProvider>(editor, diagnostic, CancellationToken.None);
         await Assert.That(SyntaxFactory.AreEquivalent(editor.GetChangedRoot(), expectedRoot, ignoreChildNode: static _ => false)).IsTrue();
     }
+
+    /// <summary>Verifies a hoisted nested if is separated from the preceding closing brace.</summary>
+    /// <returns>A task representing the asynchronous test.</returns>
+    [Test]
+    public async Task HoistedIfHasBlankLineAsync()
+    {
+        const int LineBreaksWithBlankLine = 2;
+        const string Source = """
+            class C
+            {
+                void M(bool first, bool second)
+                {
+                    if (first)
+                    {
+                        return;
+                    }
+                    else
+                    {
+                        if (second)
+                        {
+                            M(false, false);
+                        }
+                    }
+                }
+            }
+            """;
+        using var workspace = new AdhocWorkspace();
+        var document = workspace.AddProject("UnwrapElse", LanguageNames.CSharp).AddDocument(FileName, Source);
+        var root = (await document.GetSyntaxRootAsync(CancellationToken.None))!;
+        var diagnostic = LanguageStyleCodeFixProviderTests.CreateDiagnostic(root, DiagnosticId, "else");
+        var changed = Sst1464UnwrapElseAfterJumpCodeFixProvider.Apply(document, root, diagnostic);
+        var changedRoot = (await changed.GetSyntaxRootAsync(CancellationToken.None))!;
+        var branches = changedRoot.DescendantNodes().OfType<IfStatementSyntax>().ToArray();
+        var close = branches[0].GetLastToken();
+        await Assert.That(branches[1].GetLocation().GetLineSpan().StartLinePosition.Line)
+            .IsEqualTo(close.GetLocation().GetLineSpan().StartLinePosition.Line + LineBreaksWithBlankLine);
+    }
 }

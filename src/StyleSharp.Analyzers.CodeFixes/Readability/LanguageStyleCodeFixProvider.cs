@@ -164,6 +164,7 @@ public sealed class LanguageStyleCodeFixProvider : CodeFixProvider
         {
             "SST1197" => CanRewriteConditionalReturn(root, span),
             "SST1198" => DiagnosticAncestor.Find<IfStatementSyntax>(root, span) is { Else.Statement: { } elseStatement } ifStatement
+                && CanKeepConsistentBraces(ifStatement)
                 && TryGetEmbeddedAssignment(ifStatement.Statement, out _, out _)
                 && TryGetEmbeddedAssignment(elseStatement, out _, out _),
 
@@ -304,7 +305,7 @@ public sealed class LanguageStyleCodeFixProvider : CodeFixProvider
             "SST1195" => CreateNullCoalescingFix(root, diagnostic.Location.SourceSpan, out oldNode),
             "SST1196" => CreateNullPropagationFix(root, diagnostic.Location.SourceSpan, out oldNode),
             "SST1197" => CreateConditionalReturnFix(root, options, diagnostic.Location.SourceSpan, out oldNode, out removeNode),
-            "SST1198" => CreateConditionalAssignmentFix(root, options, diagnostic.Location.SourceSpan, out oldNode),
+            "SST1198" => CreateConditionalAssignmentFix(root, options, diagnostic.Location.SourceSpan, out oldNode, out removeNode),
             "SST1199" => CreateNameofTypeFix(root, diagnostic.Location.SourceSpan, out oldNode),
             _ => null
         };
@@ -520,15 +521,19 @@ public sealed class LanguageStyleCodeFixProvider : CodeFixProvider
     /// <param name="options">The tree's configuration.</param>
     /// <param name="span">The diagnostic source span.</param>
     /// <param name="oldNode">The if statement to replace.</param>
-    /// <returns>The replacement assignment statement, or <see langword="null"/>.</returns>
-    private static ExpressionStatementSyntax? CreateConditionalAssignmentFix(
+    /// <param name="removeNode">The if statement to remove when initializing a preceding declaration.</param>
+    /// <returns>The replacement statement, or <see langword="null"/>.</returns>
+    private static StatementSyntax? CreateConditionalAssignmentFix(
         SyntaxNode root,
         AnalyzerConfigOptions options,
         TextSpan span,
-        out SyntaxNode? oldNode)
+        out SyntaxNode? oldNode,
+        out SyntaxNode? removeNode)
     {
+        removeNode = null;
         oldNode = DiagnosticAncestor.Find<IfStatementSyntax>(root, span);
         if (oldNode is not IfStatementSyntax ifStatement
+            || !CanKeepConsistentBraces(ifStatement)
             || !TryGetEmbeddedAssignment(ifStatement.Statement, out var target, out var whenTrue)
             || ifStatement.Else?.Statement is not { } elseStatement
             || !TryGetEmbeddedAssignment(elseStatement, out _, out var whenFalse))
@@ -537,21 +542,114 @@ public sealed class LanguageStyleCodeFixProvider : CodeFixProvider
             return null;
         }
 
-        var assigned = target.WithoutTrivia();
+        var local = FindPrecedingDeclaration(ifStatement, target);
+        var assignment = BuildConditionalAssignment(options, ifStatement, target, whenTrue, whenFalse, local);
+        if (local is not null)
+        {
+            oldNode = local;
+            removeNode = ifStatement;
+            return Sst2250JoinDeclarationAndAssignmentCodeFixProvider.BuildMerged(local, local.Declaration.Variables[0], assignment);
+        }
+
+        var embedded = ifStatement.Parent is { } parent && LayoutHelpers.TryGetEmbeddedStatement(parent, out _);
+        return embedded
+            ? SyntaxFactory.Block(assignment.WithoutTrivia())
+                .WithTriviaFrom(ifStatement)
+                .WithAdditionalAnnotations(Microsoft.CodeAnalysis.Formatting.Formatter.Annotation)
+            : assignment;
+    }
+
+    /// <summary>Lays out the conditional to fit its eventual assignment or initializer.</summary>
+    /// <param name="options">The tree's configuration.</param>
+    /// <param name="statement">The original conditional assignment.</param>
+    /// <param name="target">The assignment target.</param>
+    /// <param name="whenTrue">The value assigned when the condition is true.</param>
+    /// <param name="whenFalse">The value assigned when the condition is false.</param>
+    /// <param name="local">The local declaration that can absorb the assignment, if any.</param>
+    /// <returns>The conditional assignment.</returns>
+    private static ExpressionStatementSyntax BuildConditionalAssignment(
+        AnalyzerConfigOptions options,
+        IfStatementSyntax statement,
+        ExpressionSyntax target,
+        ExpressionSyntax whenTrue,
+        ExpressionSyntax whenFalse,
+        LocalDeclarationStatementSyntax? local)
+    {
         var conditional = LayOutConditional(
-            ifStatement,
+            (StatementSyntax?)local ?? statement,
             options,
-            ifStatement.Condition,
+            statement.Condition,
             whenTrue,
             whenFalse,
-            AssignmentWidth + assigned.Span.Length);
+            AssignmentWidth + (local?.Declaration.Span.Length ?? target.Span.Length));
         return SyntaxFactory.ExpressionStatement(
             SyntaxFactory.AssignmentExpression(
                 SyntaxKind.SimpleAssignmentExpression,
-                assigned.WithLeadingTrivia(ifStatement.GetLeadingTrivia()),
+                target.WithoutTrivia().WithLeadingTrivia(statement.GetLeadingTrivia()),
                 SyntaxFactory.Token(SyntaxFactory.TriviaList(SyntaxFactory.Space), SyntaxKind.EqualsToken, SyntaxFactory.TriviaList(SyntaxFactory.Space)),
                 conditional),
-            SyntaxFactory.Token(default, SyntaxKind.SemicolonToken, ifStatement.GetTrailingTrivia()));
+            SyntaxFactory.Token(default, SyntaxKind.SemicolonToken, statement.GetTrailingTrivia()));
+    }
+
+    /// <summary>Finds a local declaration whose first assignment can become its initializer.</summary>
+    /// <param name="statement">The original conditional assignment.</param>
+    /// <param name="target">The assignment target.</param>
+    /// <returns>The preceding declaration, if it can absorb the assignment.</returns>
+    private static LocalDeclarationStatementSyntax? FindPrecedingDeclaration(IfStatementSyntax statement, ExpressionSyntax target)
+    {
+        if (target is not IdentifierNameSyntax name
+            || statement.Parent is not BlockSyntax block
+            || statement.GetFirstToken().GetPreviousToken().Parent is not LocalDeclarationStatementSyntax local
+            || local.Parent != block
+            || HasStatementExteriorContent(statement))
+        {
+            return null;
+        }
+
+        var canJoin = local.Declaration.Variables.Count == 1
+            && local.Declaration.Variables[0] is { Initializer: null } variable
+            && variable.Identifier.ValueText == name.Identifier.ValueText
+            && !DirectiveBoundaries.Separate(local, statement);
+        return canJoin ? local : null;
+    }
+
+    /// <summary>Checks for exterior trivia that would be lost if the statement were deleted.</summary>
+    /// <param name="statement">The statement to remove.</param>
+    /// <returns>Whether the exterior trivia contains more than whitespace.</returns>
+    private static bool HasStatementExteriorContent(StatementSyntax statement) =>
+        HasNonWhitespaceTrivia(statement.GetLeadingTrivia()) || HasNonWhitespaceTrivia(statement.GetTrailingTrivia());
+
+    /// <summary>Checks whether bracing the replacement would mix braced and unbraced arms of an enclosing chain.</summary>
+    /// <param name="statement">The conditional assignment to replace.</param>
+    /// <returns>Whether the replacement can be braced without changing other arms.</returns>
+    private static bool CanKeepConsistentBraces(IfStatementSyntax statement)
+    {
+        var parent = statement.Parent;
+        if (parent is IfStatementSyntax outer)
+        {
+            for (var alternate = outer.Else; alternate is not null; alternate = (alternate.Statement as IfStatementSyntax)?.Else)
+            {
+                if (alternate.Statement is not (BlockSyntax or IfStatementSyntax)
+                    || alternate.Statement is IfStatementSyntax { Statement: not BlockSyntax })
+                {
+                    return false;
+                }
+            }
+
+            parent = outer.Parent;
+        }
+
+        while (parent is ElseClauseSyntax { Parent: IfStatementSyntax earlier })
+        {
+            if (earlier.Statement is not BlockSyntax)
+            {
+                return false;
+            }
+
+            parent = earlier.Parent;
+        }
+
+        return true;
     }
 
     /// <summary>Creates a <c>nameof</c> replacement.</summary>

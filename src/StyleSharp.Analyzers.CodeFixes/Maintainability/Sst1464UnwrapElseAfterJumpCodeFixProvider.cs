@@ -14,6 +14,9 @@ namespace StyleSharp.Analyzers;
 [Shared]
 public sealed class Sst1464UnwrapElseAfterJumpCodeFixProvider : CodeFixProvider
 {
+    /// <summary>The line breaks needed to leave one blank line.</summary>
+    private const int BlankLineBreaks = 2;
+
     /// <summary>Batches this fix's edits across a document.</summary>
     private static readonly BatchEditFixAllProvider FixAll = new(RegisterBatchEdits);
 
@@ -108,8 +111,10 @@ public sealed class Sst1464UnwrapElseAfterJumpCodeFixProvider : CodeFixProvider
             return block;
         }
 
-        var updated = statements.Replace(ifStatement, WithTrailingNewLine(ifStatement.WithElse(null)));
-        updated = updated.InsertRange(index + 1, GetHoistedStatements(elseClause));
+        var hoisted = GetHoistedStatements(elseClause);
+        var needsBlankLine = ifStatement.Statement is BlockSyntax && (hoisted.Length > 0 || index + 1 < statements.Count);
+        var updated = statements.Replace(ifStatement, WithTrailingNewLines(ifStatement.WithElse(null), needsBlankLine ? BlankLineBreaks : 1));
+        updated = updated.InsertRange(index + 1, hoisted);
         return block.WithStatements(updated);
     }
 
@@ -163,20 +168,36 @@ public sealed class Sst1464UnwrapElseAfterJumpCodeFixProvider : CodeFixProvider
         return hoisted;
     }
 
-    /// <summary>Ensures the unwrapped if statement ends its line before the hoisted statements.</summary>
+    /// <summary>Separates the unwrapped if statement from the statements that follow.</summary>
     /// <param name="statement">The if statement with its else clause removed.</param>
-    /// <returns>The statement with a trailing end of line.</returns>
-    private static IfStatementSyntax WithTrailingNewLine(IfStatementSyntax statement)
+    /// <param name="required">The minimum number of line breaks.</param>
+    /// <returns>The statement with the required line breaks.</returns>
+    private static IfStatementSyntax WithTrailingNewLines(IfStatementSyntax statement, int required)
     {
         var trailing = statement.GetTrailingTrivia();
-        for (var i = 0; i < trailing.Count; i++)
+        var newLine = SyntaxFactory.ElasticCarriageReturnLineFeed;
+        var existing = 0;
+        foreach (var trivia in trailing)
         {
-            if (trailing[i].IsKind(SyntaxKind.EndOfLineTrivia))
+            if (!trivia.IsKind(SyntaxKind.EndOfLineTrivia))
             {
-                return statement;
+                continue;
             }
+
+            newLine = trivia;
+            existing++;
         }
 
-        return statement.WithTrailingTrivia(trailing.Add(SyntaxFactory.ElasticCarriageReturnLineFeed));
+        if (existing >= required)
+        {
+            return statement;
+        }
+
+        for (var i = existing; i < required; i++)
+        {
+            trailing = trailing.Add(newLine);
+        }
+
+        return statement.WithTrailingTrivia(trailing);
     }
 }

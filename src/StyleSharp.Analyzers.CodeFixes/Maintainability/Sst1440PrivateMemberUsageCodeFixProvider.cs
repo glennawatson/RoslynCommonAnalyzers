@@ -19,20 +19,33 @@ public sealed class Sst1440PrivateMemberUsageCodeFixProvider : CodeFixProvider
     public override FixAllProvider GetFixAllProvider() => FixAll;
 
     /// <inheritdoc/>
-    public override Task RegisterCodeFixesAsync(CodeFixContext context) =>
-        TargetCodeFix.RegisterAsync(
-            context,
-            "Remove unused private member",
-            nameof(Sst1440PrivateMemberUsageCodeFixProvider),
-            static (root, diagnostic) => FindTarget(root, diagnostic) is not null,
-            Apply);
+    public override async Task RegisterCodeFixesAsync(CodeFixContext context)
+    {
+        var root = await context.Document.GetRequiredSyntaxRootAsync(context.CancellationToken).ConfigureAwait(false);
+        var model = await context.Document.GetRequiredSemanticModelAsync(context.CancellationToken).ConfigureAwait(false);
+        foreach (var diagnostic in context.Diagnostics)
+        {
+            if (FindTarget(root, model, diagnostic, context.CancellationToken) is null)
+            {
+                continue;
+            }
+
+            context.RegisterCodeFix(
+                CodeAction.Create(
+                    "Remove unused private member",
+                    token => Task.FromResult(Apply(context.Document, root, diagnostic, model, token)),
+                    nameof(Sst1440PrivateMemberUsageCodeFixProvider)),
+                diagnostic);
+        }
+    }
 
     /// <summary>Registers the edits that fix one diagnostic against the editor's original root.</summary>
     /// <param name="editor">The shared document editor.</param>
     /// <param name="diagnostic">The diagnostic to fix.</param>
-    internal static void RegisterBatchEdits(DocumentEditor editor, Diagnostic diagnostic)
+    /// <param name="cancellationToken">A token that cancels the operation.</param>
+    internal static void RegisterBatchEdits(DocumentEditor editor, Diagnostic diagnostic, CancellationToken cancellationToken)
     {
-        if (!TryCreateReplacement(editor.OriginalRoot, diagnostic, out var oldNode, out var replacement))
+        if (!TryCreateReplacement(editor.OriginalRoot, editor.SemanticModel, diagnostic, cancellationToken, out var oldNode, out var replacement))
         {
             return;
         }
@@ -50,10 +63,12 @@ public sealed class Sst1440PrivateMemberUsageCodeFixProvider : CodeFixProvider
     /// <param name="document">The document.</param>
     /// <param name="root">The syntax root.</param>
     /// <param name="diagnostic">The diagnostic.</param>
+    /// <param name="model">The semantic model, if the root is attached to a compilation.</param>
+    /// <param name="cancellationToken">A token that cancels the operation.</param>
     /// <returns>The updated document.</returns>
-    internal static Document Apply(Document document, SyntaxNode root, Diagnostic diagnostic)
+    internal static Document Apply(Document document, SyntaxNode root, Diagnostic diagnostic, SemanticModel? model, CancellationToken cancellationToken)
     {
-        if (!TryCreateReplacement(root, diagnostic, out var oldNode, out var replacement))
+        if (!TryCreateReplacement(root, model, diagnostic, cancellationToken, out var oldNode, out var replacement))
         {
             return document;
         }
@@ -66,14 +81,22 @@ public sealed class Sst1440PrivateMemberUsageCodeFixProvider : CodeFixProvider
 
     /// <summary>Creates the member removal or narrowed field/event declaration edit.</summary>
     /// <param name="root">The syntax root.</param>
+    /// <param name="model">The semantic model, if available.</param>
     /// <param name="diagnostic">The diagnostic.</param>
+    /// <param name="cancellationToken">A token that cancels the operation.</param>
     /// <param name="oldNode">The node to remove or replace.</param>
     /// <param name="replacement">The replacement node, or <see langword="null"/> for removal.</param>
     /// <returns><see langword="true"/> when a safe edit was found.</returns>
-    private static bool TryCreateReplacement(SyntaxNode root, Diagnostic diagnostic, [NotNullWhen(true)] out SyntaxNode? oldNode, out SyntaxNode? replacement)
+    private static bool TryCreateReplacement(
+        SyntaxNode root,
+        SemanticModel? model,
+        Diagnostic diagnostic,
+        CancellationToken cancellationToken,
+        [NotNullWhen(true)] out SyntaxNode? oldNode,
+        out SyntaxNode? replacement)
     {
         replacement = null;
-        oldNode = FindTarget(root, diagnostic);
+        oldNode = FindTarget(root, model, diagnostic, cancellationToken);
         if (oldNode is not VariableDeclaratorSyntax variable)
         {
             return oldNode is not null;
@@ -96,9 +119,11 @@ public sealed class Sst1440PrivateMemberUsageCodeFixProvider : CodeFixProvider
 
     /// <summary>Resolves the reported field or event variable, or the reported member, without building the edit.</summary>
     /// <param name="root">The syntax root.</param>
+    /// <param name="model">The semantic model, if available.</param>
     /// <param name="diagnostic">The diagnostic.</param>
+    /// <param name="cancellationToken">A token that cancels the operation.</param>
     /// <returns>The variable declarator of a field or event, the member declaration, or <see langword="null"/> when neither applies.</returns>
-    private static SyntaxNode? FindTarget(SyntaxNode root, Diagnostic diagnostic)
+    private static SyntaxNode? FindTarget(SyntaxNode root, SemanticModel? model, Diagnostic diagnostic, CancellationToken cancellationToken)
     {
         var parent = root.FindToken(diagnostic.Location.SourceSpan.Start).Parent!;
         if (parent.FirstAncestorOrSelf<VariableDeclaratorSyntax>() is not { } variable)
@@ -106,8 +131,25 @@ public sealed class Sst1440PrivateMemberUsageCodeFixProvider : CodeFixProvider
             return parent.FirstAncestorOrSelf<MemberDeclarationSyntax>();
         }
 
-        return variable.Parent is VariableDeclarationSyntax { Parent: FieldDeclarationSyntax or EventFieldDeclarationSyntax } ? variable : null;
+        if (variable.Parent is not VariableDeclarationSyntax { Parent: BaseFieldDeclarationSyntax field })
+        {
+            return null;
+        }
+
+        var safeToRemove = variable.Initializer is not { } initializer
+            || field.Modifiers.Any(SyntaxKind.ConstKeyword)
+            || (model is not null && IsConstantInitializer(model, initializer.Value, cancellationToken));
+        return safeToRemove ? variable : null;
     }
+
+    /// <summary>Checks for a compile-time constant with no executable conversion.</summary>
+    /// <param name="model">The semantic model.</param>
+    /// <param name="value">The initializer expression.</param>
+    /// <param name="cancellationToken">A token that cancels the query.</param>
+    /// <returns>Whether evaluating the initializer is free of side effects.</returns>
+    private static bool IsConstantInitializer(SemanticModel model, ExpressionSyntax value, CancellationToken cancellationToken) =>
+        model.GetConstantValue(value, cancellationToken).HasValue
+        && model.GetConversion(value, cancellationToken) is { IsImplicit: true, IsUserDefined: false, IsDynamic: false };
 
     /// <summary>Removes one variable from a field declaration or returns <see langword="null"/> when the declaration should be removed.</summary>
     /// <param name="field">The field declaration.</param>

@@ -57,7 +57,8 @@ public sealed class CollectionExpressionCodeFixProvider : CodeFixProvider
             return;
         }
 
-        editor.ReplaceNode(expression, (current, _) => BuildReplacement((ExpressionSyntax)current, diagnostic.Id));
+        var padded = ReadPadding(editor.OriginalDocument, expression);
+        editor.ReplaceNode(expression, (current, _) => BuildReplacement((ExpressionSyntax)current, diagnostic.Id, padded));
     }
 
     /// <summary>Builds and applies the collection expression.</summary>
@@ -68,7 +69,7 @@ public sealed class CollectionExpressionCodeFixProvider : CodeFixProvider
     /// <returns>The updated document.</returns>
     internal static Task<Document> ReplaceAsync(Document document, SyntaxNode root, ExpressionSyntax expression, string diagnosticId)
     {
-        var replacement = BuildReplacement(expression, diagnosticId);
+        var replacement = BuildReplacement(expression, diagnosticId, ReadPadding(document, expression));
         return Task.FromResult(document.WithSyntaxRoot(root.ReplaceNode(expression, replacement)));
     }
 
@@ -80,17 +81,26 @@ public sealed class CollectionExpressionCodeFixProvider : CodeFixProvider
     private static ExpressionSyntax? FindExpression(SyntaxNode root, Diagnostic diagnostic) =>
         root.FindNode(diagnostic.Location.SourceSpan, getInnermostNodeForTie: true) as ExpressionSyntax;
 
+    /// <summary>Reads bracket spacing from the configuration for the original tree.</summary>
+    /// <param name="document">The document being fixed.</param>
+    /// <param name="expression">The expression being replaced.</param>
+    /// <returns>Whether same-line bracket contents are padded.</returns>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    private static bool ReadPadding(Document document, ExpressionSyntax expression) =>
+        SpacingAnalyzer.ReadCollectionExpressionPadded(document.Project.AnalyzerOptions.AnalyzerConfigOptionsProvider.GetOptions(expression.SyntaxTree));
+
     /// <summary>Builds the collection-expression replacement for an offending creation.</summary>
     /// <param name="expression">The expression to replace.</param>
     /// <param name="diagnosticId">The diagnostic id.</param>
+    /// <param name="padded">Whether same-line bracket contents are padded.</param>
     /// <returns>The collection-expression replacement, carrying the original trivia.</returns>
-    private static CollectionExpressionSyntax BuildReplacement(ExpressionSyntax expression, string diagnosticId)
+    private static CollectionExpressionSyntax BuildReplacement(ExpressionSyntax expression, string diagnosticId, bool padded)
     {
         var replacementText = "[]";
         if (diagnosticId == CollectionExpressionRules.UseExplicitCollectionExpression.Id
             && Sst2101ExplicitCollectionExpressionAnalyzer.TryGetInitializer(expression, out var initializer))
         {
-            replacementText = CollectionExpressionAdvancedAnalysis.CollectionExpressionText(initializer!);
+            replacementText = CollectionExpressionAdvancedAnalysis.CollectionExpressionText(initializer!, padded);
         }
         else if (diagnosticId == CollectionExpressionRules.UseCollectionExpressionForStackalloc.Id
             && CollectionExpressionAdvancedAnalysis.TryGetStackallocInitializer(expression, out var stackallocInitializer))

@@ -158,8 +158,30 @@ internal static class CollectionExpressionHelper
             ? declaration.Type is not IdentifierNameSyntax { Identifier.Text: "var" }
             : expression.Parent is AssignmentExpressionSyntax
                 or ArrowExpressionClauseSyntax
-                or ReturnStatementSyntax
-                or ArgumentSyntax;
+                or ArgumentSyntax
+                || (expression.Parent is ReturnStatementSyntax statement && HasExplicitReturnType(statement));
+
+    /// <summary>Checks whether a return statement can take its type from a declared return type.</summary>
+    /// <param name="statement">The return statement.</param>
+    /// <returns>Whether the enclosing function has an explicit return type.</returns>
+    private static bool HasExplicitReturnType(ReturnStatementSyntax statement)
+    {
+        for (var parent = statement.Parent; parent is not null; parent = parent.Parent)
+        {
+            switch (parent)
+            {
+                case ParenthesizedLambdaExpressionSyntax { ReturnType: not null } or LocalFunctionStatementSyntax or MemberDeclarationSyntax:
+                    return true;
+
+                case AnonymousFunctionExpressionSyntax:
+
+                    // The original expression can supply the lambda's inferred return type.
+                    return false;
+            }
+        }
+
+        return true;
+    }
 
     /// <summary>Adds a well-known target definition when it exists.</summary>
     /// <param name="compilation">The compilation.</param>

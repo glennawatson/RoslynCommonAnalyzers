@@ -70,6 +70,69 @@ public class DocumentationStubFixUnitTest
         await Verify.VerifyCodeFixAsync(Source, FixedSource);
     }
 
+    /// <summary>Verifies returns documentation stays inside a block comment.</summary>
+    /// <returns>A task representing the asynchronous test.</returns>
+    [Test]
+    public async Task BlockCommentReturnsStayInsideCommentAsync()
+    {
+        const string Source = """
+            /// <summary>A container.</summary>
+            public class C
+            {
+                /** <summary>
+                 * Gets a value.
+                 * </summary> */
+                public int {|SST1615:M|}() => 1;
+            }
+            """;
+        const string FixedSource = """
+            /// <summary>A container.</summary>
+            public class C
+            {
+                /** <summary>
+                 * Gets a value.
+                 * </summary> {|SST1616:<returns></returns>|} */
+                public int M() => 1;
+            }
+            """;
+        await Verify.VerifyCodeFixAsync(Source, FixedSource);
+    }
+
+    /// <summary>Verifies the generated task description is nonempty and precedes remarks.</summary>
+    /// <param name="returnType">The non-generic task type.</param>
+    /// <returns>A task representing the asynchronous test.</returns>
+    [Test]
+    [Arguments("Task")]
+    [Arguments("ValueTask")]
+    public async Task AsyncTaskReturnsAreDocumentedAsync(string returnType)
+    {
+        var source = $$"""
+            using System.Threading.Tasks;
+
+            /// <summary>A container.</summary>
+            public class C
+            {
+                /// <summary>Performs asynchronous work.</summary>
+                /// <remarks>Work starts immediately.</remarks>
+                public async {{returnType}} {|SST1615:RunAsync|}() => await Task.Yield();
+            }
+            """;
+        var fixedSource = $$"""
+            using System.Threading.Tasks;
+
+            /// <summary>A container.</summary>
+            public class C
+            {
+                /// <summary>Performs asynchronous work.</summary>
+                /// <returns>A task that represents the asynchronous operation.</returns>
+                /// <remarks>Work starts immediately.</remarks>
+                public async {{returnType}} RunAsync() => await Task.Yield();
+            }
+            """;
+
+        await Verify.VerifyCodeFixAsync(source, fixedSource);
+    }
+
     /// <summary>Verifies the fix inserts a <c>&lt;typeparam&gt;</c> stub (SST1618).</summary>
     /// <returns>A task that represents the asynchronous test operation.</returns>
     [Test]

@@ -73,8 +73,52 @@ public sealed class DocumentationStubCodeFixProvider : CodeFixProvider
         }
 
         var text = await document.GetTextAsync(cancellationToken).ConfigureAwait(false);
-        var insertion = $"/// {element}{LayoutFixHelpers.DetectNewLine(text)}{Indent(member)}";
+        var newLine = LayoutFixHelpers.DetectNewLine(text);
+        if (element.StartsWith("<returns>", StringComparison.Ordinal)
+            && XmlDocumentationHelper.GetDocumentationComment(member) is { } documentation)
+        {
+            return InsertReturns(document, documentation, text, element, newLine, member);
+        }
+
+        var insertion = $"/// {element}{newLine}{Indent(member)}";
         return document.WithText(text.WithChanges(new TextChange(new(member.GetFirstToken().SpanStart, 0), insertion)));
+    }
+
+    /// <summary>Inserts returns documentation in the conventional element order.</summary>
+    /// <param name="document">The document being fixed.</param>
+    /// <param name="documentation">The existing documentation comment.</param>
+    /// <param name="text">The document text.</param>
+    /// <param name="element">The returns element text.</param>
+    /// <param name="newLine">The document's line ending.</param>
+    /// <param name="member">The documented member.</param>
+    /// <returns>The updated document.</returns>
+    private static Document InsertReturns(
+        Document document,
+        DocumentationCommentTriviaSyntax documentation,
+        SourceText text,
+        string element,
+        string newLine,
+        SyntaxNode member)
+    {
+        var returnsRank = DocumentationElementOrder.RankOf("returns");
+        foreach (var node in documentation.Content)
+        {
+            if (DocumentationElementOrder.NameOf(node) is not { } name || DocumentationElementOrder.RankOf(name) <= returnsRank)
+            {
+                continue;
+            }
+
+            var start = node.SpanStart;
+            var line = text.Lines.GetLineFromPosition(start);
+            var prefix = text.ToString(TextSpan.FromBounds(line.Start, start));
+            var insertion = prefix.Trim() == "///" ? $"{element}{newLine}{prefix}" : element;
+            return document.WithText(text.WithChanges(new TextChange(new(start, 0), insertion)));
+        }
+
+        var change = documentation.IsKind(SyntaxKind.MultiLineDocumentationCommentTrivia)
+            ? new TextChange(new(documentation.EndOfComment.SpanStart, 0), element)
+            : new TextChange(new(member.GetFirstToken().SpanStart, 0), $"/// {element}{newLine}{Indent(member)}");
+        return document.WithText(text.WithChanges(change));
     }
 
     /// <summary>Returns whether the member's documentation already carries the element about to be inserted.</summary>
@@ -158,8 +202,33 @@ public sealed class DocumentationStubCodeFixProvider : CodeFixProvider
         }
 
         context.RegisterCodeFix(
-            CodeAction.Create("Add documentation element", token => InsertElementAsync(context.Document, member, element, token), equivalenceKey: $"Add:{element}"),
+            CodeAction.Create(
+                "Add documentation element",
+                token => AddElementAsync(context.Document, member, element, token),
+                equivalenceKey: $"Add:{element}"),
             diagnostic);
+    }
+
+    /// <summary>Fills a returns element for an async method whose task carries no result.</summary>
+    /// <param name="document">The document being fixed.</param>
+    /// <param name="member">The documented member.</param>
+    /// <param name="element">The requested documentation element.</param>
+    /// <param name="cancellationToken">A token that cancels the operation.</param>
+    /// <returns>The updated document.</returns>
+    private static async Task<Document> AddElementAsync(Document document, SyntaxNode member, string element, CancellationToken cancellationToken)
+    {
+        if (element == "<returns></returns>" && member is MethodDeclarationSyntax method && method.Modifiers.Any(SyntaxKind.AsyncKeyword))
+        {
+            var model = await document.GetRequiredSemanticModelAsync(cancellationToken).ConfigureAwait(false);
+            if (model.GetTypeInfo(method.ReturnType, cancellationToken).Type is INamedTypeSymbol { Arity: 0 } type
+                && (SymbolEqualityComparer.Default.Equals(type, model.Compilation.GetTypeByMetadataName("System.Threading.Tasks.Task"))
+                    || SymbolEqualityComparer.Default.Equals(type, model.Compilation.GetTypeByMetadataName("System.Threading.Tasks.ValueTask"))))
+            {
+                element = "<returns>A task that represents the asynchronous operation.</returns>";
+            }
+        }
+
+        return await InsertElementAsync(document, member, element, cancellationToken).ConfigureAwait(false);
     }
 
     /// <summary>Returns the documentation element text to insert for a diagnostic, or <see langword="null"/>.</summary>

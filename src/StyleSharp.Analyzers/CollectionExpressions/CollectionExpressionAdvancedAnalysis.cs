@@ -52,21 +52,21 @@ internal static class CollectionExpressionAdvancedAnalysis
 
     /// <summary>Gets a collection-expression replacement for an inline initializer.</summary>
     /// <param name="initializer">The initializer.</param>
+    /// <param name="padded">The requested bracket spacing, or null to preserve the initializer's spacing.</param>
     /// <returns>The collection expression text.</returns>
     /// <remarks>
     /// The braces are located by token offset. An initializer that opens on its own line carries the
     /// indentation ahead of <c>{</c> as leading trivia, which the full string includes, so trimming a
     /// character off each end would keep both braces inside the brackets.
     /// </remarks>
-    internal static string CollectionExpressionText(InitializerExpressionSyntax initializer)
+    internal static string CollectionExpressionText(InitializerExpressionSyntax initializer, bool? padded = null)
     {
         var full = initializer.ToFullString().AsSpan();
         var start = initializer.OpenBraceToken.Span.End - initializer.FullSpan.Start;
         var end = initializer.CloseBraceToken.SpanStart - initializer.FullSpan.Start;
 
-        // netstandard2.0 has no interpolated-string handler, so a span cannot be a hole of its own.
-        var elements = full[start..end].ToString();
-        return $"[{elements}]";
+        var elements = full[start..end];
+        return padded is { } useSpace ? FormatBrackets(elements, useSpace) : $"[{elements.ToString()}]";
     }
 
     /// <summary>Gets a collection-expression replacement for a factory or fluent invocation.</summary>
@@ -217,6 +217,28 @@ internal static class CollectionExpressionAdvancedAnalysis
     internal static bool IsBuilderCreation(InvocationExpressionSyntax invocation) =>
         invocation.Expression is MemberAccessExpressionSyntax { Name.Identifier.ValueText: "CreateBuilder" or "GetInstance" }
         && !invocation.ContainsDiagnostics;
+
+    /// <summary>Formats same-line bracket spacing without changing line breaks or indentation.</summary>
+    /// <param name="elements">The initializer text inside the braces.</param>
+    /// <param name="padded">Whether to add same-line padding.</param>
+    /// <returns>The formatted collection expression.</returns>
+    private static string FormatBrackets(ReadOnlySpan<char> elements, bool padded)
+    {
+        var start = elements.TrimStart(" \t".AsSpan());
+        if (start.IsEmpty)
+        {
+            return "[]";
+        }
+
+        var sameStartLine = start[0] is not ('\r' or '\n');
+        elements = sameStartLine ? start : elements;
+        var end = elements.TrimEnd(" \t".AsSpan());
+        var sameEndLine = end[end.Length - 1] is not ('\r' or '\n');
+        elements = sameEndLine ? end : elements;
+        var spaceAfterOpen = padded && sameStartLine ? " " : string.Empty;
+        var spaceBeforeClose = padded && sameEndLine ? " " : string.Empty;
+        return $"[{spaceAfterOpen}{elements.ToString()}{spaceBeforeClose}]";
+    }
 
     /// <summary>Returns whether a type has a collection builder attribute.</summary>
     /// <param name="named">The named type.</param>

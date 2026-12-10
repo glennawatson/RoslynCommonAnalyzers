@@ -15,9 +15,13 @@ namespace StyleSharp.Analyzers.Tests;
 public class ExplicitCollectionExpressionAnalyzerUnitTest
 {
     /// <summary>Verifies an explicit array initializer is replaced with a collection expression.</summary>
+    /// <param name="style">The configured spacing style.</param>
+    /// <param name="replacement">The expected collection expression.</param>
     /// <returns>A task representing the asynchronous operation.</returns>
     [Test]
-    public async Task ExplicitArrayIsFixedAsync()
+    [Arguments("none", "[1, 2, 3]")]
+    [Arguments("space", "[ 1, 2, 3 ]")]
+    public async Task ExplicitArrayIsFixedAsync(string style, string replacement)
     {
         const string Source = """
                               public class C
@@ -25,13 +29,14 @@ public class ExplicitCollectionExpressionAnalyzerUnitTest
                                   public int[] Values = {|SST2101:new[] { 1, 2, 3 }|};
                               }
                               """;
-        const string FixedSource = """
+        var fixedSource = $$"""
                                    public class C
                                    {
-                                       public int[] Values = [ 1, 2, 3 ];
+                                       public int[] Values = {{replacement}};
                                    }
                                    """;
-        var test = new VerifyExplicitCollection.Test { ReferenceAssemblies = ReferenceAssemblies.Net.Net80, TestCode = Source, FixedCode = FixedSource };
+        var test = new VerifyExplicitCollection.Test { ReferenceAssemblies = ReferenceAssemblies.Net.Net80, TestCode = Source, FixedCode = fixedSource };
+        test.TestState.AnalyzerConfigFiles.Add(("/.editorconfig", $"root = true\n[*]\nstylesharp.collection_expression_spacing = {style}\n"));
 
         await test.RunAsync(CancellationToken.None);
     }
@@ -87,7 +92,7 @@ public class ExplicitCollectionExpressionAnalyzerUnitTest
                                        {
                                        }
 
-                                       public void Call() => Take([ 1, 2 ]);
+                                       public void Call() => Take([1, 2]);
                                    }
                                    """;
         var test = new VerifyExplicitCollection.Test { ReferenceAssemblies = ReferenceAssemblies.Net.Net80, TestCode = Source, FixedCode = FixedSource };
@@ -160,6 +165,26 @@ public class ExplicitCollectionExpressionAnalyzerUnitTest
                     Infer.Single(new byte[] { 1, 2, 3 });
                     Infer.Sequence(new byte[] { 1, 2, 3 });
                     Infer.Pair(new byte[] { 1, 2, 3 }, new byte[] { 4, 5, 6 });
+                }
+            }
+            """);
+
+    /// <summary>Leaves collection creation alone when an implicitly typed lambda needs it for inference.</summary>
+    /// <returns>A task representing the asynchronous operation.</returns>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    [Test]
+    public Task InferredLambdaReturnTypeIsPreservedAsync() =>
+        VerifyExplicitCollection.VerifyAnalyzerAsync(
+            """
+            using System.Collections.Generic;
+            using System.Linq;
+
+            public class C
+            {
+                public void M(string[] values)
+                {
+                    _ = values.Select(value => new List<string> { value });
+                    _ = values.Select(value => { return new List<string> { value }; });
                 }
             }
             """);

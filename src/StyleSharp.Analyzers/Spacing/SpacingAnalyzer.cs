@@ -113,6 +113,13 @@ public sealed class SpacingAnalyzer : DiagnosticAnalyzer
         context.RegisterSyntaxTreeAction(Analyze);
     }
 
+    /// <summary>Reads the collection-expression inner-spacing style.</summary>
+    /// <param name="options">The analyzer config options for the syntax tree.</param>
+    /// <returns>Whether to pad the inside of collection brackets.</returns>
+    internal static bool ReadCollectionExpressionPadded(AnalyzerConfigOptions options) =>
+        options.TryGetValue(CollectionExpressionSpacingKey, out var value)
+            && string.Equals(value, "space", StringComparison.OrdinalIgnoreCase);
+
     /// <summary>Walks every token's trivia once and applies the trivia-based spacing rules.</summary>
     /// <param name="context">The syntax tree analysis context.</param>
     private static void Analyze(SyntaxTreeAnalysisContext context)
@@ -573,13 +580,6 @@ public sealed class SpacingAnalyzer : DiagnosticAnalyzer
             Report(context, SpacingRules.ClosingSquareBracket, current, RemoveBefore);
         }
     }
-
-    /// <summary>Reads the collection-expression inner-spacing style ('none' tight, default; 'space' padded).</summary>
-    /// <param name="options">The analyzer config options for the syntax tree.</param>
-    /// <returns><see langword="true"/> when collection expressions should be padded ('[ 1, 2 ]').</returns>
-    private static bool ReadCollectionExpressionPadded(AnalyzerConfigOptions options) =>
-        options.TryGetValue(CollectionExpressionSpacingKey, out var value)
-            && string.Equals(value, "space", StringComparison.OrdinalIgnoreCase);
 
     /// <summary>Returns whether the token is an increment or decrement operator.</summary>
     /// <param name="token">The token.</param>

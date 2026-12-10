@@ -46,7 +46,7 @@ public class Sst1440PrivateMemberUsageCodeFixProviderTests
         using var container = new ContainerConfiguration().WithPart<Sst1440PrivateMemberUsageCodeFixProvider>().CreateContainer();
         var provider = container.GetExport<CodeFixProvider>();
         var project = workspace.AddProject(nameof(Test), LanguageNames.CSharp).AddMetadataReference(RuntimeMetadataReferences.CoreLibrary);
-        var document = workspace.AddDocument(project.Id, DocumentName, SourceText.From(source));
+        var document = project.AddDocument(DocumentName, SourceText.From(source));
         var root = (await document.GetSyntaxRootAsync())!;
         var target = root.DescendantTokens().Single(static token => token.ValueText == UnusedName);
         var diagnostic = Diagnostic.Create(MaintainabilityRules.RemoveUnusedPrivateMember, target.GetLocation());
@@ -81,7 +81,7 @@ public class Sst1440PrivateMemberUsageCodeFixProviderTests
         using var container = new ContainerConfiguration().WithPart<Sst1440PrivateMemberUsageCodeFixProvider>().CreateContainer();
         var provider = container.GetExport<CodeFixProvider>();
         var project = workspace.AddProject(nameof(Test), LanguageNames.CSharp).AddMetadataReference(RuntimeMetadataReferences.CoreLibrary);
-        var document = workspace.AddDocument(project.Id, DocumentName, SourceText.From(source));
+        var document = project.AddDocument(DocumentName, SourceText.From(source));
         var root = (await document.GetSyntaxRootAsync())!;
         var target = root.DescendantTokens().Single(static token => token.ValueText == UnusedName);
         var diagnostic = Diagnostic.Create(MaintainabilityRules.RemoveUnusedPrivateMember, target.GetLocation());

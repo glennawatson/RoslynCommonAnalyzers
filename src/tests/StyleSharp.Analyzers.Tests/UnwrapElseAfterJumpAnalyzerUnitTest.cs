@@ -72,6 +72,7 @@ public class UnwrapElseAfterJumpAnalyzerUnitTest
                                            {
                                                return 1;
                                            }
+
                                            return 2;
                                        }
                                    }
@@ -109,6 +110,7 @@ public class UnwrapElseAfterJumpAnalyzerUnitTest
                                            {
                                                throw new System.ArgumentOutOfRangeException(nameof(value));
                                            }
+
                                            return value * 2;
                                        }
                                    }
@@ -155,6 +157,7 @@ public class UnwrapElseAfterJumpAnalyzerUnitTest
                                                {
                                                    break;
                                                }
+
                                                total++;
                                            }
 
@@ -204,6 +207,7 @@ public class UnwrapElseAfterJumpAnalyzerUnitTest
                                                {
                                                    continue;
                                                }
+
                                                total += value;
                                            }
 
@@ -246,6 +250,7 @@ public class UnwrapElseAfterJumpAnalyzerUnitTest
                                            {
                                                return 1;
                                            }
+
                                            if (value < 0)
                                            {
                                                return 2;
@@ -421,10 +426,12 @@ public class UnwrapElseAfterJumpAnalyzerUnitTest
                                            {
                                                return 3;
                                            }
+
                                            if (value > 5)
                                            {
                                                return 2;
                                            }
+
                                            return 1;
                                        }
                                    }

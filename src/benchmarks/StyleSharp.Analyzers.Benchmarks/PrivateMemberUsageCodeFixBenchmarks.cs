@@ -43,7 +43,7 @@ public class PrivateMemberUsageCodeFixBenchmarks
     public async Task<int> PrivateMemberUsage_ApplyFixAsync()
     {
         var diagnostic = Diagnostic.Create(MaintainabilityRules.RemoveUnusedPrivateMember, _context.Node.Identifier.GetLocation(), "Unused");
-        var updated = Sst1440PrivateMemberUsageCodeFixProvider.Apply(_context.Document, _context.Root, diagnostic);
+        var updated = Sst1440PrivateMemberUsageCodeFixProvider.Apply(_context.Document, _context.Root, diagnostic, null, CancellationToken.None);
         return (await updated.GetTextAsync().ConfigureAwait(false)).Length;
     }
 }

@@ -60,6 +60,22 @@ public sealed class Sst2250JoinDeclarationAndAssignmentCodeFixProvider : CodeFix
         return document.WithSyntaxRoot(root.ReplaceNode(block, block.Update(block.AttributeLists, block.OpenBraceToken, statements, block.CloseBraceToken)));
     }
 
+    /// <summary>Builds the merged declaration carrying the assignment's value as its initializer.</summary>
+    /// <param name="local">The bare local declaration.</param>
+    /// <param name="variable">The single declarator.</param>
+    /// <param name="assignment">The following assignment statement.</param>
+    /// <returns>The declaration with an initializer.</returns>
+    internal static LocalDeclarationStatementSyntax BuildMerged(
+        LocalDeclarationStatementSyntax local,
+        VariableDeclaratorSyntax variable,
+        ExpressionStatementSyntax assignment)
+    {
+        var value = ((AssignmentExpressionSyntax)assignment.Expression).Right;
+        var equalsToken = SyntaxFactory.Token(SyntaxFactory.TriviaList(SyntaxFactory.Space), SyntaxKind.EqualsToken, SyntaxFactory.TriviaList(SyntaxFactory.Space));
+        var initialized = variable.Update(variable.Identifier, variable.ArgumentList, SyntaxFactory.EqualsValueClause(equalsToken, value.WithoutTrivia()));
+        return local.ReplaceNode(variable, initialized);
+    }
+
     /// <summary>Resolves the reported declaration into the nodes the fix swaps.</summary>
     /// <param name="root">The syntax root.</param>
     /// <param name="diagnostic">The diagnostic to resolve.</param>
@@ -80,22 +96,6 @@ public sealed class Sst2250JoinDeclarationAndAssignmentCodeFixProvider : CodeFix
 
         edit = new(local, assignment, variable);
         return true;
-    }
-
-    /// <summary>Builds the merged declaration carrying the assignment's value as its initializer.</summary>
-    /// <param name="local">The bare local declaration.</param>
-    /// <param name="variable">The single declarator.</param>
-    /// <param name="assignment">The following assignment statement.</param>
-    /// <returns>The declaration with an initializer.</returns>
-    private static LocalDeclarationStatementSyntax BuildMerged(
-        LocalDeclarationStatementSyntax local,
-        VariableDeclaratorSyntax variable,
-        ExpressionStatementSyntax assignment)
-    {
-        var value = ((AssignmentExpressionSyntax)assignment.Expression).Right;
-        var equalsToken = SyntaxFactory.Token(SyntaxFactory.TriviaList(SyntaxFactory.Space), SyntaxKind.EqualsToken, SyntaxFactory.TriviaList(SyntaxFactory.Space));
-        var initialized = variable.Update(variable.Identifier, variable.ArgumentList, SyntaxFactory.EqualsValueClause(equalsToken, value.WithoutTrivia()));
-        return local.ReplaceNode(variable, initialized);
     }
 
     /// <summary>The original nodes needed to build a join only when the fix is applied.</summary>

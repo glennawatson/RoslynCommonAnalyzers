@@ -122,6 +122,8 @@ public class LanguageStyleCodeFixProviderTests
     [Arguments("SST1196", "return null != x ? x.P : null;", "null != x ? x.P : null", "return x?.P;")]
     [Arguments("SST1197", "Log(); if (flag) return 1; return 2;", "if", "Log(); return flag ? 1 : 2;")]
     [Arguments("SST1198", "if (flag) x = 1; else x = 2;", "if", "x = flag ? 1 : 2;")]
+    [Arguments("SST1198", "int x; if (flag) { x = 1; } else { x = 2; }", "if", "int x = flag ? 1 : 2;")]
+    [Arguments("SST1198", "while (outer) if (flag) x = 1; else x = 2;", "if", "while (outer) { x = flag ? 1 : 2; }")]
     public async Task ApplyBuildsEquivalentReplacementSyntaxAsync(string id, string body, string target, string expected)
     {
         using var workspace = new AdhocWorkspace();

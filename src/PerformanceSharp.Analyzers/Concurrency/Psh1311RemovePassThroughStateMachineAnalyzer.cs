@@ -53,7 +53,7 @@ public sealed class Psh1311RemovePassThroughStateMachineAnalyzer : DiagnosticAna
             SyntaxKind.LocalFunctionStatement);
     }
 
-    /// <summary>Returns whether a declaration has the async single-tail-await syntax shape, before any binding.</summary>
+    /// <summary>Returns whether a declaration has the async single-tail-await syntax shape with no other awaits in the same function, before any binding.</summary>
     /// <param name="node">The method declaration or local function statement to inspect.</param>
     /// <param name="asyncKeyword">The declaration's <c>async</c> modifier when the shape matches.</param>
     /// <param name="awaitExpression">The lone tail-position await when the shape matches.</param>
@@ -91,42 +91,17 @@ public sealed class Psh1311RemovePassThroughStateMachineAnalyzer : DiagnosticAna
         }
 
         var asyncIndex = modifiers.IndexOf(SyntaxKind.AsyncKeyword);
-        if (asyncIndex < 0)
+        if (asyncIndex < 0
+            || !TryGetSingleAwait(body, expressionBody, out var candidate, out var statementAwait)
+            || ContainsAwaitInSameScope(candidate.Expression))
         {
             return false;
         }
 
         asyncKeyword = modifiers[asyncIndex];
-
-        if (expressionBody is not null)
-        {
-            awaitExpression = expressionBody.Expression as AwaitExpressionSyntax;
-            return awaitExpression is not null;
-        }
-
-        if (body is null || body.Statements.Count != 1)
-        {
-            return false;
-        }
-
-        switch (body.Statements[0])
-        {
-            case ReturnStatementSyntax { Expression: AwaitExpressionSyntax returned }:
-            {
-                awaitExpression = returned;
-                return true;
-            }
-
-            case ExpressionStatementSyntax { Expression: AwaitExpressionSyntax awaited }:
-            {
-                awaitExpression = awaited;
-                isStatementAwait = true;
-                return true;
-            }
-
-            default:
-                return false;
-        }
+        awaitExpression = candidate;
+        isStatementAwait = statementAwait;
+        return true;
     }
 
     /// <summary>Returns the forwarded task expression, looking through one trailing <c>.ConfigureAwait(bool literal)</c> call.</summary>
@@ -202,4 +177,77 @@ public sealed class Psh1311RemovePassThroughStateMachineAnalyzer : DiagnosticAna
         taskOfTType is not null
             && returnType is INamedTypeSymbol named
             && SymbolEqualityComparer.Default.Equals(named.OriginalDefinition, taskOfTType);
+
+    /// <summary>Extracts a lone top-level tail-position await from an expression body or a single-statement block body.</summary>
+    /// <param name="body">The declaration's block body, if any.</param>
+    /// <param name="expressionBody">The declaration's arrow body, if any.</param>
+    /// <param name="awaitExpression">The extracted await expression when the body matches.</param>
+    /// <param name="isStatementAwait">Whether the await is an expression statement rather than a returned value.</param>
+    /// <returns><see langword="true"/> when the body consists of one top-level await.</returns>
+    private static bool TryGetSingleAwait(
+        BlockSyntax? body,
+        ArrowExpressionClauseSyntax? expressionBody,
+        [NotNullWhen(true)] out AwaitExpressionSyntax? awaitExpression,
+        out bool isStatementAwait)
+    {
+        awaitExpression = null;
+        isStatementAwait = false;
+
+        if (expressionBody is not null)
+        {
+            awaitExpression = expressionBody.Expression as AwaitExpressionSyntax;
+            return awaitExpression is not null;
+        }
+
+        if (body is not { Statements.Count: 1 })
+        {
+            return false;
+        }
+
+        switch (body.Statements[0])
+        {
+            case ReturnStatementSyntax { Expression: AwaitExpressionSyntax returned }:
+            {
+                awaitExpression = returned;
+                return true;
+            }
+
+            case ExpressionStatementSyntax { Expression: AwaitExpressionSyntax awaited }:
+            {
+                awaitExpression = awaited;
+                isStatementAwait = true;
+                return true;
+            }
+
+            default:
+                return false;
+        }
+    }
+
+    /// <summary>Returns whether an expression subtree contains an <c>await</c> evaluated by the enclosing function rather than a nested anonymous function.</summary>
+    /// <param name="node">The syntax subtree to inspect.</param>
+    /// <returns><see langword="true"/> when an <c>await</c> in the same function scope is found.</returns>
+    private static bool ContainsAwaitInSameScope(SyntaxNode node)
+    {
+        if (node is AwaitExpressionSyntax)
+        {
+            return true;
+        }
+
+        if (node is AnonymousFunctionExpressionSyntax)
+        {
+            return false;
+        }
+
+        var children = node.ChildNodesAndTokens();
+        for (var i = 0; i < children.Count; i++)
+        {
+            if (children[i].AsNode() is { } child && ContainsAwaitInSameScope(child))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
 }

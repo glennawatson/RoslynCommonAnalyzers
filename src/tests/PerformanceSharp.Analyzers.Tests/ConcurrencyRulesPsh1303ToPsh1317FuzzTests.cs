@@ -121,6 +121,10 @@ public class ConcurrencyRulesPsh1303ToPsh1317FuzzTests
         public async Task<string> Stored#(Task<string> t) { var r = await t; return r; }
         public async Task<int> Branch#(Task<int> t, bool b) { if (b) return await t; return 0; }
         public async Task Return#(Task t) { await t; return; }
+        public async Task<int> NestedAwait#(Task<int> t) => await Task.FromResult(await t);
+        public async Task<int> NestedBlockAwait#(Task<int> t) { return await Task.FromResult(await t); }
+        public async Task NestedStatementAwait#(Task<int> t) { await Task.Delay(await t); }
+        public async Task NestedLambda#(Task t) => await Task.Run(async () => await t);
         """,
         """
         public Task Null#() { return null; }

@@ -24,6 +24,7 @@ public class Psh1311RemovePassThroughStateMachineCodeFixProviderTests
     [Arguments("async Task M() => await Task.CompletedTask;", "Task M() => Task.CompletedTask;")]
     [Arguments("/* keep */ async public Task M() => await Task.CompletedTask;", "/* keep */ public Task M() => Task.CompletedTask;")]
     [Arguments("Task M() => Task.CompletedTask;", "Task M() => Task.CompletedTask;")]
+    [Arguments("async Task<int> M() => await Task.FromResult(await Task.FromResult(1));", "async Task<int> M() => await Task.FromResult(await Task.FromResult(1));")]
     public async Task DirectRewritePreservesMethodContractAsync(string method, string expectedMethod)
     {
         using var workspace = new AdhocWorkspace();

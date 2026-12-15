@@ -17,7 +17,7 @@ namespace PerformanceSharp.Analyzers;
 [Shared]
 public sealed class Psh1311RemovePassThroughStateMachineCodeFixProvider : CodeFixProvider
 {
-    /// <summary>Batches this fix's edits across a document.</summary>
+    /// <summary>Batches this fix's edits across a document, composing nested pass-through declarations before enclosing ones.</summary>
     private static readonly BatchEditFixAllProvider FixAll = new(TryRewrite);
 
     /// <inheritdoc/>
@@ -44,30 +44,37 @@ public sealed class Psh1311RemovePassThroughStateMachineCodeFixProvider : CodeFi
     /// <param name="root">The syntax root.</param>
     /// <param name="diagnostic">The diagnostic to resolve.</param>
     /// <returns>Whether the reported shape can be rewritten.</returns>
-    private static bool CanRewrite(SyntaxNode root, Diagnostic diagnostic)
+    private static bool CanRewrite(SyntaxNode root, Diagnostic diagnostic) =>
+        ResolveTarget(root, diagnostic) is not null;
+
+    /// <summary>Resolves the reported pass-through method or local function when its shape matches.</summary>
+    /// <param name="root">The syntax root.</param>
+    /// <param name="diagnostic">The diagnostic to resolve.</param>
+    /// <returns>The declaration to rewrite, or <see langword="null"/> when the target does not match.</returns>
+    private static SyntaxNode? ResolveTarget(SyntaxNode root, Diagnostic diagnostic)
     {
         var node = root.FindNode(diagnostic.Location.SourceSpan);
         return Psh1311RemovePassThroughStateMachineAnalyzer.TryGetShape(node, out _, out _, out _)
-            && node is MethodDeclarationSyntax or LocalFunctionStatementSyntax;
+            ? node
+            : null;
     }
 
-    /// <summary>Resolves the reported declaration and builds its de-async'd replacement.</summary>
+    /// <summary>Resolves the reported declaration and builds its non-async replacement.</summary>
     /// <param name="root">The syntax root.</param>
     /// <param name="diagnostic">The diagnostic to resolve.</param>
-    /// <returns>The nodes to swap, or <see langword="null"/> when the shape no longer matches.</returns>
-    private static NodeReplacement? TryRewrite(SyntaxNode root, Diagnostic diagnostic)
-    {
-        var node = root.FindNode(diagnostic.Location.SourceSpan);
-        if (!Psh1311RemovePassThroughStateMachineAnalyzer.TryGetShape(node, out _, out _, out _))
-        {
-            return null;
-        }
+    /// <returns>The nodes to swap, or <see langword="null"/> when the target does not match.</returns>
+    private static NodeReplacement? TryRewrite(SyntaxNode root, Diagnostic diagnostic) =>
+        ResolveTarget(root, diagnostic) is { } target
+            ? new NodeReplacement(target, RewriteDeclaration(target), RewriteDeclaration)
+            : null;
 
-        // TryGetShape accepts only methods and local functions.
-        return node is MethodDeclarationSyntax method
-            ? new NodeReplacement(method, Rewrite(method))
-            : new NodeReplacement(node, Rewrite((LocalFunctionStatementSyntax)node));
-    }
+    /// <summary>Rewrites a validated pass-through method or local function declaration.</summary>
+    /// <param name="declaration">The method declaration or local function statement to rewrite.</param>
+    /// <returns>The rewritten declaration.</returns>
+    private static SyntaxNode RewriteDeclaration(SyntaxNode declaration) =>
+        declaration is MethodDeclarationSyntax method
+            ? Rewrite(method)
+            : Rewrite((LocalFunctionStatementSyntax)declaration);
 
     /// <summary>Builds the non-async replacement for a pass-through method declaration.</summary>
     /// <param name="method">The method to rewrite.</param>

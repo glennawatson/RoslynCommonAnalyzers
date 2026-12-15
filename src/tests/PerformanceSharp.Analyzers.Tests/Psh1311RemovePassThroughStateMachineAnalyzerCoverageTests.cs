@@ -64,8 +64,28 @@ public class Psh1311RemovePassThroughStateMachineAnalyzerCoverageTests
                 {
                     Work();
                 }
+
+                public async Task ArrowWithoutAwait() => Work();
             }
             """);
+
+    /// <summary>Verifies an incomplete bodyless async method declaration is ignored without crashing.</summary>
+    /// <returns>A task that represents the asynchronous test operation.</returns>
+    [Test]
+    public async Task BodylessAsyncDeclarationIsCleanAsync()
+    {
+        const string Source = """
+                              using System.Threading.Tasks;
+
+                              public class C
+                              {
+                                  public async Task MissingBody();
+                              }
+                              """;
+        var test = new Verify.Test { ReferenceAssemblies = AnalyzerFrameworks.Net90, TestCode = Source, CompilerDiagnostics = Microsoft.CodeAnalysis.Testing.CompilerDiagnostics.None };
+
+        await test.RunAsync(CancellationToken.None);
+    }
 
     /// <summary>Verifies a compilation without the task types is left alone.</summary>
     /// <param name="frameworkTypes">The framework stand-ins the compilation declares.</param>

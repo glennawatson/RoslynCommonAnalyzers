@@ -22,7 +22,7 @@ jobs:
       actions: read
       packages: read
       security-events: write
-    uses: glennawatson/actions-common/.github/workflows/workflow-common-codeql.yml@cb4e09f2b998dfd72a876c622562b26fedb7af77 # main
+    uses: glennawatson/actions-common/.github/workflows/workflow-common-codeql.yml@cb2fe3a85afafe17752a1ad002bd37690911a8d5 # main
     with:
       solutionFile: RoslynCommonAnalyzers.slnx
       csharpRunsOn: ubuntu-latest

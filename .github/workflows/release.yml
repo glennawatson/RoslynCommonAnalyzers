@@ -46,11 +46,11 @@ jobs:
         ref: ${{ inputs.sourceRef }}
         fetch-depth: 0
     - name: Setup .NET Environment
-      uses: glennawatson/actions-common/.github/actions/dotnet-environment@591a40eeae256b5766431a23856f0dd5b62d8e35 # main
+      uses: glennawatson/actions-common/.github/actions/dotnet-environment@99b14b061856bfed0c3cc9d40d8e42496b649b30 # main
       with:
         stamp-version: 'false'
     - name: Validate version inputs
-      uses: glennawatson/actions-common/.github/actions/release-inputs-validate@591a40eeae256b5766431a23856f0dd5b62d8e35 # main
+      uses: glennawatson/actions-common/.github/actions/release-inputs-validate@99b14b061856bfed0c3cc9d40d8e42496b649b30 # main
       with:
         bump: ${{ inputs.bump != '(pick one)' && inputs.bump || '' }}
         pre-release: ${{ inputs.preRelease }}
@@ -58,7 +58,7 @@ jobs:
     - name: Compute version and tag
       if: inputs.bump != '(pick one)' && inputs.versionOverride == ''
       id: bump
-      uses: glennawatson/actions-common/.github/actions/compute-version-and-tag@591a40eeae256b5766431a23856f0dd5b62d8e35 # main
+      uses: glennawatson/actions-common/.github/actions/compute-version-and-tag@99b14b061856bfed0c3cc9d40d8e42496b649b30 # main
       with:
         bump: ${{ inputs.bump }}
         tag-prefix: ''
@@ -66,7 +66,7 @@ jobs:
         push-tag: 'false'
     - name: Resolve release tag
       id: tagname
-      uses: glennawatson/actions-common/.github/actions/release-tag-resolve@591a40eeae256b5766431a23856f0dd5b62d8e35 # main
+      uses: glennawatson/actions-common/.github/actions/release-tag-resolve@99b14b061856bfed0c3cc9d40d8e42496b649b30 # main
       with:
         bump-tag: ${{ steps.bump.outputs.tag }}
         bump-prerelease: ${{ steps.bump.outputs.prerelease }}
@@ -74,14 +74,14 @@ jobs:
         tag-prefix: ''
     - name: Stamp version with MinVer
       id: minver
-      uses: glennawatson/actions-common/.github/actions/minver@591a40eeae256b5766431a23856f0dd5b62d8e35 # main
+      uses: glennawatson/actions-common/.github/actions/minver@99b14b061856bfed0c3cc9d40d8e42496b649b30 # main
       with:
         tag-prefix: ''
         minimum-major-minor: '1.0'
         auto-increment: patch
         version-override: ${{ inputs.versionOverride != '' && inputs.versionOverride || steps.bump.outputs.version }}
     - name: Build
-      uses: glennawatson/actions-common/.github/actions/dotnet-build@591a40eeae256b5766431a23856f0dd5b62d8e35 # main
+      uses: glennawatson/actions-common/.github/actions/dotnet-build@99b14b061856bfed0c3cc9d40d8e42496b649b30 # main
       with:
         solution-file: RoslynCommonAnalyzers.slnx
     - name: Pack NuGet packages
@@ -108,7 +108,7 @@ jobs:
       CERTUM_CERT_FINGERPRINT: ${{ secrets.CERTUM_CERT_FINGERPRINT }}
     steps:
     - name: Setup .NET Environment
-      uses: glennawatson/actions-common/.github/actions/dotnet-environment@591a40eeae256b5766431a23856f0dd5b62d8e35 # main
+      uses: glennawatson/actions-common/.github/actions/dotnet-environment@99b14b061856bfed0c3cc9d40d8e42496b649b30 # main
       with:
         stamp-version: false
         dotnet-versions: 11.0.x
@@ -118,7 +118,7 @@ jobs:
         name: unsigned-nuget
         path: signed
     - name: Sign packages with Certum SimplySign
-      uses: glennawatson/actions-common/.github/actions/simplysign@591a40eeae256b5766431a23856f0dd5b62d8e35 # main
+      uses: glennawatson/actions-common/.github/actions/simplysign@99b14b061856bfed0c3cc9d40d8e42496b649b30 # main
       with:
         nuget: 'signed/*.nupkg'
     - name: Upload signed packages
@@ -167,7 +167,7 @@ jobs:
     - publish-nuget
     permissions:
       contents: write
-    uses: glennawatson/actions-common/.github/workflows/workflow-common-create-release.yml@591a40eeae256b5766431a23856f0dd5b62d8e35 # main
+    uses: glennawatson/actions-common/.github/workflows/workflow-common-create-release.yml@99b14b061856bfed0c3cc9d40d8e42496b649b30 # main
     with:
       version: ${{ needs.build.outputs.semver2 }}
       tag: ${{ needs.build.outputs.tag }}
